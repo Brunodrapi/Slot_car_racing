@@ -101,9 +101,14 @@ arrêt au stand dans le vrai écran de course.
   espacés de seize secondes comme sur le web. **La version web de Godot** se connecte comme le jeu
   web : la page part chez Google et revient sur elle-même, la session dans son fragment
   (`#access_token=…`, lu au lancement puis effacé de la barre d'adresse). Cette adresse de retour doit
-  être autorisée dans Supabase (Authentication → URL Configuration → Redirect URLs). Dans un cadre
-  (itch.io), la page ne peut pas partir : la connexion n'y est pas proposée tant que le pont du jeu web
-  (`PONT_URL`) n'est pas repris pour Godot. Si la page revient sans se recharger (le bouton retour, le
+  être autorisée dans Supabase (Authentication → URL Configuration → Redirect URLs). **Sur itch.io**,
+  le jeu tourne dans un cadre servi par `*.itch.zone`, une adresse partagée par tous les jeux d'itch.io :
+  comme le jeu web, il passe par le pont de la prod (`itch.html` sur grip-game.github.io), glissé
+  invisible dans la page par `web/pont-itch.js`. Le pont garde la session, la connexion Google se fait
+  dans un nouvel onglet sur `itch.html`, et les temps partent par lui ; le jeu n'en sait que « connecté :
+  oui ou non », et son palmarès reste sur l'appareil. La prod doit donc toujours servir `itch.html`.
+  L'essai de bout en bout, sans rien envoyer sur le réseau (itch.io, le pont, Google et Supabase
+  simulés) : `NODE_PATH=$(npm root -g) node godot/outils/essai-itch.cjs`. Si la page revient sans se recharger (le bouton retour, le
   navigateur intégré de l'application installée qu'on referme), l'attente s'arrête d'elle-même. Au
   téléphone, l'écran du contre-la-montre porte « Se connecter » dans sa barre du bas tant qu'on n'est
   pas connecté, comme le jeu web ; les réglages disent l'état du compte en clair (« Connecté à Google »,

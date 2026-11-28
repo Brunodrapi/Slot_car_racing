@@ -10,9 +10,11 @@
 ##    session. Rien à régler côté Supabase, et rien ne change pour le jeu web.
 ##    Dans la VERSION WEB de Godot, comme dans le jeu web (js/mondial.js, entrer et _litRetour) : la page
 ##    part chez Google et revient sur elle-même, la session dans son fragment (#access_token=…). Cette
-##    adresse de retour doit être autorisée dans Supabase, comme celle du jeu web. Dans un cadre
-##    (itch.io), la page ne peut pas partir : la connexion n'y est pas proposée (le jeu web y passe par
-##    un pont, PONT_URL, qui reste à faire pour Godot).
+##    adresse de retour doit être autorisée dans Supabase, comme celle du jeu web.
+##    SUR ITCH.IO, le jeu tourne dans un cadre servi par *.itch.zone, partagé par tous les jeux d'itch.io :
+##    comme le jeu web, il passe par le pont de la prod (itch.html, web/pont-itch.js), qui garde la session,
+##    se connecte dans un nouvel onglet et pose les temps à sa place. Le jeu n'en sait que « connecté :
+##    oui ou non » ; le palmarès y reste sur l'appareil, comme dans le jeu web.
 ##
 ## Seule la version publiée (grip/canal = "prod") écrit au tableau ; la recette le lit, comme le web.
 ## Rien ici n'est indispensable : sans réseau, le tableau reste vide et la course continue.
@@ -70,21 +72,35 @@ func url() -> String:
 
 ## La version publiée seule écrit au tableau mondial (TEMPS_PUBLIES dans js/mondial.js).
 func publie() -> bool:
-	return String(ProjectSettings.get_setting("grip/canal", "recette")) == "prod" or OS.get_environment("GRIP_MONDIAL_PUBLIE") == "1"
+	if String(ProjectSettings.get_setting("grip/canal", "recette")) == "prod" or OS.get_environment("GRIP_MONDIAL_PUBLIE") == "1": return true
+	# l'essai de bout en bout de la version web (outils/essai-itch.cjs) le pose dans la page, faute de variable
+	return OS.has_feature("web") and bool(JavaScriptBridge.eval("window.GRIP_MONDIAL_PUBLIE === 1", true))
 
 
-## La connexion Google : partout, sauf dans la version web ouverte dans un cadre (itch.io), d'où la page
-## ne peut pas partir chez Google.
+## La connexion Google : partout ; dans un cadre, seulement sur itch.io, par le pont (ailleurs, la page ne
+## peut pas partir chez Google).
 static var _horsCadre = null
+static var _pont = null
+var _changePont := -1
+var _connectePont := false        # ce que le pont disait la fois d'avant
+
+
+## Le jeu tourne sur itch.io, et parle au pont (web/pont-itch.js).
+func itch() -> bool:
+	if not OS.has_feature("web"): return false
+	if _pont == null: _pont = bool(JavaScriptBridge.eval("!!(window.gripPont && window.gripPont.actif)", true))
+	return _pont
 
 
 func connexionPossible() -> bool:
 	if not OS.has_feature("web"): return true
+	if itch(): return true
 	if _horsCadre == null: _horsCadre = bool(JavaScriptBridge.eval("window.self === window.top", true))
 	return _horsCadre
 
 
 func connecte() -> bool:
+	if itch(): return bool(JavaScriptBridge.eval("window.gripPont.connecte", true))
 	return String(session.get("refresh", "")) != "" or (String(session.get("token", "")) != "" and float(session.get("expire", 0)) > Time.get_unix_time_from_system() + 60)
 
 
@@ -149,6 +165,11 @@ func _lis(circuit: String) -> void:
 ## locale le retour du navigateur, qui porte un code ; il l'échange contre une session (PKCE).
 func entrer() -> void:
 	if not connexionPossible(): return
+	if itch():
+		erreurConnexion = ""
+		JavaScriptBridge.eval("window.gripPont.entrer()", true)
+		_suisPont()
+		return
 	if OS.has_feature("web"):
 		_entrerWeb()
 		return
@@ -233,6 +254,32 @@ static func _jwt(jeton: String) -> Dictionary:
 	return d if d is Dictionary else {}
 
 
+## Ce que le pont d'itch.io vient de dire : l'attente de l'onglet, l'erreur, la connexion (et alors les
+## tours nets d'avant partent, rattrape).
+func _suisPont() -> void:
+	var avant := _connectePont
+	_changePont = int(JavaScriptBridge.eval("window.gripPont.change", true))
+	enCours = bool(JavaScriptBridge.eval("window.gripPont.enCours", true))
+	erreurConnexion = String(JavaScriptBridge.eval("window.gripPont.erreur || ''", true))
+	_connectePont = connecte()
+	if _connectePont and not avant: rattrape.call_deferred()
+	change.emit()
+
+
+## Un temps posé par le pont : { ok, status, rep, reseau }, comme _http.
+func _poseParPont(corps: Dictionary) -> Dictionary:
+	var id := int(JavaScriptBridge.eval("window.gripPont.poser(%s)" % JSON.stringify(corps), true))
+	var depart := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - depart < 20000:
+		var brut = JavaScriptBridge.eval("JSON.stringify(window.gripPont.reponses[%d] || null)" % id, true)
+		var m = JSON.parse_string(String(brut)) if brut != null else null
+		if m is Dictionary:
+			JavaScriptBridge.eval("delete window.gripPont.reponses[%d]" % id, true)
+			return { ok = bool(m.get("ok", false)), status = int(m.get("status", 0)), rep = m.get("rep", {}), reseau = int(m.get("status", 0)) == 0 }
+		await get_tree().process_frame
+	return { ok = false, status = 0, rep = { raison = "reseau" }, reseau = true }
+
+
 ## LA VERSION STEAM : la session vient du ticket Steam du joueur, vérifié par Valve côté serveur
 ## (fonction `steam`, supabase/functions/steam) — sans navigateur ni compte à créer. Ensuite tout
 ## passe par les mêmes chemins qu'une connexion Google : un seul tableau mondial, un seul palmarès.
@@ -267,6 +314,10 @@ func _ticketSteam(_ticket, resultat, _taille, tampon) -> void:
 
 
 func annuler() -> void:
+	if itch():
+		JavaScriptBridge.eval("window.gripPont.annuler()", true)
+		_suisPont()
+		return
 	for s in _serveurs: s.stop()
 	_serveurs.clear()
 	for c in _clients: c.c.disconnect_from_host()
@@ -277,12 +328,18 @@ func annuler() -> void:
 
 
 func sortir() -> void:
+	if itch():
+		JavaScriptBridge.eval("window.gripPont.sortir()", true)
+		_suisPont()
+		return
 	session = {}
 	_sauve()
 	change.emit()
 
 
 func _process(dt: float) -> void:
+	# sur itch.io, ce que dit le pont : connecté, onglet ouvert ou fermé, erreur
+	if itch() and int(JavaScriptBridge.eval("window.gripPont.change", true)) != _changePont: _suisPont()
 	# la version web revenue sans se recharger (ou partie depuis deux minutes sans résultat) : plus d'attente
 	if enCours and _departWeb > 0 and OS.has_feature("web"):
 		if float(JavaScriptBridge.eval("window.gripRevenu || 0", true)) > 0 or Time.get_ticks_msec() - _departWeb > 120000:
@@ -380,6 +437,9 @@ func _jetonFrais() -> bool:
 func propose(circuit: String, voiture: String, temps: float) -> Dictionary:
 	if not publie(): return { ok = false, raison = "recette" }
 	if not connecte(): return { ok = false, raison = "anonyme" }
+	if itch():
+		var rp := await _poseParPont({ circuit = circuit, voiture = voiture, temps = temps, pilote = String(App.reglages.get("nom", "")) })
+		return _reponseRecord(rp, circuit, voiture)
 	if not await _jetonFrais():
 		dernierRefus = { raison = "session", circuit = circuit, voiture = voiture }
 		change.emit()
@@ -387,6 +447,11 @@ func propose(circuit: String, voiture: String, temps: float) -> Dictionary:
 	var r := await _http(HTTPClient.METHOD_POST, url() + "/functions/v1/record",
 		["apikey: " + CLE, "Authorization: Bearer " + String(session.token), "Content-Type: application/json"],
 		JSON.stringify({ circuit = circuit, voiture = voiture, temps = temps, pilote = String(App.reglages.get("nom", "")) }))
+	return _reponseRecord(r, circuit, voiture)
+
+
+## La réponse du serveur des records, d'ici ou par le pont : le refus retenu pour être dit, l'envoi noté.
+func _reponseRecord(r: Dictionary, circuit: String, voiture: String) -> Dictionary:
 	if r.reseau:
 		dernierRefus = { raison = "reseau", circuit = circuit, voiture = voiture }
 		change.emit()
@@ -397,7 +462,7 @@ func propose(circuit: String, voiture: String, temps: float) -> Dictionary:
 		cache.erase(circuit)
 		envoyes[circuit + "|" + voiture] = true
 		_sauve()
-	if r.status == 401: sortir()
+	if r.status == 401 and not itch(): sortir()
 	detailRefus = "" if r.ok else String(rep.get("detail", ""))
 	dernierRefus = {} if r.ok else { raison = raison, circuit = circuit, voiture = voiture }
 	change.emit()
@@ -460,7 +525,8 @@ func tourNet(circuit: String, voiture: String, temps: float, entrainement: bool)
 ## ou ailleurs (la fonction synchro_palmares de la base, la même que le jeu web). La recette et le
 ## jeu publié ont chacun le leur.
 func synchroPalmares() -> void:
-	if not connecte() or _palmaresEnCours: return
+	# sur itch.io, le palmarès reste sur l'appareil (le pont ne fait que poser les temps), comme le jeu web
+	if not connecte() or _palmaresEnCours or itch(): return
 	_palmaresEnCours = true
 	etatPalmares = "en-cours"
 	change.emit()
@@ -513,7 +579,8 @@ func nuage() -> String:
 ## La ligne d'état du tableau (js/ui.js, etatMondial) : où l'on en est, en une phrase.
 ## { texte, alerte } — alerte : un refus ou un échec, à lire.
 func etat() -> Dictionary:
-	if enCours: return { texte = Textes.t("signInTab"), alerte = false }
+	if enCours: return { texte = Textes.t("signInTabItch" if itch() else "signInTab"), alerte = false }
+	if erreurConnexion == "onglet": return { texte = Textes.t("authPopup"), alerte = true }
 	if erreurConnexion == "port": return { texte = Textes.t("authPort"), alerte = true }
 	if erreurConnexion == "delai": return { texte = Textes.t("authDelai"), alerte = true }
 	if erreurConnexion == "steam": return { texte = Textes.t("authSteam"), alerte = true }

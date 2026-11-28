@@ -25,6 +25,9 @@
 # qu'avec l'accord du joueur (la marque « grip-hors-ligne » dans son cache), le reporte d'une version à
 # la suivante, sert la page en cache quand on l'ouvre par l'adresse du dossier, et efface aussi les
 # caches de l'ancien nom (SLOTLESS).
+#
+# LE PONT D'ITCH.IO (web/pont-itch.js, posé dans la page avec le reste) : sur itch.io, la connexion Google
+# et l'envoi des temps passent par itch.html, servi par la prod, comme pour le jeu web.
 set -e
 ICI=$(cd "$(dirname "$0")/.." && pwd)
 SORTIE="$ICI/exports/web"
@@ -119,9 +122,9 @@ if n != 1 or "<link rel=\"manifest\"" not in s:
 s = s.replace("<link rel=\"manifest\"", balises + "<link rel=\"manifest\"", 1)
 open(p, "w").write(s)
 PY
-python3 - "$SORTIE" "$ESSAI/decors" "$ICI/web/hors-ligne.js" "$ICI/project.godot" <<'PY'
+python3 - "$SORTIE" "$ESSAI/decors" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" <<'PY'
 import json, os, re, sys
-d, decors, script, projet = sys.argv[1:5]
+d, decors, script, projet, pont = sys.argv[1:6]
 sw = open(os.path.join(d, "index.service.worker.js")).read()
 cache = re.search(r"const CACHE_PREFIX = '([^']*)'", sw).group(1) + re.search(r"const CACHE_VERSION = '([^']*)'", sw).group(1)
 legers = json.loads(re.search(r"const CACHED_FILES = (\[[^\]]*\]);", sw).group(1))
@@ -133,7 +136,7 @@ for f in sorted(os.listdir(decors)):
     if m: par[m.group(1)] = par.get(m.group(1), 0) + os.path.getsize(os.path.join(decors, f))
 version = re.search(r'^config/version="([^"]*)"', open(projet).read(), re.M).group(1)
 donnees = {"version": version, "cache": cache, "moteur": moteur, "lourds": lourds, "decors": par}
-bloc = "<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n" % (json.dumps(donnees, ensure_ascii=False), open(script).read())
+bloc = "<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n<script>\n%s</script>\n" % (json.dumps(donnees, ensure_ascii=False), open(script).read(), open(pont).read())
 p = os.path.join(d, "index.html")
 s = open(p).read()
 if s.count("</head>") != 1: sys.exit("index.html : </head> introuvable")
