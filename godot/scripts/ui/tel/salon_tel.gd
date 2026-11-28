@@ -96,6 +96,53 @@ func _ouvre(hote: bool, spectateur := false) -> void:
 	_maj()
 
 
+## Le pavé du code (au doigt) : les quatre cases, les 32 caractères des codes (Net.NET_CODE : ni I, ni O,
+## ni 0, ni 1), Effacer. Au quatrième caractère, la feuille se ferme : Rejoindre et Regarder s'allument.
+func _ouvreClavier() -> void:
+	ouvreFeuille(Tel.t("codeTitre"), func(c: VBoxContainer):
+		var cases := Tel.boite(false, 10)
+		cases.alignment = BoxContainer.ALIGNMENT_CENTER
+		for i in 4:
+			var l := Tel.titre(codeSaisi[i] if i < codeSaisi.length() else "", 40, Tel.ENCRE)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			var f := Tel.fond(l, Color.WHITE, Tel.ROUGE if i == codeSaisi.length() else Tel.ENCRE, 3 if i == codeSaisi.length() else 2)
+			f.custom_minimum_size = Vector2(62, 70)
+			cases.add_child(f)
+		c.add_child(cases)
+		c.add_child(Tel.texte(Tel.t("codeLabel"), 14, Tel.ENCRE_DOUCE))
+		var grille := GridContainer.new()
+		grille.columns = 8
+		grille.add_theme_constant_override("h_separation", 5)
+		grille.add_theme_constant_override("v_separation", 6)
+		grille.mouse_filter = Control.MOUSE_FILTER_PASS
+		for ch in Net.NET_CODE:
+			var t := ToucheTel.texteSeul(ch, Tel.ENCRE, Tel.PAPIER, 22, Vector2(0, 50))
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.eteint(codeSaisi.length() >= 4)
+			t.pressed.connect(func(): _tape(ch))
+			grille.add_child(t)
+		c.add_child(grille)
+		var bas := Tel.boite(false, 8)
+		var efface := ToucheTel.texteSeul(Tel.t("effacer"), Tel.CARTE, Tel.ENCRE, 20, Vector2(0, 50))
+		efface.bord = Tel.ENCRE
+		efface.epaisseur = 2
+		efface.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		efface.eteint(codeSaisi.is_empty())
+		efface.pressed.connect(func():
+			codeSaisi = codeSaisi.substr(0, maxi(0, codeSaisi.length() - 1))
+			rafraichit())
+		bas.add_child(efface)
+		c.add_child(bas), false)
+
+
+func _tape(ch: String) -> void:
+	if codeSaisi.length() >= 4: return
+	codeSaisi += ch
+	if codeSaisi.length() == 4: fermeDessus()
+	rafraichit()
+
+
 ## Rejoindre la table d'un ami (l'invitation de Steam donne son code).
 func rejoins(c: String) -> void:
 	codeSaisi = c
@@ -141,7 +188,23 @@ func _entree(v: Control) -> void:
 	champ.add_theme_stylebox_override("normal", sb)
 	champ.add_theme_stylebox_override("focus", sb)
 	champ.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
-	bloc.add_child(champ)
+	# Au doigt, la version web n'ouvre pas le clavier de l'appareil sur un champ de Godot : le code se
+	# tape sur un pavé du jeu (les 32 caractères des codes), dans une feuille. Au clavier, le champ.
+	if Style.tactile():
+		var case := ToucheTel.new(Color.WHITE)
+		case.bord = Tel.ENCRE
+		case.epaisseur = 2
+		case.custom_minimum_size.y = 64
+		var lu := Tel.titre(" ".join(codeSaisi.split("")) if codeSaisi != "" else "A B C D", 40, Tel.ENCRE if codeSaisi != "" else Color(Tel.ENCRE, 0.35))
+		lu.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lu.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		case.ajoute(lu)
+		case.pressed.connect(_ouvreClavier)
+		champ.queue_free()
+		bloc.add_child(case)
+	else:
+		bloc.add_child(champ)
 	var deux := GridContainer.new()
 	deux.columns = 2
 	deux.add_theme_constant_override("h_separation", 8)

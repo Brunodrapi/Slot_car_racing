@@ -93,6 +93,7 @@ const FR := {
 	# le multijoueur
 	multijoueur = "MULTIJOUEUR", multiIntro = "Une table, jusqu'à huit pilotes, et des voitures de l'IA pour compléter la grille. L'un la crée, les autres la rejoignent avec son code.",
 	creerTable = "CRÉER UNE TABLE", rejoindreTable = "REJOINDRE UNE TABLE", codeLabel = "Le code que l'hôte t'a donné",
+	codeTitre = "Code de la table", effacer = "EFFACER",
 	rejoindre = "REJOINDRE", regarder = "REGARDER", regarderAide = "« Regarder » : tu suis la course sans piloter.",
 	trouverJoueurs = "TROUVER DES JOUEURS", discordTexte = "Le Discord de GRIP, pour trouver une table.", connexion = "Connexion…",
 	quitter = "QUITTER", tableCode = "TABLE %s", pilotes = "PILOTES", codeTable = "Code de la table", partager = "PARTAGER",
@@ -179,6 +180,7 @@ const EN := {
 	tropheeTours = "A trophy takes %d laps.",
 	multijoueur = "MULTIPLAYER", multiIntro = "A table, up to eight drivers, and AI cars to fill the grid. One creates it, the others join with its code.",
 	creerTable = "CREATE A TABLE", rejoindreTable = "JOIN A TABLE", codeLabel = "The code the host gave you",
+	codeTitre = "Table code", effacer = "DELETE",
 	rejoindre = "JOIN", regarder = "WATCH", regarderAide = "“Watch”: follow the race without driving.",
 	trouverJoueurs = "FIND PLAYERS", discordTexte = "GRIP's Discord, to find a table.", connexion = "Connecting…",
 	quitter = "LEAVE", tableCode = "TABLE %s", pilotes = "DRIVERS", codeTable = "Table code", partager = "SHARE",
