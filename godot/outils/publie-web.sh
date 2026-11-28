@@ -106,6 +106,10 @@ async function decor(req) {
 }"""),
     ("\t\tconst isNavigate = event.request.mode === 'navigate';", "\t\tif (estDecor(event.request.url || '')) {\n\t\t\tevent.respondWith(decor(event.request));\n\t\t\treturn;\n\t\t}\n\t\tconst isNavigate = event.request.mode === 'navigate';"),
     ("keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)", "keys.filter((key) => ancienCache(key))"),
+    # il prend la page tout de suite, même à la première visite : le décor de la première course va
+    # déjà dans son cache (sinon il ne la tenait qu'à l'ouverture suivante)
+    ("return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();",
+     "return (('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve()).then(() => self.clients.claim());"),
     ("\tif (isCacheable) {\n\t\t// And update the cache", "\tif (isCacheable && await accordPour(cache, event.request.url)) {\n\t\t// And update the cache"),
     # ouverte par l'adresse du dossier (…/essais/godot/) ou avec ?v=, la page en cache sert quand même
     ("let cached = await cache.match(event.request);", "let cached = await cache.match(event.request, { ignoreSearch: true }) || (isNavigate ? await cache.match(CACHED_FILES[0]) : undefined);"),
