@@ -1,6 +1,6 @@
 ## LE JEU HORS LIGNE (js/maj.js du jeu web), pour la version web : tout télécharger pour jouer sans
-## réseau — le moteur (dans le cache du service worker, web/hors-ligne.js) et les décors des circuits
-## (dans les sauvegardes, comme ceux qu'une course télécharge : Decor).
+## réseau — le moteur et les décors des circuits, dans les caches du service worker (web/hors-ligne.js ;
+## les décors dans « GRIP-decors », où le service worker range aussi ceux qu'une course reçoit : Decor).
 ##
 ## Rien ne se télécharge sans accord : l'écran titre le propose avec sa taille, « Non merci » ne le
 ## repropose plus, et les réglages gardent la ligne « Jeu hors ligne », avec le bouton pour télécharger
@@ -55,15 +55,6 @@ static func octets(n: int) -> String:
 	return str(maxi(1, roundi(n / 1000.0))) + (" kB" if en else " ko")
 
 
-## Les décors qui manquent : [[circuit, octets], …]
-static func _decorsManquants(m: Dictionary) -> Array:
-	var l := []
-	var d: Dictionary = m.get("decors", {})
-	for id in d:
-		if Decor.cheminDe(String(id)) == "": l.append([String(id), int(d[id])])
-	return l
-
-
 static func verifier() -> void:
 	var essai := OS.get_environment("GRIP_HORS_LIGNE")
 	if essai != "":
@@ -91,8 +82,7 @@ static func verifier() -> void:
 	if not bool(JavaScriptBridge.eval("gripHL.sw", true)):
 		_pose("indisponible")
 		return
-	manque = int(JavaScriptBridge.eval("gripHL.octets", true))
-	for d in _decorsManquants(m): manque += int(d[1])
+	manque = int(JavaScriptBridge.eval("gripHL.octets", true))      # le moteur et les décors
 	if manque == 0:
 		_pose("pret")
 		return
@@ -108,9 +98,7 @@ static func telecharger() -> void:
 	App.reglages.horsLigne = true
 	App.reglages.horsLigneRefus = false
 	App.sauve()
-	var decors := _decorsManquants(m)
 	total = int(JavaScriptBridge.eval("gripHL.octets", true))
-	for d in decors: total += int(d[1])
 	fait = 0
 	_pose("installation")
 	JavaScriptBridge.eval("gripHL.telecharger()", true)
@@ -121,17 +109,6 @@ static func telecharger() -> void:
 	if String(JavaScriptBridge.eval("gripHL.erreur", true)) != "":
 		_pose("erreur")
 		return
-	var base := int(JavaScriptBridge.eval("gripHL.fait", true))
-	for d in decors:
-		var taille := int(d[1])
-		var ok: bool = await Decor.telecharge(String(d[0]), App, func(f: float):
-			fait = base + roundi(f * taille)
-			tic += 1)
-		if not ok:
-			_pose("erreur")
-			return
-		base += taille
-		fait = base
 	verifier()
 
 
@@ -152,9 +129,6 @@ static func supprimer() -> void:
 	JavaScriptBridge.eval("gripHL.supprimer()", true)
 	while not bool(JavaScriptBridge.eval("gripHL.fini", true)):
 		await App.get_tree().process_frame
-	var d := DirAccess.open("user://decors")
-	if d:
-		for f in d.get_files(): d.remove(f)
 	verifier()
 
 

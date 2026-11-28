@@ -18,13 +18,20 @@ var champsGalerie: Array = []
 
 
 ## `chemin` sans extension : res://donnees/circuits/<id>-decor, ou user://decors/<id>-decor pour un
-## décor téléchargé (la version web ne les embarque pas : voir telechargeDecor).
+## décor téléchargé hors navigateur ; « web:<id> » pour celui que la version web vient de recevoir,
+## gardé en mémoire le temps de le construire (voir telecharge).
 func charge(chemin: String) -> void:
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(chemin + ".json"))
-	var brut := FileAccess.get_file_as_bytes(chemin + ".bin").decompress(int(meta.taille), FileAccess.COMPRESSION_DEFLATE)
+	var web := chemin.begins_with("web:")
+	var meta: Dictionary = JSON.parse_string(_recu.json.get_string_from_utf8() if web else FileAccess.get_file_as_string(chemin + ".json"))
+	var brut := (_recu.bin as PackedByteArray if web else FileAccess.get_file_as_bytes(chemin + ".bin")).decompress(int(meta.taille), FileAccess.COMPRESSION_DEFLATE)
 	var atlas: Texture2D
 	if chemin.begins_with("res://"):
 		atlas = load(meta.atlas.image)
+	elif web:
+		var image := Image.new()
+		image.load_png_from_buffer(_recu.png)
+		atlas = ImageTexture.create_from_image(image)
+		_recu = {}                 # construit : la page n'en garde rien
 	else:
 		atlas = ImageTexture.create_from_image(Image.load_from_file(chemin + ".png"))
 	fond = Color(meta.fond)
@@ -62,18 +69,41 @@ static func _cache(id: String) -> String:
 	var suffixe := "-" + str(REVISIONS[id]) if REVISIONS.has(id) else ""
 	return "user://decors/%s-decor%s" % [id, suffixe]
 
+## LA VERSION WEB NE RANGE PLUS SES DÉCORS DANS SES SAUVEGARDES. Le navigateur recharge user:// en
+## entier à chaque ouverture de la page et l'y garde en mémoire : les quatorze décors du jeu hors ligne
+## y pesaient 66 Mo de plus, du premier écran au dernier, et chaque circuit couru en ajoutait 5. Un
+## téléphone finit par recharger la page, en pleine table. Ils vivent maintenant dans le cache
+## « GRIP-decors » du service worker (outils/publie-web.sh, web/hors-ligne.js), hors de la page, et la
+## page ne tient que celui du circuit en cours, le temps de le construire.
+static var _recu := {}           # web : { id, json, png, bin } du décor qui vient d'arriver
+
+
+## Les décors que les versions web précédentes avaient rangés dans user:// : effacés une fois.
+static func nettoieWeb() -> void:
+	if not OS.has_feature("web"): return
+	var d := DirAccess.open("user://decors")
+	if d == null: return
+	for f in d.get_files(): d.remove(f)
+	DirAccess.remove_absolute("user://decors")
+
+
 ## Le décor d'un circuit est-il là ? Sinon (version web), on le télécharge à côté de la page.
 static func cheminDe(id: String) -> String:
 	var local := "res://donnees/circuits/%s-decor" % id
 	if FileAccess.file_exists(local + ".json"): return local
+	if OS.has_feature("web"): return "web:" + id if _recu.get("id") == id else ""
 	var cache := _cache(id)
 	if FileAccess.file_exists(cache + ".ok"): return cache
 	return ""
 
 
-## Télécharge les trois fichiers du décor dans user://decors/. `progres` reçoit une fraction.
+## Télécharge les trois fichiers du décor : dans user://decors/ hors navigateur ; dans la version web,
+## ils restent en mémoire jusqu'à `charge` (le service worker les a gardés dans son cache, et les
+## ressert la fois suivante sans réseau). `progres` reçoit une fraction.
 static func telecharge(id: String, parent: Node, progres: Callable) -> bool:
-	DirAccess.make_dir_recursive_absolute("user://decors")
+	var web := OS.has_feature("web")
+	var recu := { id = id }
+	if not web: DirAccess.make_dir_recursive_absolute("user://decors")
 	# La page web les sert à côté d'elle ; une version d'essai pour ordinateur va les chercher sur
 	# la même page de la recette (réglage grip/decors_url du projet).
 	var base := str(ProjectSettings.get_setting("grip/decors_url", "https://brunodrapi.github.io/Slot_car_racing/essais/godot/"))
@@ -100,10 +130,16 @@ static func telecharge(id: String, parent: Node, progres: Callable) -> bool:
 			if total > 0: progres.call((i + float(req.get_downloaded_bytes()) / total) / fichiers.size())
 		req.queue_free()
 		if fini[1] != HTTPRequest.RESULT_SUCCESS or fini[2] != 200: return false
+		if web:
+			recu[str(fichiers[i]).get_extension()] = fini[3]
+			continue
 		var f := FileAccess.open(_cache(id) + "." + str(fichiers[i]).get_extension(), FileAccess.WRITE)
 		if f == null: return false
 		f.store_buffer(fini[3])
 		f.close()
+	if web:
+		_recu = recu
+		return true
 	# Le témoin n'est posé qu'une fois les trois fichiers arrivés en entier.
 	var ok := FileAccess.open(_cache(id) + ".ok", FileAccess.WRITE)
 	if ok: ok.store_string("1")

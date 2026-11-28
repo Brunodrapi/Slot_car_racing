@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1795888136|5650389';
+const CACHE_VERSION = '1795888824|5045335';
 /** @type {string} */
 const CACHE_PREFIX = 'GRIP-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -36,6 +36,27 @@ async function garderAccord(cache) {
 async function accordPour(cache, url) {
 	if (!CACHEABLE_FILES.some((f) => url.split('?')[0].endsWith('/' + f))) return true;
 	return !!(await cache.match(MARQUE));
+}
+// Les décors des circuits (decors/<id>-decor.json|png|bin) : leur propre cache, que les versions se
+// passent. Le premier passage le remplit, les suivants y puisent, avec ou sans réseau ; une révision
+// (?v=) remplace la précédente. La page n'en garde aucun : avant, Godot les rangeait dans ses
+// sauvegardes, que le navigateur recharge en mémoire à chaque ouverture (godot/scripts/decor.gd).
+const DECORS = 'GRIP-decors';
+function estDecor(url) {
+	return /\/decors\/[^/?]+-decor\.(json|png|bin)(\?|$)/.test(url);
+}
+async function decor(req) {
+	const c = await caches.open(DECORS);
+	let r = await c.match(req);
+	if (!r) {
+		r = await fetch(req, { cache: 'no-cache' });
+		if (r.ok) {
+			const nu = req.url.split('?')[0];
+			for (const k of await c.keys()) if (k.url.split('?')[0] === nu) await c.delete(k);
+			await c.put(req, r.clone());
+		}
+	}
+	return ENSURE_CROSSORIGIN_ISOLATION_HEADERS ? ensureCrossOriginIsolationHeaders(r) : r;
 }
 
 self.addEventListener('install', (event) => {
@@ -113,6 +134,10 @@ self.addEventListener(
 	 * @param {FetchEvent} event
 	 */
 	(event) => {
+		if (estDecor(event.request.url || '')) {
+			event.respondWith(decor(event.request));
+			return;
+		}
 		const isNavigate = event.request.mode === 'navigate';
 		const url = event.request.url || '';
 		const referrer = event.request.referrer || '';

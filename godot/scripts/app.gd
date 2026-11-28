@@ -30,6 +30,7 @@ func _ready() -> void:
 			DisplayServer.window_set_title.call_deferred(nomPage)
 			get_tree().create_timer(1.0).timeout.connect(func(): DisplayServer.window_set_title(nomPage))
 	_reprise()
+	Decor.nettoieWeb()
 	Catalogue.charge()
 	if FileAccess.file_exists(FICHIER):
 		var lu = JSON.parse_string(FileAccess.get_file_as_string(FICHIER))

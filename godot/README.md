@@ -149,6 +149,13 @@ La version web pèse 21 Mo, plus le moteur de Godot (40 Mo, mis en cache par le 
 d'essai pour Windows n'embarque pas les décors non plus. Celui d'un circuit (3 à 6 Mo) se télécharge
 la première fois qu'on y roule, puis reste sur l'appareil. Une version vendue les embarquera.
 
+Dans le navigateur, les décors ne vont plus dans les sauvegardes de Godot (`user://`) : le navigateur
+les recharge en entier à chaque ouverture de la page et les garde en mémoire tout du long (66 Mo pour
+les quatorze, 5 Mo de plus par circuit couru), de quoi faire recharger la page à un téléphone en
+pleine table. Ils vivent dans le cache « GRIP-decors » du service worker, que les versions se passent ;
+la page ne tient que celui du circuit en cours, le temps de le construire (`Decor.telecharge`, `charge`),
+et efface au démarrage ceux que les versions d'avant avaient rangés dans `user://` (`Decor.nettoieWeb`).
+
 Les commandes :
 
 - **Clavier** :
@@ -306,8 +313,8 @@ quatorze circuits, environ 66 Mo) ; « Non merci » ne le repropose plus, et la 
 des réglages garde le bouton pour télécharger ou supprimer. Rien ne se télécharge sans accord : le
 moteur va dans le cache du service worker de Godot (`web/hors-ligne.js`, posé dans la page par
 `outils/publie-web.sh`), qui ne l'y range lui-même qu'une fois l'accord donné (la marque
-`grip-hors-ligne`) et le reporte d'une version à la suivante ; les décors vont dans les sauvegardes,
-là où une course range ceux qu'elle télécharge. Accepté, le jeu se complète tout seul au lancement
+`grip-hors-ligne`) et le reporte d'une version à la suivante ; les décors vont dans le cache
+« GRIP-decors », là où le service worker range ceux qu'une course reçoit. Accepté, le jeu se complète tout seul au lancement
 suivant quand il manque quelque chose (une nouvelle version, un décor revu). Pour photographier les
 états sans navigateur : `GRIP_HORS_LIGNE=absent|installation|pret|erreur|indisponible`.
 

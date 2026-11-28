@@ -24,7 +24,9 @@
 # tailles — et le script qui range le moteur dans ce cache. Le service worker, lui, ne range le moteur
 # qu'avec l'accord du joueur (la marque « grip-hors-ligne » dans son cache), le reporte d'une version à
 # la suivante, sert la page en cache quand on l'ouvre par l'adresse du dossier, et efface aussi les
-# caches de l'ancien nom (SLOTLESS).
+# caches de l'ancien nom (SLOTLESS). Les décors des circuits ont leur cache à lui, « GRIP-decors », que
+# les versions se passent : le service worker y range chaque décor reçu et l'y reprend ; la page ne les
+# garde plus dans les sauvegardes de Godot, que le navigateur recharge en mémoire à chaque ouverture.
 #
 # LE PONT D'ITCH.IO (web/pont-itch.js, posé dans la page avec le reste) : sur itch.io, la connexion Google
 # et l'envoi des temps passent par itch.html, servi par la prod, comme pour le jeu web.
@@ -80,7 +82,29 @@ async function garderAccord(cache) {
 async function accordPour(cache, url) {
 	if (!CACHEABLE_FILES.some((f) => url.split('?')[0].endsWith('/' + f))) return true;
 	return !!(await cache.match(MARQUE));
+}
+// Les décors des circuits (decors/<id>-decor.json|png|bin) : leur propre cache, que les versions se
+// passent. Le premier passage le remplit, les suivants y puisent, avec ou sans réseau ; une révision
+// (?v=) remplace la précédente. La page n'en garde aucun : avant, Godot les rangeait dans ses
+// sauvegardes, que le navigateur recharge en mémoire à chaque ouverture (godot/scripts/decor.gd).
+const DECORS = 'GRIP-decors';
+function estDecor(url) {
+	return /\\/decors\\/[^/?]+-decor\\.(json|png|bin)(\\?|$)/.test(url);
+}
+async function decor(req) {
+	const c = await caches.open(DECORS);
+	let r = await c.match(req);
+	if (!r) {
+		r = await fetch(req, { cache: 'no-cache' });
+		if (r.ok) {
+			const nu = req.url.split('?')[0];
+			for (const k of await c.keys()) if (k.url.split('?')[0] === nu) await c.delete(k);
+			await c.put(req, r.clone());
+		}
+	}
+	return ENSURE_CROSSORIGIN_ISOLATION_HEADERS ? ensureCrossOriginIsolationHeaders(r) : r;
 }"""),
+    ("\t\tconst isNavigate = event.request.mode === 'navigate';", "\t\tif (estDecor(event.request.url || '')) {\n\t\t\tevent.respondWith(decor(event.request));\n\t\t\treturn;\n\t\t}\n\t\tconst isNavigate = event.request.mode === 'navigate';"),
     ("keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)", "keys.filter((key) => ancienCache(key))"),
     ("\tif (isCacheable) {\n\t\t// And update the cache", "\tif (isCacheable && await accordPour(cache, event.request.url)) {\n\t\t// And update the cache"),
     # ouverte par l'adresse du dossier (…/essais/godot/) ou avec ?v=, la page en cache sert quand même
@@ -135,7 +159,10 @@ for f in sorted(os.listdir(decors)):
     m = re.match(r"(.+)-decor\.(json|png|bin)$", f)
     if m: par[m.group(1)] = par.get(m.group(1), 0) + os.path.getsize(os.path.join(decors, f))
 version = re.search(r'^config/version="([^"]*)"', open(projet).read(), re.M).group(1)
-donnees = {"version": version, "cache": cache, "moteur": moteur, "lourds": lourds, "decors": par}
+# les révisions des décors (Decor.REVISIONS) : leur adresse porte ?v=, le cache des décors aussi
+rev = re.search(r'^const REVISIONS := (\{[^}]*\})', open(os.path.join(os.path.dirname(projet), "scripts/decor.gd")).read(), re.M)
+revisions = json.loads(rev.group(1)) if rev else {}
+donnees = {"version": version, "cache": cache, "moteur": moteur, "lourds": lourds, "decors": par, "revisions": revisions}
 bloc = "<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n<script>\n%s</script>\n" % (json.dumps(donnees, ensure_ascii=False), open(script).read(), open(pont).read())
 p = os.path.join(d, "index.html")
 s = open(p).read()
