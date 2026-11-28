@@ -391,6 +391,29 @@ Les messages sont ceux du jeu web, octet pour octet :
 
 La grille de l'IA est tirée au même générateur que `makeRoster`, avec la graine du coup d'envoi.
 
+**La table qui revient** (`scripts/reseau/reprise_table.gd`, `Net.reprend`). Une page qui recharge
+en pleine table (un téléphone à court de mémoire, Safari qui relance un onglet, une application qui
+plante) ne perd plus la table ni son championnat :
+
+- chaque écran garde sa table sur l'appareil (`user://table.bin`), à chaque changement et toutes les
+  cinq secondes : le code, hôte ou invité, son identité (`pid` : le championnat range ses pilotes par
+  elle, et l'hôte ne relance une manche qu'avec la même grille), son nom, sa voiture ; l'hôte, les
+  réglages de la table, le championnat, et les points d'une course finie qu'il n'a pas encore portés au
+  classement. Quitter la table l'efface ; au-delà de dix minutes, elle ne se reprend plus ;
+- au lancement, le jeu va droit au salon et la reprend : l'hôte rouvre le même code avec ses réglages
+  et son championnat (il réessaie tant que l'annuaire tient encore l'ancienne page), l'invité revient
+  avec la même identité et la même voiture. Trois minutes au plus ; « Abandonner » y renonce ;
+- l'invité qui ne voit plus l'hôte (sa liaison fermée, ou plus un mot depuis 10 s au salon, 25 s en
+  course) sort de la course, l'attend au salon (« Ta table revient ») et revient seul dès qu'il a rouvert ;
+- revenu en pleine course, on attend la suivante, sa place au championnat gardée ; la course finit
+  sans lui. Une course que l'hôte perd en rechargeant est recourue.
+
+Les joueurs du jeu web n'ont pas cette reprise : si l'hôte Godot recharge, ils rentrent à nouveau le
+code, et gardent leur place (leur identité ne change pas tant que leur page ne recharge pas).
+`outils/essai-reprise.cjs` le vérifie pour de vrai — deux pages Godot web (un ordinateur, un iPhone),
+un annuaire PeerJS local, un championnat de deux manches : l'invité recharge en pleine course, puis
+l'hôte au salon ; la table, les identités et le championnat reviennent, et la manche 2 part.
+
 **Le spectateur** (`scripts/spectateur.gd`, d'après js/spectator.js et docs/spectateur) regarde la
 course sans piloter, sans rien mettre en pause. Un panneau en haut à gauche porte :
 
@@ -422,6 +445,7 @@ Le bilan de course partagé du jeu web (régularité, graphique des positions) n
 | `tests/salle_steam.gd` | deux Godot, un faux Steam, duel et course avec l'IA : même classement des deux côtés |
 | `tests/salle_pont.gd` | l'hôte Steam (salon et table à code), un ami Steam et un joueur hors Steam : chacun voit les deux autres, même classement sur les trois écrans |
 | `outils/essai-croise.js` | la version web de Godot et le jeu web dans Chromium : salon, puis duel et course avec l'IA, Godot hôte puis web hôte ; même classement au millième |
+| `outils/essai-reprise.cjs` | deux pages Godot web et un championnat : l'invité puis l'hôte rechargent, la table et le championnat reviennent |
 | `outils/essai-croise.js … natif:godot` | la même chose avec Godot hors navigateur, et l'extension WebRTC officielle |
 | `tests/rtc_boucle.gd` | deux connexions WebRTC natives reliées à la main : le canal de données passe |
 

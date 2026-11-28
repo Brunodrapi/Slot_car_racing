@@ -19,6 +19,7 @@ var programmeActif := false
 var championnatSolo := {}
 var championnatResultats := {}
 var enLigne = null                     # la course de la table en ligne (Net.onStart), ou null
+var resultatsGo := 0                   # en ligne : la course (son départ) dont championnatResultats tient les points
 
 
 func _ready() -> void:
@@ -50,8 +51,18 @@ func _ready() -> void:
 	if Catalogue.voiture(reglages.voiture).is_empty(): reglages.voiture = "porsche991gt3r"
 	RenderingServer.set_default_clear_color(Color("#17171c"))
 	get_tree().root.theme = Style.theme()
-	# au lancement, l'écran titre « Appuie pour commencer » (js/ui.js, splash), puis les menus
-	aller.call_deferred("titre")
+	# une table gardée (la page a rechargé en pleine table, RepriseTable) : droit au salon, on la reprend ;
+	# sinon, l'écran titre « Appuie pour commencer » (js/ui.js, splash), puis les menus
+	var table := RepriseTable.lit()
+	if not table.is_empty():
+		var car = table.get("voiture")
+		if car is Dictionary and not Catalogue.voiture(String(car.get("modelId", ""))).is_empty():
+			reglages.voiture = String(car.modelId)
+			reglages.livree = int(car.get("livree", 0))
+		aller.call_deferred("salon")
+		Reseau.net.reprend.call_deferred(table)
+	else:
+		aller.call_deferred("titre")
 
 
 # L'annonce se termine pendant le classement, même après la libération de la scène de course.
@@ -292,25 +303,35 @@ func lanceCourseRapide() -> void:
 func finSession(course: Course) -> void:
 	var programme: Dictionary = enLigne.get("championnat", {}) if enLigne != null else championnatSolo
 	championnatResultats = Championnat.attribue(programme, course) if not programme.is_empty() else {}
+	# en ligne, l'hôte garde ces points tout de suite : s'il recharge avant de passer à la suite, ils
+	# ne sont pas perdus (RepriseTable)
+	resultatsGo = int(Reseau.net.settings().get("go", 0)) if enLigne != null else 0
+	if enLigne != null: RepriseTable.garde(Reseau.net)
+
+
+## Le championnat de la table après une séance : ses points (`resultats`, Championnat.attribue), les
+## flèches du classement d'avant (`precedent`), et la manche suivante — ou {} quand il est fini.
+func championnatSuivant(resultats: Dictionary, precedent: Dictionary) -> Dictionary:
+	var prochain := resultats.duplicate(true)
+	# le classement d'avant cette séance, pour les flèches de toute la table
+	if Championnat.compte(precedent, String(Championnat.manche(precedent).get("phase", ""))):
+		var cl := ChampTel.classement(precedent, "")
+		var avant := {}
+		if not (precedent.get("points", {}) as Dictionary).is_empty():
+			for i in cl.size(): avant[cl[i].cle] = i + 1
+		prochain.avant = avant
+	if Championnat.suite(prochain):
+		prochain.index += 1
+		if Championnat.manche(prochain).phase == "essais": prochain.pole = []
+	else: prochain = {}
+	return prochain
 
 
 func sessionSuivante() -> void:
 	if enLigne != null:
 		if Reseau.net.isHost():
-			var prochain := championnatResultats.duplicate(true)
-			# le classement d'avant cette séance, pour les flèches de toute la table
-			var precedent: Dictionary = Reseau.net.settings().get("championnat", {})
-			if Championnat.compte(precedent, String(Championnat.manche(precedent).get("phase", ""))):
-				var cl := ChampTel.classement(precedent, "")
-				var avant := {}
-				if not (precedent.get("points", {}) as Dictionary).is_empty():
-					for i in cl.size(): avant[cl[i].cle] = i + 1
-				prochain.avant = avant
-			if Championnat.suite(prochain):
-				prochain.index += 1
-				if Championnat.manche(prochain).phase == "essais": prochain.pole = []
-			else: prochain = {}
-			Reseau.net.table.championnat = prochain
+			Reseau.net.table.championnat = championnatSuivant(championnatResultats, Reseau.net.settings().get("championnat", {}))
+		resultatsGo = 0
 		retourTable()
 	elif Championnat.suite(championnatResultats):
 		championnatSolo = championnatResultats.duplicate(true)
@@ -373,6 +394,12 @@ func demarreEnLigne(cfg: Dictionary) -> void:
 		return
 	enLigne = cfg
 	aller("course")
+
+
+## L'invité ne voit plus l'hôte (Net._hotePerdu) : il sort de la course, et l'attend au salon.
+func hotePerdu() -> void:
+	enLigne = null
+	if not (ecran is Salon or ecran is SalonTel): aller("salon")
 
 
 ## Après le drapeau, ou en quittant une course en ligne : la table reste ouverte.

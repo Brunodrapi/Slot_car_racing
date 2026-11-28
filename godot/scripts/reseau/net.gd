@@ -4,6 +4,12 @@
 ## écran publie un objet et voit ceux des autres. Rien n'est gardé nulle part : quitter ferme la
 ## table.
 ##
+## LA TABLE QUI REVIENT (RepriseTable) : l'écran garde sa table sur l'appareil. Qu'une page recharge
+## (un téléphone à court de mémoire, Safari qui relance un onglet), et au lancement suivant l'hôte rouvre
+## le même code avec ses réglages et son championnat, l'invité revient avec la même identité et la même
+## voiture (`reprend`). Un invité qui ne voit plus l'hôte l'attend et revient seul dès qu'il a rouvert.
+## Celui qui revient en pleine course attend la suivante, sa place au championnat gardée.
+##
 ## Les pilotes simulent leur propre voiture ; NetDrive relaie des états horodatés et l'hôte arbitre
 ## les contacts et les résultats. NetLink mesure l'aller-retour et aligne les horloges.
 ##
@@ -47,6 +53,16 @@ var snapAt := 0.0
 var lastSeq := -1
 var onPeers: Callable = func() -> void: pass
 var onStart: Callable = func(_cfg: Dictionary) -> void: pass
+var onHotePerdu: Callable = func() -> void: pass       # l'invité ne voit plus l'hôte : l'écran va au salon
+var reprise := {}                 # la reprise en cours : { code, hote, depuis, essais, motif } ; {} sinon
+var avis := ""                    # une nouvelle à montrer au salon (« courseEnCours »)
+var _repriseN := 0                # change à chaque reprise ou abandon : une boucle d'avant s'arrête
+var _repriseSaute := false        # l'invité revenu : une course déjà lancée n'est pas la sienne
+var _sansHote := 0.0              # depuis quand l'invité ne voit plus l'hôte
+var _veille := 0.0
+const REPRISE_MAX := 180.0        # trois minutes pour rouvrir ou retrouver la table
+const SANS_HOTE_SALON := 10.0     # l'hôte muet depuis tant de secondes est parti (au salon)
+const SANS_HOTE_COURSE := 25.0    # en course, on lui laisse plus de temps (un onglet mis de côté)
 var focus: Callable = func(): return null
 var viewRadius: Callable = func(): return 110
 ## Fabrique la salle : SalleRTC pour les tables du jeu web, la salle Steam dans la version Steam.
@@ -83,21 +99,31 @@ func isHost() -> bool:
 
 # ---------------------------------------------------------------- la table
 
-func open(nom: String, asHost: bool, code_: String = "", spectator := false) -> bool:
+## `r` : la table gardée (RepriseTable), pour la rouvrir telle qu'elle était — même code pour l'hôte,
+## avec ses réglages et son championnat ; même identité et même voiture pour tous.
+func open(nom: String, asHost: bool, code_: String = "", spectator := false, r: Dictionary = {}) -> bool:
 	busy = true; error = ""
 	room = fabriqueSalle.call()
-	code = Net.netCode() if asHost else code_.to_upper().strip_edges()
+	code = (String(r.code) if r.size() else Net.netCode()) if asHost else code_.to_upper().strip_edges()
 	var valide := RegEx.create_from_string("^[A-Z0-9]{4}$").search(code) != null
 	if not asHost and not valide:
 		error = "code à quatre lettres"
-		leave()
+		leave(false)
 	else:
 		creator = asHost
 		completedGo = 0
+		_repriseSaute = r.size() > 0 and not asHost and not spectator
+		avis = ""
 		# Une nouvelle table part sans départ donné. (Le jeu web garde l'heure du départ de la course
 		# précédente quand on quitte la table puis qu'on en rouvre une : la nouvelle partait alors dès
 		# qu'un second pilote s'asseyait.)
-		if asHost:
+		if asHost and r.get("table") is Dictionary:
+			table = (r.table as Dictionary).duplicate(true)
+			# les points de la course finie que l'hôte n'avait pas encore portés au classement
+			if r.get("resultats") is Dictionary and not (r.resultats as Dictionary).is_empty():
+				table.championnat = App.championnatSuivant(r.resultats, table.get("championnat", {}))
+			table.go = 0
+		elif asHost:
 			table.go = 0
 			table.championnat = {}
 		mine = { pid = pid, protocol = DRIVE_PROTOCOL, grilleIA = true, programmeCourse = 2, championnatClm = 1, name = nom if nom != "" else "Pilote", car = null, ready = false,
@@ -106,17 +132,28 @@ func open(nom: String, asHost: bool, code_: String = "", spectator := false) -> 
 		var err: String = await room.claim(code, asHost)
 		if err != "":
 			error = err
-			leave()
+			leave(false)
 		else:
 			state = "lobby"
 			link = NetLink.new(self)
 			post()
+			RepriseTable.garde(self)
 	busy = false
 	onPeers.call()
 	return error == ""
 
 
-func leave() -> void:
+## `oublier` : on quitte la table pour de bon — la table gardée s'efface et une reprise s'arrête. Les
+## départs subis (un code refusé, l'hôte perdu) la gardent.
+func leave(oublier := true) -> void:
+	if oublier:
+		_repriseN += 1
+		reprise = {}
+		_repriseSaute = false
+		avis = ""
+		RepriseTable.oublie()
+	busy = false
+	_sansHote = 0.0
 	if link: link.close()
 	link = null; drive = null
 	if room: room.close()
@@ -131,10 +168,102 @@ func leave() -> void:
 	onPeers.call()
 
 
-## À chaque image : la salle, et le battement d'une seconde de NetLink.
+## À chaque image : la salle, et le battement d'une seconde de NetLink ; la table gardée toutes les
+## cinq secondes ; l'invité guette l'hôte.
 func poll(delta: float) -> void:
 	if room: room.poll(delta)
 	if link: link.poll(delta)
+	_veille += delta
+	if _veille >= 0.5:
+		_surveille(_veille)
+		_veille = 0.0
+
+
+var _garde := 0.0
+
+func _surveille(dt: float) -> void:
+	if state == "off" or not reprise.is_empty():
+		_sansHote = 0.0
+		return
+	_garde += dt
+	if _garde >= 5.0:
+		_garde = 0.0
+		RepriseTable.garde(self)
+	# l'hôte, vu de l'invité : sa liaison fermée, ou plus un mot depuis longtemps
+	if creator or not (room is SalleRTC): return
+	var perdu: bool = room.error != "" and not room.open
+	if not perdu:
+		var vu := members().any(func(m): return String(m._label).begins_with("0-"))
+		_sansHote = 0.0 if vu else _sansHote + dt
+		perdu = _sansHote > (SANS_HOTE_COURSE if state == "playing" else SANS_HOTE_SALON)
+	if perdu: _hotePerdu()
+
+
+## L'invité a perdu l'hôte : il garde sa table, sort de la course, et l'attend.
+func _hotePerdu() -> void:
+	var r := RepriseTable.etat(self)
+	RepriseTable.ecrit(r.duplicate())
+	leave(false)
+	onHotePerdu.call()
+	reprend(r, "hote")
+
+
+## Rouvrir la table gardée : l'hôte la rouvre sous son code (l'annuaire peut tenir encore l'ancienne
+## page une minute : on réessaie), l'invité la rejoint (l'hôte n'est peut-être pas encore revenu : on
+## réessaie). Trois minutes, puis on renonce.
+func reprend(r: Dictionary, motif := "relance") -> void:
+	_repriseN += 1
+	var n := _repriseN
+	pid = String(r.pid)
+	reprise = { code = String(r.code), hote = bool(r.hote), depuis = Net.now(), essais = 0, motif = motif }
+	error = ""
+	var nom := String(r.get("nom", ""))
+	if nom == "": nom = str(App.reglages.nom)
+	while n == _repriseN:
+		reprise.essais += 1
+		RepriseTable.ecrit(r.duplicate())         # la table gardée reste fraîche pendant l'attente
+		onPeers.call()
+		var ok := await open(nom, bool(r.hote), String(r.code), bool(r.get("spectateur", false)), r)
+		if n != _repriseN:
+			if ok: leave()                          # abandonnée entre-temps
+			return
+		if ok:
+			reprise = {}
+			error = ""
+			setMine({ car = r.get("voiture"), ready = bool(r.hote) })
+			RepriseTable.garde(self)
+			onPeers.call()
+			return
+		if Net.now() - float(reprise.depuis) > REPRISE_MAX * 1000.0:
+			var c := String(r.code)
+			leave()
+			error = "reprise impossible"
+			code = c
+			onPeers.call()
+			return
+		error = ""
+		await Engine.get_main_loop().create_timer(3.0).timeout
+
+
+## Ce que montre le salon pendant une reprise.
+func messageReprise() -> String:
+	if reprise.is_empty(): return ""
+	var cle := "repriseHote" if reprise.hote else ("hotePerdu" if reprise.motif == "hote" else "repriseInvite")
+	var reste := maxi(0, int(REPRISE_MAX - (Net.now() - float(reprise.depuis)) / 1000.0))
+	return Textes.t(cle, reprise.code) + " " + Textes.t("repriseEssai", [int(reprise.essais), reste / 60, reste % 60])
+
+
+## Ce que montre le salon d'autre : la course qu'on a manquée.
+func messageAvis() -> String:
+	return Textes.t("netRaceRunning") if avis == "courseEnCours" else ""
+
+
+## La table telle que l'hôte la publie, ou null tant qu'on ne l'a pas reçue.
+func _tableHote():
+	for p in peers:
+		var q = p.presence
+		if q is Dictionary and q.get("t") is Dictionary: return q.t
+	return null
 
 
 ## La présence, envoyée entière — mais pas tout, trente fois par seconde (voir net.js, post).
@@ -189,12 +318,14 @@ func setTable(patch: Dictionary) -> void:
 	if not creator: return
 	for k in patch: table[k] = patch[k]
 	post()
+	RepriseTable.garde(self)
 	onPeers.call()
 
 
 func setMine(patch: Dictionary) -> void:
 	for k in patch: mine[k] = patch[k]
 	post()
+	RepriseTable.garde(self)
 	onPeers.call()
 
 
@@ -251,7 +382,16 @@ func pump() -> void:
 	if state != "lobby": return
 	var t := settings()
 	var go := int(t.get("go", 0)) if t.get("go") != null else 0
+	# l'invité revenu (RepriseTable) : une course déjà partie n'est plus la sienne, il attend la suivante
+	if _repriseSaute and not creator and _tableHote() != null:
+		_repriseSaute = false
+		if go != 0 and go != completedGo:
+			completedGo = go
+			avis = "courseEnCours"
+			onPeers.call()
+	if go == 0: avis = ""
 	if go == 0 or go == completedGo: return
+	avis = ""
 	var g = null
 	if creator:
 		var m := members().filter(func(x): return not x.q.get("spectator", false)).slice(0, NET_SEATS)
@@ -310,6 +450,7 @@ func backToLobby() -> void:
 	if creator: table.go = 0
 	mine.ready = false
 	post({ s = null, report = null })
+	RepriseTable.garde(self)
 	onPeers.call()
 
 

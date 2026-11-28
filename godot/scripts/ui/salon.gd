@@ -89,7 +89,8 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _retour() -> void:
-	if net.state != "off": net.leave()
+	# pendant une reprise, revenir au menu l'abandonne (et oublie la table gardée)
+	if net.state != "off" or not net.reprise.is_empty(): net.leave()
 	net.onPeers = func() -> void: pass
 	App.aller("accueil")
 
@@ -172,7 +173,7 @@ func _maj() -> void:
 		_circuitVu = circuit; _suivre = true
 	# Les boutons ne se refont que si ce qu'ils montrent a changé ; le reste se redessine.
 	var pilotes := net.members().filter(func(m): return not m.q.get("spectator", false)).size()
-	var s := JSON.stringify([net.state, net.busy, net.creator, t.get("mode"), t.get("timeOfDay"), t.get("degats"), cat, t.get("trackId"),
+	var s := JSON.stringify([net.state, net.busy, net.creator, net.messageReprise(), net.avis, t.get("mode"), t.get("timeOfDay"), t.get("degats"), cat, t.get("trackId"),
 		net.mine.get("ready"), net.mine.get("spectator"), App.reglages.voiture, App.reglages.livree, net.canStart(),
 		pilotes, t.get("laps"), t.get("aiCount"), t.get("championnat"), t.get("programme"), ReglageFrein.active(_circuitVu, App.reglages.voiture).get("nom"), debutCircuits, debutVoitures, size, net.members().size(), _suivre])
 	if s != _signature:
@@ -385,13 +386,14 @@ func _construit() -> void:
 		y += 62
 		var hp := 104.0 if not portrait else 176.0
 		z.panneau = Rect2(M, y, W - 2 * M, hp)
-		_b(Textes.t("createTable"), Rect2(M + 24, y + 24, 290, 58), ROUGE_SEL, CARTE_SEL, 28, func(): _ouvre(true), "ouvrir").disabled = net.busy
+		var occupe := net.busy or not net.reprise.is_empty()
+		_b(Textes.t("createTable"), Rect2(M + 24, y + 24, 290, 58), ROUGE_SEL, CARTE_SEL, 28, func(): _ouvre(true), "ouvrir").disabled = occupe
 		var cx := M + 340.0 if not portrait else M + 24.0
 		var cy := y + 22.0 if not portrait else y + 96.0
 		z.etiquette = Vector2(cx, cy + 4)
 		code.position = Vector2(cx, cy + 14); code.size = Vector2(150, 46)
-		_b(Textes.t("joinBtn"), Rect2(cx + 164, cy + 14, 140, 46), Style.NUIT_PLEINE, Style.CREME, 20, func(): _ouvre(false), "rejoindre").disabled = net.busy
-		_b(Textes.t("watchBtn"), Rect2(cx + 314, cy + 14, 140, 46), Style.NUIT_PLEINE, Style.CREME, 20, func(): _ouvre(false, true), "regarder").disabled = net.busy
+		_b(Textes.t("joinBtn"), Rect2(cx + 164, cy + 14, 140, 46), Style.NUIT_PLEINE, Style.CREME, 20, func(): _ouvre(false), "rejoindre").disabled = occupe
+		_b(Textes.t("watchBtn"), Rect2(cx + 314, cy + 14, 140, 46), Style.NUIT_PLEINE, Style.CREME, 20, func(): _ouvre(false, true), "regarder").disabled = occupe
 		y += hp + 18
 		z.message = Vector2(M, y + 18)
 		y += 40
@@ -560,15 +562,22 @@ func _dessine() -> void:
 		Style.texte(ci, Textes.t("tableCodeLabel"), z.etiquette, 14, TITRE)
 		var msg := ""
 		var c := TITRE
-		if net.busy: msg = Textes.t("netWait")
+		if not net.reprise.is_empty(): msg = net.messageReprise()
+		elif net.busy: msg = Textes.t("netWait")
 		elif net.error != "": msg = Textes.netErreur(net.error); c = Color("#b3261e")
-		Style.texte(ci, msg, z.message, 20, c)
+		if msg != "":
+			# sur un panneau : à même l'affiche du paddock, il ne se lisait pas
+			var mr := Rect2(M, z.message.y - 26, W - 2 * M, 38)
+			ci.draw_rect(mr, PANNEAU)
+			ci.draw_rect(mr, PANNEAU_BORD, false, 1)
+			Style.texte(ci, msg, z.message + Vector2(12, 0), 20, c, HORIZONTAL_ALIGNMENT_LEFT, W - 2 * M - 24)
 		return
 	var t := net.settings()
 	var m := net.members()
 	var pilotes := m.filter(func(e): return not e.q.get("spectator", false))
 	Style.texte(ci, "%s · %s" % [net.link.label() if net.link else "Ping : —", Textes.t("roundTrip")], z.ping, 15, MUET)
 	if net.error != "": Style.texte(ci, Textes.netErreur(net.error), z.ping + Vector2(420, 0), 15, Color("#b3261e"))
+	elif net.messageAvis() != "": Style.texte(ci, net.messageAvis(), z.ping + Vector2(420, 0), 15, Color("#b3261e"))
 	if not net.grilleCompatible(t) or m.any(func(e): return not e.q.get("spectator", false) and int(e.q.get("protocol", 0)) != Net.DRIVE_PROTOCOL):
 		Style.texte(ci, Textes.t("reloadAll"), z.ping + Vector2(420, 0), 15, Color("#b3261e"))
 	var ns := m.size() - pilotes.size()
@@ -709,7 +718,7 @@ func _construitTel(cle: String) -> void:
 		var wo := Style.largeur(Textes.t("createTable"), 34) + 76
 		var bo := _b(Textes.t("createTable"), Rect2(39, y + 25, wo, 67), Color("#d22620"), Color("#fff2da"), 34, func(): _ouvre(true), "ouvrir")
 		bo.coupe = wo * 0.06
-		bo.disabled = net.busy
+		bo.disabled = net.busy or not net.reprise.is_empty()
 		z.etiquette = Vector2(39, y + 116 + 15.6)
 		code.position = Vector2(39, y + 143)
 		code.size = Vector2(150, 44)
@@ -719,7 +728,7 @@ func _construitTel(cle: String) -> void:
 			var w := Style.largeur(d[0], 17) + 42
 			var b := _b(d[0], Rect2(d[1], Vector2(w, 50)), T_SOMBRE, Color("#f9efd9"), 17, d[2], d[3])
 			b.coupe = 0
-			b.disabled = net.busy
+			b.disabled = net.busy or not net.reprise.is_empty()
 			b.dessinPlus = Salon._bordTel.bind(b)
 		y += 286 + 16
 		z.message = Vector2(14, y + 15.6)
@@ -889,9 +898,16 @@ func _dessineTel() -> void:
 		Style.texte(ci, Textes.t("tableCodeLabel"), z.etiquette, 16, TITRE)
 		var msg := ""
 		var c := TITRE
-		if net.busy: msg = Textes.t("netWait")
+		if not net.reprise.is_empty(): msg = net.messageReprise()
+		elif net.busy: msg = Textes.t("netWait")
 		elif net.error != "": msg = Textes.netErreur(net.error); c = Color("#b3261e")
-		Style.texte(ci, msg, z.message, 16, c)
+		var lignes := _lignes(msg, 346, 16) if msg != "" else []
+		if lignes.size():
+			var mr := Rect2(14, z.message.y - 20, 362, 19 * mini(3, lignes.size()) + 12)
+			ci.draw_rect(mr, PANNEAU)
+			ci.draw_rect(mr, PANNEAU_BORD, false, 1)
+		for i in mini(3, lignes.size()):
+			Style.texte(ci, lignes[i], z.message + Vector2(8, 19 * i), 16, c)
 		return
 	# la barre du titre, compacte : la flèche seule, « TA TABLE » et le code
 	ci.draw_rect(Rect2(14, 12, 362, 64), BarreTitre.NOIR)
@@ -911,7 +927,7 @@ func _dessineTel() -> void:
 	var pilotes := m.filter(func(e): return not e.q.get("spectator", false))
 	var yp: float = z.ping
 	Style.texte(ci, "%s · %s" % [net.link.label() if net.link else "Ping : —", Textes.t("roundTrip")], Vector2(14, yp + 18), 16, MUET)
-	var alerte := Textes.netErreur(net.error) if net.error != "" else ""
+	var alerte := Textes.netErreur(net.error) if net.error != "" else net.messageAvis()
 	if not net.grilleCompatible(t) or m.any(func(e): return not e.q.get("spectator", false) and int(e.q.get("protocol", 0)) != Net.DRIVE_PROTOCOL): alerte = Textes.t("reloadAll")
 	if alerte != "": Style.texte(ci, alerte, Vector2(14, yp + 42), 14, Color("#b3261e"), HORIZONTAL_ALIGNMENT_LEFT, 362)
 	# « PILOTES » et, en gris, le compte

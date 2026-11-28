@@ -119,7 +119,7 @@ const FR := {
 	h3 = "3  LE GRIP", h3a = "La pastille GRIP dit ce que font les pneus.",
 	h3b = "Bleu, tout va bien ; vert, ça travaille ; jaune, ça glisse ; violet puis rouge, tu perds la voiture.",
 	# le multijoueur : les mots de js/ui.js
-	multi = "MULTIJOUEUR", multiIntro = "Ouvre une table et donne son code à quatre lettres, ou saisis celui qu’on t’a donné. Tout passe directement d’un appareil à l’autre : rien n’est conservé, fermer le jeu ferme la table. Les joueurs du jeu web s’assoient aux mêmes tables.",
+	multi = "MULTIJOUEUR", multiIntro = "Ouvre une table et donne son code à quatre lettres, ou saisis celui qu’on t’a donné. Tout passe directement d’un appareil à l’autre. Si la page recharge, la table et son championnat reviennent. Les joueurs du jeu web s’assoient aux mêmes tables.",
 	createTable = "OUVRIR UNE TABLE", joinTable = "REJOINDRE", tableCode = "CODE DE LA TABLE", watch = "REGARDER",
 	netWait = "Connexion…", yourTable = "TA TABLE %s", leaveTable = "QUITTER LA TABLE", roundTrip = "aller-retour",
 	reloadAll = "Tous les pilotes doivent recharger la dernière version du jeu.", players = "PILOTES %d/%d · %s",
@@ -143,6 +143,14 @@ const FR := {
 	specVoid = "× Tour annulé", specPad = "Manette : A vue · LB/RB pilote · X chronos", specLap = "Tour %d",
 	specDriver = "PILOTE", specLeader = "LEADER", specLast = "DERNIER", specBest = "MEILLEUR", specKeys = "Flèches : pilote ou poste · Échap : chronos",
 	lapsDownOne = "+%d tour", lapsDownMany = "+%d tours", resultsTitle = "RÉSULTATS",
+	# la table qui revient (RepriseTable, Net.reprend)
+	repriseTitre = "TA TABLE REVIENT", repriseHote = "La table %s rouvre, avec ses réglages et son championnat…",
+	repriseInvite = "Retour à la table %s : on attend que l'hôte la rouvre…",
+	hotePerdu = "L'hôte a quitté la table %s : on l'attend, il revient peut-être…",
+	repriseEssai = "(essai %d, encore %d:%02d)", repriseAbandon = "ABANDONNER",
+	repriseAide = "La page a rechargé ou la liaison est tombée : ta place, ta voiture et le championnat sont gardés.",
+	netRaceRunning = "Une course est en cours : tu reprends à la suivante, ta place au championnat est gardée.",
+	netErrResume = "La table n'a pas pu être reprise : l'hôte ne l'a pas rouverte.",
 	# le salon, avec les mots et la casse de l'écran web
 	discordPlayers = "TROUVER DES JOUEURS SUR DISCORD", tableCodeLabel = "Code de la table", joinBtn = "Rejoindre", watchBtn = "Regarder",
 	mRaceSeg = "COURSE", mDuelSeg = "DUEL", mGhostSeg = "CONTRE-LA-MONTRE", daySeg = "JOUR", nightSeg = "NUIT",
@@ -265,7 +273,7 @@ const EN := {
 	h2b = "Racing in the middle, yellow on the outside, blue on the inside: to overtake or to defend.",
 	h3 = "3  GRIP", h3a = "The GRIP dot tells you what the tyres are doing.",
 	h3b = "Blue, all good; green, working; yellow, sliding; purple then red, you are losing the car.",
-	multi = "MULTIPLAYER", multiIntro = "Open a table and pass on its four-letter code, or type the one you were given. Everything goes straight from one device to the other: nothing is stored, closing the game closes the table. Players of the web game sit at the same tables.",
+	multi = "MULTIPLAYER", multiIntro = "Open a table and pass on its four-letter code, or type the one you were given. Everything goes straight from one device to the other. If the page reloads, the table and its championship come back. Players of the web game sit at the same tables.",
 	createTable = "OPEN A TABLE", joinTable = "JOIN", tableCode = "TABLE CODE", watch = "WATCH",
 	netWait = "Connecting…", yourTable = "YOUR TABLE %s", leaveTable = "LEAVE THE TABLE", roundTrip = "round trip",
 	reloadAll = "Every driver has to reload the latest version of the game.", players = "DRIVERS %d/%d · %s",
@@ -288,6 +296,13 @@ const EN := {
 	specVoid = "× Lap voided", specPad = "Controller: A view · LB/RB driver · X timing", specLap = "Lap %d",
 	specDriver = "DRIVER", specLeader = "LEADER", specLast = "LAST", specBest = "BEST", specKeys = "Arrows: driver or camera · Esc: timing",
 	lapsDownOne = "+%d lap", lapsDownMany = "+%d laps", resultsTitle = "RESULTS",
+	repriseTitre = "YOUR TABLE IS COMING BACK", repriseHote = "Table %s is reopening, with its settings and championship…",
+	repriseInvite = "Back to table %s: waiting for the host to reopen it…",
+	hotePerdu = "The host left table %s: waiting, they may be coming back…",
+	repriseEssai = "(try %d, %d:%02d left)", repriseAbandon = "GIVE UP",
+	repriseAide = "The page reloaded or the connection dropped: your seat, your car and the championship are kept.",
+	netRaceRunning = "A race is under way: you're back for the next one, your championship place is kept.",
+	netErrResume = "The table could not be resumed: the host did not reopen it.",
 	discordPlayers = "FIND PLAYERS ON DISCORD", tableCodeLabel = "Table code", joinBtn = "Join", watchBtn = "Watch",
 	mRaceSeg = "RACE", mDuelSeg = "DUEL", mGhostSeg = "TIME TRIAL", daySeg = "DAY", nightSeg = "NIGHT",
 	playersTitle = "DRIVERS %d/%d · %s", spectatorOne = "%d spectator", spectatorMany = "%d spectators", readyTag = "Ready",
@@ -319,7 +334,7 @@ static func t(cle: String, args = null) -> String:
 ## Les erreurs du réseau naissent en français (net.gd, salle_rtc.gd), comme dans le jeu web.
 static func netErreur(m: String) -> String:
 	var cle = { "code à quatre lettres": "netErrCode", "code déjà pris": "netErrTaken", "annuaire injoignable": "netErrDirectory",
-		"table introuvable": "netErrNotFound", "liaison impossible": "netErrLink",
+		"table introuvable": "netErrNotFound", "liaison impossible": "netErrLink", "reprise impossible": "netErrResume",
 		"Version multijoueur différente : tous les pilotes doivent recharger le jeu.": "netErrVersion" }.get(m)
 	if cle: return t(cle)
 	return "%s (%s)" % [t("netErrOther"), m] if langue() == "en" and m != "" else m

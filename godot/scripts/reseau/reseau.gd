@@ -17,6 +17,7 @@ var _dossier := ""          # le banc hors navigateur (GRIP_ESSAI_DOSSIER)
 
 func _ready() -> void:
 	net.onStart = func(cfg: Dictionary) -> void: App.demarreEnLigne(cfg)
+	net.onHotePerdu = func() -> void: App.hotePerdu()
 	# La version Steam : Steam s'ouvre au démarrage, et l'invitation d'un ami mène à sa table.
 	if SalleSteam.active() and SalleSteam.initialise():
 		SalleSteam.singleton().join_requested.connect(func(lobby: int, _ami: int) -> void: _invite(lobby))
@@ -69,6 +70,8 @@ func _banc() -> void:
 			"mine": net.setMine(o.get("patch", {}))
 			"table": net.setTable(o.get("patch", {}))
 			"start": net.start()
+			"suivante": App.sessionSuivante()          # l'hôte passe à la manche suivante (résultats)
+			"retourTable": App.retourTable()
 			"leave": net.leave()
 			"ecran": App.aller(String(o.get("nom", "accueil")), o.get("opts", {}))
 			"auto": autopilote = bool(o.get("on", true))
@@ -77,6 +80,7 @@ func _banc() -> void:
 			"voiture": App.reglages.voiture = String(o.get("id", "porsche991gt3r")); App.reglages.livree = int(o.get("livree", 0))
 	var etat := { ecran = App.ecran.get_class() if App.ecran else "", script = App.ecran.get_script().resource_path.get_file() if App.ecran and App.ecran.get_script() else "",
 		state = net.state, code = net.code, error = net.error, busy = net.busy, creator = net.creator,
+		pid = net.pid, reprise = net.reprise, avis = net.avis, canStart = net.canStart(), completedGo = net.completedGo,
 		seat = net.seat, settings = net.settings(), link = net.link.label() if net.link else "",
 		members = net.members().map(func(m): return { pid = m.pid, name = m.name, ready = m.ready, car = m.car, isMe = m.isMe,
 			protocol = m.q.get("protocol"), spectator = m.q.get("spectator", false) }) }

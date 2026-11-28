@@ -42,7 +42,8 @@ func dansTable() -> bool:
 func retour() -> void:
 	if dansTable(): _ouvreQuitter()
 	else:
-		if net.state != "off": net.leave()
+		# pendant une reprise, revenir au menu l'abandonne (et oublie la table gardée)
+		if net.state != "off" or not net.reprise.is_empty(): net.leave()
 		App.aller("accueil")
 
 
@@ -63,7 +64,7 @@ func _maj() -> void:
 			net.setMine({ ready = true, car = _voitureNet() })
 			return
 	var m := net.members()
-	var s := JSON.stringify([net.state, net.busy, net.error, net.creator, t, net.mine.get("ready"), net.mine.get("spectator"),
+	var s := JSON.stringify([net.state, net.busy, net.error, net.creator, t, net.mine.get("ready"), net.mine.get("spectator"), net.messageReprise(), net.avis,
 		App.reglages.voiture, App.reglages.livree, m.map(func(x): return [x.pid, x.name, x.ready, x.car, x.q.get("spectator", false)]),
 		net.canStart(), _pings()])
 	if s != _signature:
@@ -160,6 +161,9 @@ func _entree(v: Control) -> void:
 	var d := DefileTel.new(12, 12, 12, 12, 16)
 	col.add_child(d)
 	var c := d.contenu
+	if not net.reprise.is_empty():
+		_reprise(c)
+		return
 	c.add_child(Tel.texte(Tel.t("multiIntro"), 16, Tel.ENCRE))
 	var creer := ToucheTel.texteSeul(Tel.t("creerTable"), Tel.ROUGE, Color("#fbf4e2"), 24, Vector2(0, 60))
 	creer.forme = ToucheTel.Forme.ENPISTE
@@ -241,6 +245,24 @@ func _entree(v: Control) -> void:
 	c.add_child(_ligneDiscord())
 
 
+## La table qui revient (Net.reprend) : ce qui se passe, et de quoi y renoncer.
+func _reprise(c: VBoxContainer) -> void:
+	var bloc := Tel.boite(true, 10)
+	bloc.mouse_filter = Control.MOUSE_FILTER_PASS
+	bloc.add_child(Tel.titre(Textes.t("repriseTitre"), 26, Tel.ROUGE))
+	bloc.add_child(Tel.texte(net.messageReprise(), 16, Tel.ENCRE))
+	bloc.add_child(Tel.aide(Textes.t("repriseAide")))
+	var non := ToucheTel.texteSeul(Textes.t("repriseAbandon"), Tel.CARTE, Tel.ENCRE, 22, Vector2(0, 56))
+	non.bord = Tel.ENCRE
+	non.epaisseur = 2
+	non.pressed.connect(func():
+		net.leave()
+		_signature = ""
+		_maj())
+	bloc.add_child(non)
+	c.add_child(Tel.fond(Tel.marge(bloc, 14, 14, 14, 14), Tel.CARTE, Tel.ENCRE, 2))
+
+
 func _ligneDiscord() -> Control:
 	return Tel.ligne(Tel.t("trouverJoueurs"), Tel.t("discordTexte"), Tel.glyphe("droite", 16, Tel.VERT), func(): OS.shell_open(Salon.DISCORD))
 
@@ -299,6 +321,10 @@ func _table(v: Control) -> void:
 	mm.mouse_filter = Control.MOUSE_FILTER_PASS
 	col.add_child(mm)
 	main.add_child(_barrePilotes())
+	# revenu en pleine course (RepriseTable) : on attend la suivante, et on le dit
+	if net.messageAvis() != "":
+		var a := Tel.texte(net.messageAvis(), 14, Tel.ROUGE)
+		main.add_child(a)
 	# le circuit : l'hôte le change ; en championnat, la carte ouvre le calendrier
 	var manche := _manche()
 	var cid := String(manche.get("circuit", t.get("trackId", "monza")))

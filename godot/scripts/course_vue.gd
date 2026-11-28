@@ -406,6 +406,8 @@ func _physics_process(_delta: float) -> void:
 	if course == null: return
 	# En ligne, la course ne s'arrête pas pendant la pause : les autres roulent.
 	var drive = course.netDrive
+	# la table s'est refermée sous la course (l'hôte perdu : l'écran part au salon)
+	if drive != null and Reseau.net.state == "off": return
 	if enPause and drive == null: return
 	if enPause: gaz = 0.0
 	else: _commandes()
