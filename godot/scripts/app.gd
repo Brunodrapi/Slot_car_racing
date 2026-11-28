@@ -51,6 +51,10 @@ func _ready() -> void:
 	if Catalogue.voiture(reglages.voiture).is_empty(): reglages.voiture = "porsche991gt3r"
 	RenderingServer.set_default_clear_color(Color("#17171c"))
 	get_tree().root.theme = Style.theme()
+	# la page s'était arrêtée net (Safari l'a relancée) : ce que la boîte noire avait noté, par-dessus tout
+	var arret := BoiteNoire.dernier()
+	if not arret.is_empty():
+		get_tree().root.add_child.call_deferred(BoiteNoire.AvisArret.new(BoiteNoire.explique(arret)))
 	# une table gardée (la page a rechargé en pleine table, RepriseTable) : droit au salon, on la reprend ;
 	# sinon, l'écran titre « Appuie pour commencer » (js/ui.js, splash), puis les menus
 	var table := RepriseTable.lit()
@@ -169,7 +173,7 @@ func prepareDemarrage() -> void:
 	_demarrage.stream = load("res://sons/demarrage.ogg")
 	_demarrage.volume_db = linear_to_db(0.5 * 0.9)     # sous le volume général du jeu web (0,5)
 	add_child(_demarrage)
-	if OS.has_feature("web") and AudioServer.has_method("register_stream_as_sample"):
+	if Son.echantillons() and AudioServer.has_method("register_stream_as_sample"):
 		AudioServer.register_stream_as_sample(_demarrage.stream)
 
 

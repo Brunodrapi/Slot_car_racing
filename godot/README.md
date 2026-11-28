@@ -334,6 +334,26 @@ fuites, et des images gardées à vie :
 `tests/textures_course.tscn` liste les textures du salon, de la course et du retour au salon
 (`GRIP_SALON=1`).
 
+**Le son du navigateur se mélange dans le jeu** (`project.godot` : `audio/general/default_playback_type.web`
+à Stream, `audio/driver/output_latency.web` à 100 ms). Par défaut, Godot confie chaque son à la Web Audio
+du navigateur (la lecture « par échantillons ») ; sur iPhone, Safari recharge alors la page au bout de dix
+à trente minutes de sons joués et rejoués — « Cette page a été rechargée, car un problème est survenu »
+(godotengine/godot#116750, ouvert, sans correction ; la lecture Stream ne le fait pas). Le jeu mélange
+donc lui-même, comme hors navigateur, et les filtres des bus s'appliquent (`Son.echantillons`). Il faut
+pour cela que la page tourne : à 37 images par seconde, le son de la course est entier (mesuré dans
+Chromium : 94 % du temps audible, niveau 0,047) ; les 100 ms d'avance couvrent les à-coups.
+
+**La boîte noire** (`web/boite-noire.js`, `scripts/boite_noire.gd`) : pour savoir pourquoi la page s'arrête
+sur un téléphone qu'on n'a pas sous la main. Toutes les deux secondes, la page note sur l'appareil
+(localStorage, rien ne part) où elle en est : au premier plan ou en arrière-plan, la mémoire du moteur, le
+compteur des objets WebGL, et ce que le jeu fait (écran, course, table, textures, son, images par
+seconde), avec ses derniers événements (arrière-plan, retour, fermeture, contexte WebGL perdu, erreurs).
+Une fermeture normale le dit ; au lancement qui suit un arrêt net, le jeu affiche ce relevé par-dessus
+tout, jusqu'au toucher (le temps d'une capture) : « arrêtée net, à l'écran, en plein jeu » (Safari l'a
+relancée : mémoire ou plantage) ou « arrêtée en arrière-plan » (iOS a repris sa mémoire). Les huit derniers
+restent dans `grip-arrets`. Vérifié dans Chromium en tuant le processus de la page en course, puis en
+arrière-plan : les deux sont reconnus ; une page quittée normalement ne l'est pas.
+
 **Le jeu hors ligne** (`scripts/hors_ligne.gd`, comme `js/maj.js` du jeu web) : l'écran titre propose de
 tout télécharger pour jouer sans réseau, avec la taille (le moteur, environ 85 Mo, et les décors des
 quatorze circuits, environ 66 Mo) ; « Non merci » ne le repropose plus, et la ligne « Jeu hors ligne »
@@ -422,7 +442,9 @@ La grille de l'IA est tirée au même générateur que `makeRoster`, avec la gra
 en pleine table (un téléphone à court de mémoire, Safari qui relance un onglet, une application qui
 plante) ne perd plus la table ni son championnat :
 
-- chaque écran garde sa table sur l'appareil (`user://table.bin`), à chaque changement et toutes les
+- chaque écran garde sa table sur l'appareil (dans le navigateur, le localStorage de la page, qui s'écrit
+  tout de suite ; `user://` n'y est recopié qu'après coup, et une page morte juste après une manche
+  revenait avec la table d'avant ; hors navigateur, `user://table.bin`), à chaque changement et toutes les
   cinq secondes : le code, hôte ou invité, son identité (`pid` : le championnat range ses pilotes par
   elle, et l'hôte ne relance une manche qu'avec la même grille), son nom, sa voiture ; l'hôte, les
   réglages de la table, le championnat, et les points d'une course finie qu'il n'a pas encore portés au

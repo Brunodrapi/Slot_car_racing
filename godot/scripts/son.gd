@@ -33,6 +33,15 @@ var embrayage := 1.0
 ## recharger la page en plein championnat. Chacun est fait une fois, puis repris.
 static var _flux := {}
 
+
+## LE SON DU NAVIGATEUR SE MÉLANGE DANS LE JEU (lecture « Stream », project.godot). Par défaut, Godot
+## confie chaque son à la Web Audio du navigateur (la lecture « par échantillons ») : sur iPhone, Safari
+## recharge alors la page au bout de dix à trente minutes de sons joués et rejoués (godotengine/godot
+## #116750, ouvert ; la lecture Stream ne le fait pas). Le jeu mélange donc lui-même, comme hors
+## navigateur, et les effets des bus s'appliquent. Vrai si la version web joue encore par échantillons.
+static func echantillons() -> bool:
+	return OS.has_feature("web") and int(ProjectSettings.get_setting("audio/general/default_playback_type", 0)) == 1
+
 static func _garde(cle: String, fabrique: Callable) -> AudioStream:
 	if not _flux.has(cle): _flux[cle] = fabrique.call()
 	return _flux[cle]
@@ -61,11 +70,11 @@ func _ready() -> void:
 		comp.threshold = -14; comp.ratio = 4; comp.attack_us = 4000; comp.release_ms = 120
 		AudioServer.add_bus_effect(master, comp)
 	var bruit := _garde("bruit", Son._bruit)
-	# Dans un navigateur, Godot joue les sons par la Web Audio du navigateur (la lecture par échantillons),
-	# qui ne passe pas par les effets des bus : le bruit y part déjà filtré, aux réglages des filtres du jeu
-	# web (js/audio.js : 1700 Hz Q 9, 780 Hz Q 3, passe-bas 700 Hz, 500 Hz Q 0,5), sans quoi on
-	# entendrait un souffle blanc.
-	var web := OS.has_feature("web")
+	# Joués par échantillons (la Web Audio du navigateur), les sons ne passent pas par les effets des bus :
+	# le bruit y part alors déjà filtré, aux réglages des filtres du jeu web (js/audio.js : 1700 Hz Q 9,
+	# 780 Hz Q 3, passe-bas 700 Hz, 500 Hz Q 0,5), sans quoi on entendrait un souffle blanc. Mélangés par
+	# le jeu (la lecture Stream, voir echantillons), les filtres des bus s'en chargent.
+	var web := Son.echantillons()
 	for b in [["crisse1", "Crisse1", 1700.0, 9.0, false], ["crisse2", "Crisse2", 780.0, 3.0, false], ["gravier", "Gravier", 700.0, 1.0, true], ["vent", "Vent", 500.0, 0.5, false]]:
 		var l := AudioStreamPlayer.new()
 		l.stream = _garde("bruit-" + String(b[0]), func(): return Son._bruitFiltre(b[2], b[3], b[4])) if web else bruit

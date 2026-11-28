@@ -41,8 +41,15 @@ func _invite(lobby: int) -> void:
 	if App.ecran is Salon or App.ecran is SalonTel: App.ecran.rejoins(code)
 
 
+var _journal := 0.0
+
 func _process(delta: float) -> void:
 	net.poll(delta)
+	# la boîte noire de la page (BoiteNoire) : ce que fait le jeu, toutes les deux secondes
+	_journal += delta
+	if _journal >= 2.0:
+		_journal = 0.0
+		BoiteNoire.journal()
 	if _essai:
 		_depuis += delta
 		if _depuis >= 0.2:

@@ -9,11 +9,16 @@
 ## la table pour de bon (Net.leave).
 ##
 ## Au lancement suivant, dans les dix minutes, le jeu va droit au salon et la reprend (Net.reprend).
-## `store_var` garde les types tels quels : un entier relu en décimal ne ferait plus la même grille.
+## `store_var` et `var_to_str` gardent les types tels quels : un entier relu en décimal ne ferait plus la
+## même grille. Dans le navigateur, la table va dans le localStorage de la page, pas dans user:// : celui-ci
+## n'est recopié dans la base du navigateur qu'après coup, et une page qui meurt juste après une manche
+## revenait avec la table d'avant (le championnat en retard d'une manche). Le localStorage s'écrit tout de
+## suite, hors de la page.
 class_name RepriseTable
 extends RefCounted
 
 const FICHIER := "user://table.bin"
+const CLE_WEB := "grip-table"
 const DUREE := 600.0            # dix minutes sans nouvelles : la table ne se reprend plus
 
 
@@ -36,6 +41,9 @@ static func garde(net: Net) -> void:
 
 static func ecrit(r: Dictionary) -> void:
 	r.t = Time.get_unix_time_from_system()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("try { localStorage.setItem('%s', %s) } catch (e) {}" % [CLE_WEB, JSON.stringify(var_to_str(r))], true)
+		return
 	var f := FileAccess.open(FICHIER, FileAccess.WRITE)
 	if f:
 		f.store_var(r)
@@ -43,16 +51,21 @@ static func ecrit(r: Dictionary) -> void:
 
 
 static func oublie() -> void:
+	if OS.has_feature("web"): JavaScriptBridge.eval("try { localStorage.removeItem('%s') } catch (e) {}" % CLE_WEB, true)
 	if FileAccess.file_exists(FICHIER): DirAccess.remove_absolute(FICHIER)
 
 
 ## La table à reprendre, ou {} : rien de gardé, trop vieux, ou illisible.
 static func lit() -> Dictionary:
-	if not FileAccess.file_exists(FICHIER): return {}
-	var f := FileAccess.open(FICHIER, FileAccess.READ)
-	if f == null: return {}
-	var r = f.get_var()
-	f.close()
+	var r = null
+	if OS.has_feature("web"):
+		var brut = JavaScriptBridge.eval("(function () { try { return localStorage.getItem('%s') } catch (e) { return null } })()" % CLE_WEB, true)
+		if brut is String and brut != "": r = str_to_var(brut)
+	elif FileAccess.file_exists(FICHIER):
+		var f := FileAccess.open(FICHIER, FileAccess.READ)
+		if f == null: return {}
+		r = f.get_var()
+		f.close()
 	if not (r is Dictionary) or int(r.get("v", 0)) != 1 or String(r.get("pid", "")) == "" \
 			or RegEx.create_from_string("^[A-Z0-9]{4}$").search(String(r.get("code", ""))) == null:
 		oublie()

@@ -28,6 +28,9 @@
 # les versions se passent : le service worker y range chaque décor reçu et l'y reprend ; la page ne les
 # garde plus dans les sauvegardes de Godot, que le navigateur recharge en mémoire à chaque ouverture.
 #
+# LA BOÎTE NOIRE (web/boite-noire.js, posée dans la page avec le reste) : ce que la page faisait quand
+# Safari l'a relancée, montré au lancement suivant (scripts/boite_noire.gd).
+#
 # LE PONT D'ITCH.IO (web/pont-itch.js, posé dans la page avec le reste) : sur itch.io, la connexion Google
 # et l'envoi des temps passent par itch.html, servi par la prod, comme pour le jeu web.
 set -e
@@ -172,9 +175,9 @@ if n != 1 or "<link rel=\"manifest\"" not in s:
 s = s.replace("<link rel=\"manifest\"", balises + "<link rel=\"manifest\"", 1)
 open(p, "w").write(s)
 PY
-python3 - "$SORTIE" "$ESSAI/decors" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" <<'PY'
+python3 - "$SORTIE" "$ESSAI/decors" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" "$ICI/web/boite-noire.js" <<'PY'
 import json, os, re, sys
-d, decors, script, projet, pont = sys.argv[1:6]
+d, decors, script, projet, pont, boite = sys.argv[1:7]
 sw = open(os.path.join(d, "index.service.worker.js")).read()
 cache = re.search(r"const CACHE_PREFIX = '([^']*)'", sw).group(1) + re.search(r"const CACHE_VERSION = '([^']*)'", sw).group(1)
 legers = json.loads(re.search(r"const CACHED_FILES = (\[[^\]]*\]);", sw).group(1))
@@ -189,7 +192,8 @@ version = re.search(r'^config/version="([^"]*)"', open(projet).read(), re.M).gro
 rev = re.search(r'^const REVISIONS := (\{[^}]*\})', open(os.path.join(os.path.dirname(projet), "scripts/decor.gd")).read(), re.M)
 revisions = json.loads(rev.group(1)) if rev else {}
 donnees = {"version": version, "cache": cache, "moteur": moteur, "lourds": lourds, "decors": par, "revisions": revisions}
-bloc = "<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n<script>\n%s</script>\n" % (json.dumps(donnees, ensure_ascii=False), open(script).read(), open(pont).read())
+# la boîte noire d'abord : elle doit lire la session d'avant avant que quoi que ce soit ne démarre
+bloc = "<script>\n%s</script>\n<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n<script>\n%s</script>\n" % (open(boite).read(), json.dumps(donnees, ensure_ascii=False), open(script).read(), open(pont).read())
 p = os.path.join(d, "index.html")
 s = open(p).read()
 if s.count("</head>") != 1: sys.exit("index.html : </head> introuvable")
