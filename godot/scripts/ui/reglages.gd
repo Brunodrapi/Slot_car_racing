@@ -130,7 +130,7 @@ func _ready() -> void:
 	L.stats = stats
 	nom = LineEdit.new()
 	nom.text = R.nom
-	nom.max_length = 16
+	nom.max_length = App.NOM_MAX
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = CARTE
 	sb.border_color = Color(1, 1, 1, 0.15)
@@ -146,7 +146,32 @@ func _ready() -> void:
 	nom.add_theme_font_size_override("font_size", 16)
 	nom.add_theme_color_override("font_color", TEXTE)
 	nom.add_theme_color_override("caret_color", TEXTE)
-	nom.text_changed.connect(func(t): if t.strip_edges() != "": R.nom = t.strip_edges(); App.sauve())
+	# la règle du nom (lettres et chiffres, de 2 à 14) : le champ se nettoie à la frappe, comme le jeu web
+	nom.text_changed.connect(func(t):
+		var propre := App.nomPropre(t)
+		if propre != t:
+			var c := nom.caret_column
+			nom.text = propre
+			nom.caret_column = mini(c, propre.length())
+		if App.nomValide(propre):
+			R.nom = propre
+			R.nomChoisi = true
+			App.sauve())
+	# au doigt dans la version web, la fenêtre du navigateur (le clavier de l'appareil)
+	if App.saisieWeb():
+		nom.editable = false
+		nom.focus_mode = Control.FOCUS_NONE
+		nom.gui_input.connect(func(e: InputEvent):
+			# le doigt arrive aussi en clic (émulé) : on ne garde que le clic, une seule fenêtre
+			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed:
+				var r = App.demandeTexte(Textes.t("namePrompt"), String(R.nom))
+				if r != null:
+					var propre := App.nomPropre(String(r).strip_edges())
+					if App.nomValide(propre):
+						R.nom = propre
+						R.nomChoisi = true
+						nom.text = propre
+						App.sauve())
 	cadre.add_child(nom)
 	resized.connect(_place)
 	# la connexion revient du navigateur pendant qu'on est là : la ligne du compte suit

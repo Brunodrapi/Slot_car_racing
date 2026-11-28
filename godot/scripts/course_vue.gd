@@ -50,6 +50,8 @@ var coutPas := 0.0
 var chargement: Label
 # En ligne : la course de la table (App.enLigne, donnée par Net.onStart), ou rien.
 var enLigne = null
+var lisses := {}        # en ligne : indice -> Vector3(x, y, cap) affichés des voitures des autres
+const LISSAGE := 0.1    # s : le temps où l'écart d'une correction s'efface
 var circuitId := ""
 var voitureId := ""
 var _attenteAnnoncee := 0.0
@@ -476,6 +478,23 @@ func _process(dt: float) -> void:
 		var x := q[0] + (c.x - q[0]) * a
 		var y := q[1] + (c.y - q[1]) * a
 		var th := q[2] + Voiture.wrapAngle(c.th - q[2]) * a
+		# En ligne, la voiture d'un autre est portée à l'heure de l'écran depuis son dernier état reçu
+		# (NetDrive.projectRemotes, comme le jeu web) : chaque état neuf la replace d'un coup, et ces petits
+		# sauts se voient. L'affichage les absorbe : on part d'où on l'a montrée, avancée de sa vitesse,
+		# et l'écart avec la position calculée s'efface en un dixième de seconde. Un vrai saut (plus de
+		# 6 m : une sortie, un arrêt au stand) se montre tel quel. La physique, elle, n'en sait rien.
+		if enLigne != null and course.netDrive != null and not course.netDrive.owns(c) and not enPause:
+			var vu = lisses.get(i)
+			if vu != null:
+				var vx := c.v * cos(c.th) - c.vl * sin(c.th)
+				var vy := c.v * sin(c.th) + c.vl * cos(c.th)
+				var ex := float(vu.x) + vx * dt - x
+				var ey := float(vu.y) + vy * dt - y
+				var et := Voiture.wrapAngle(float(vu.z) + c.w * dt - th)
+				if ex * ex + ey * ey < 36.0 and absf(et) < 0.8:
+					var k := exp(-dt / LISSAGE)
+					x += ex * k; y += ey * k; th += et * k
+			lisses[i] = Vector3(x, y, th)
 		# Une voiture sur le tablier d'un croisement passe par-dessus (js/render.js, dessus/dessous).
 		var z := 1
 		if pont.size():

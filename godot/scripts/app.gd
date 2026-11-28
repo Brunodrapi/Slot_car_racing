@@ -37,6 +37,10 @@ func _ready() -> void:
 			for k in lu: reglages[k] = lu[k]
 	# La langue : celle de l'appareil au premier lancement, le français ou l'anglais.
 	if reglages.langue == "": reglages.langue = "fr" if OS.get_locale_language() == "fr" else "en"
+	# Le nom est-il choisi ? Un nom à soi, qui suit la règle du jeu web, l'est ; le nom donné d'office
+	# (« Pilote ») ne l'est pas : le menu demandera le nom une fois (EcranNom), comme le jeu web.
+	if not reglages.has("nomChoisi"):
+		reglages.nomChoisi = nomValide(String(reglages.nom)) and not String(reglages.nom) in ["Pilote", "Driver"]
 	if reglages.nom == "": reglages.nom = "Pilote" if reglages.langue == "fr" else "Driver"
 	# Le JSON rend des nombres décimaux : les réglages entiers redeviennent entiers.
 	for k in ["livree", "tours", "adversaires"]: reglages[k] = int(reglages[k])
@@ -185,6 +189,35 @@ static func _copieDossier(de: String, vers: String) -> void:
 		if not sd.begins_with(".") and sd != "shader_cache" and sd != "vulkan": _copieDossier(de.path_join(sd), vers.path_join(sd))
 
 
+## LE NOM DU PILOTE (js/ui.js, nomPropre et nomValide) : lettres et chiffres, de 2 à 14 ; il signe les
+## temps au tableau mondial.
+const NOM_MIN := 2
+const NOM_MAX := 14
+
+
+static func nomPropre(v: String) -> String:
+	var r := ""
+	for ch in v:
+		if (ch >= "A" and ch <= "Z") or (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"): r += ch
+	return r.substr(0, NOM_MAX)
+
+
+static func nomValide(v: String) -> bool:
+	return v.length() >= NOM_MIN and v.length() <= NOM_MAX and nomPropre(v) == v
+
+
+## Au doigt, la version web n'ouvre pas le clavier de l'appareil sur un champ de Godot : on demande le
+## texte par la fenêtre du navigateur (window.prompt), qui, elle, l'ouvre.
+static func saisieWeb() -> bool:
+	return OS.has_feature("web") and Style.tactile()
+
+
+## La fenêtre de saisie du navigateur : le texte tapé, ou null si on l'a fermée.
+static func demandeTexte(question: String, valeur: String) -> Variant:
+	if not OS.has_feature("web"): return null
+	return JavaScriptBridge.eval("(function(){var r=window.prompt(%s,%s);return r===null?null:String(r);})()" % [JSON.stringify(question), JSON.stringify(valeur)], true)
+
+
 ## Le volume général : le bus Master de Godot.
 func appliqueSon() -> void:
 	var m := AudioServer.get_bus_index("Master")
@@ -289,6 +322,8 @@ func sessionSuivante() -> void:
 
 ## Change d'écran. `nom` : accueil, paddock, course, resultats.
 func aller(nom: String, opts: Dictionary = {}) -> void:
+	# pas de menu sans nom (js/ui.js, menu) : le menu est la porte par laquelle tout le monde repasse
+	if nom == "accueil" and not bool(reglages.get("nomChoisi", false)): nom = "nom"
 	if nom != "resultats": arreteCommentaire()
 	if nom != "course" and nom != "resultats" and nom != "programme": championnatSolo = {}
 	if ecran:
@@ -314,6 +349,7 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 	match nom:
 		"titre": ecran = Titre.new()
 		"accueil": ecran = Accueil.new()
+		"nom": ecran = EcranNom.new()
 		"championnat": ecran = Paddock.new("race")
 		"paddock": ecran = Paddock.new(opts.get("mode", reglages.mode))
 		"course":

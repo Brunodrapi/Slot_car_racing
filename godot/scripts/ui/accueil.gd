@@ -168,7 +168,7 @@ func _ready() -> void:
 	boutons.append_array([reglages, pilote, quitter])
 	nom = LineEdit.new()
 	nom.visible = false
-	nom.max_length = 16
+	nom.max_length = App.NOM_MAX
 	nom.add_theme_font_size_override("font_size", 26)
 	nom.text_submitted.connect(func(t): _valideNom(t))
 	add_child(nom)
@@ -218,6 +218,10 @@ static func _svg(s: String) -> Texture2D:
 
 
 func _changeNom() -> void:
+	if App.saisieWeb():
+		var r = App.demandeTexte(Textes.t("namePrompt"), String(App.reglages.nom))
+		if r != null: _valideNom(String(r))
+		return
 	nom.text = App.reglages.nom
 	nom.visible = true
 	nom.position = pilote.position + Vector2(pilote.size.x * 0.35, 6)
@@ -227,8 +231,10 @@ func _changeNom() -> void:
 
 
 func _valideNom(t: String) -> void:
-	t = t.strip_edges()
-	if t != "": App.reglages.nom = t
+	t = App.nomPropre(t.strip_edges())
+	if App.nomValide(t):
+		App.reglages.nom = t
+		App.reglages.nomChoisi = true
 	App.sauve()
 	nom.visible = false
 	pilote.libelle(str(App.reglages.nom).to_upper())
