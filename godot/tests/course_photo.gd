@@ -3,7 +3,10 @@
 ## - GRIP_SCENE=chicane : Parco Reale, douze voitures, dégâts ; le pilote automatique part en fond de
 ##   grille et passe la première chicane avec le peloton, un peu tard sur les freins ; photos de
 ##   l'approche à la sortie (chicane-1 à chicane-6), avec ce que chacun a pris ; GRIP_AUDACE règle le
-##   retard au freinage (1,12 par défaut), GRIP_REPERES les photos, en mètres après la sortie (« -20,0,15 ») ;
+##   retard au freinage (1,12 par défaut), GRIP_REPERES les photos, en mètres après la sortie (« -20,0,15 »),
+##   GRIP_RECUL la distance de la caméra (0,6 : plus près que le réglage le plus proche, pour voir la tôle) ;
+## - GRIP_SCENE=abime : pied au plancher, sans freiner ; une photo chaque fois que les dégâts du joueur
+##   passent 35, 55 puis 75 % (abime-35, abime-55, abime-75), pour voir la tôle qui s'enfonce ;
 ## - GRIP_SCENE=mur : pied au plancher, sans jamais freiner, jusqu'au mur ; photos de l'écran DNF
 ##   (mur-1, mur-2). GRIP_CIRCUIT change de circuit (Parco Reale par défaut).
 ##
@@ -20,6 +23,7 @@ var reperes: Array[float] = []
 var photos := 0
 var t := 0.0
 var abandonVu := -1.0
+var seuils := [0.35, 0.55, 0.75]
 var pret := false
 
 
@@ -37,6 +41,8 @@ func _ready() -> void:
 	R.tours = 3
 	R.nuit = false
 	R.difficulte = "normal"
+	# GRIP_RECUL : la caméra du jeu, plus près (le réglage « Recul de la caméra » s'arrête à 1)
+	if OS.get_environment("GRIP_RECUL") != "": R.recul = float(OS.get_environment("GRIP_RECUL"))
 	await get_tree().create_timer(0.5).timeout
 	App.aller("course")
 	await get_tree().create_timer(2.0).timeout
@@ -99,6 +105,15 @@ func _process(dt: float) -> void:
 	if not pret: return
 	t += dt
 	var c: Voiture = jeu.course.player
+	if scene == "abime":
+		Input.action_press("gaz")
+		if not seuils.is_empty() and c.damage >= seuils[0] and not c.abandon:
+			_photo("abime-%d" % roundi(seuils[0] * 100))
+			seuils.pop_front()
+		if seuils.is_empty() or c.abandon or t > 90:
+			print("PHOTOS OK" if seuils.is_empty() else "arrêt : %d seuils manqués, abandon %s" % [seuils.size(), c.abandon])
+			get_tree().quit()
+		return
 	if scene == "mur":
 		Input.action_press("gaz")
 		if c.abandon and abandonVu < 0:
@@ -118,7 +133,9 @@ func _process(dt: float) -> void:
 		return
 	var p := _parcouru(c)
 	var audace := float(OS.get_environment("GRIP_AUDACE")) if OS.get_environment("GRIP_AUDACE") != "" else 1.12
-	_pilote(c, audace if p > entree - 120 and p < sortie + 20 else 1.0)
+	# GRIP_AUDACE à 5 ou plus : pas de frein du tout dans la chicane (le choc franc dans le peloton)
+	if audace >= 5 and p > entree - 120 and p < sortie + 5: Input.action_press("gaz")
+	else: _pilote(c, audace if p > entree - 120 and p < sortie + 20 else 1.0)
 	if photos < reperes.size() and p >= reperes[photos] and p < c.track.length * 0.9:
 		photos += 1
 		_photo("chicane-%d" % photos)
