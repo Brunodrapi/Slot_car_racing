@@ -374,6 +374,7 @@ Au-dessus du réseau, c'est le code du jeu web, transcrit ligne pour ligne :
 | `scripts/reseau/binarypack.gd` | BinaryPack, le format des messages de PeerJS |
 | `scripts/reseau/course_en_ligne.gd` | la course d'une table : grille des humains, IA tirée à la graine du départ |
 | `scripts/ui/salon.gd` | l'écran : ouvrir, rejoindre, regarder ; réglages de l'hôte, voiture, prêt, départ |
+| `scripts/spectateur.gd` | le spectateur (js/spectator.js) : cinq vues, choix du pilote, classement et chronos |
 
 Les messages sont ceux du jeu web, octet pour octet :
 
@@ -382,6 +383,27 @@ Les messages sont ceux du jeu web, octet pour octet :
 - les drapeaux et le relevé.
 
 La grille de l'IA est tirée au même générateur que `makeRoster`, avec la graine du coup d'envoi.
+
+**Le spectateur** (`scripts/spectateur.gd`, d'après js/spectator.js et docs/spectateur) regarde la
+course sans piloter, sans rien mettre en pause. Un panneau en haut à gauche porte :
+
+- **la vue** : Réalisateur (circuit complet, bataille suivie, duel, huit secondes chacun ; il cible
+  d'abord une sortie ou un moteur coupé, sinon la bataille la plus serrée), Suivi pilote, Circuit
+  complet (repères numérotés aux couleurs des pilotes, cadré à côté du panneau), Caméras fixes (la
+  ligne et les virages les plus serrés), Duel (le pilote et celui qui le précède) ;
+- ◀ ▶ pour changer de pilote, ou de poste en caméras fixes ; toucher un nom, un repère du circuit
+  ou de la minicarte suit ce pilote ;
+- le classement avec l'écart au leader ; **CHRONOS** ouvre le chronométrage : leader, précédent,
+  dernier tour (× s'il est annulé), meilleur tour, tour en cours ; en portrait, le circuit complet
+  l'ouvre d'office ;
+- **QUITTER** quitte la table.
+
+Au clavier : flèches et Échap (chronos) ; à la manette : LB/RB ou la croix, A (vue), X (chronos).
+Les temps arrivent de l'hôte avec le relevé (`race_broadcast.gd`) ; en suivi ou en duel, le
+spectateur demande le détail des voitures autour de celle qu'il regarde (`net.focus`).
+`tests/spectateur_photo.tscn` en fait les photos et vérifie les touchers, sans réseau :
+`GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 390x844 tests/spectateur_photo.tscn -- <dossier>`.
+Le bilan de course partagé du jeu web (régularité, graphique des positions) n'est pas encore porté.
 
 **Les essais**
 

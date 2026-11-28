@@ -98,7 +98,8 @@ func construit(v: Control) -> void:
 
 
 func _arrivee(b: VBoxContainer) -> void:
-	var p := course.player
+	# le spectateur n'a pas de voiture : aucune ligne n'est la sienne
+	var p: Voiture = null if course.spectator else course.player
 	var circuit := String(course.track.nom)
 	var cpt := _compte()
 	var n := cpt.y
@@ -115,7 +116,7 @@ func _arrivee(b: VBoxContainer) -> void:
 	if unChamp and estCourse: sous = Tel.t("simulee", [circuit, mot, numero, n])
 	elif unChamp: sous = "%s · %s" % [circuit, Textes.t(course.phase)]
 	elif clm and not enLigne: sous = "%s · %s" % [circuit, Textes.t("training" if course.entrainement else "timeTrial")]
-	elif not seance: sous = "%s · %s" % [circuit, Textes.t("finishPos", [course.positionOf(p), course.cars.size()])]
+	elif not seance and p != null: sous = "%s · %s" % [circuit, Textes.t("finishPos", [course.positionOf(p), course.cars.size()])]
 	b.add_child(Tel.texte(sous, 15, Tel.ENCRE_DOUCE))
 	# la course : les premiers, et ta ligne si tu es plus loin
 	var liste := Tel.boite(true, 3)

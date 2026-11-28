@@ -148,6 +148,8 @@ static func echelleTactile(vp: Vector2) -> float:
 	else:
 		var ecran := DisplayServer.screen_get_size()
 		css = minf(ecran.x, ecran.y) / maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+	# GRIP_CSS : les photos de test au format d'un téléphone (sous xvfb, l'écran n'en dit rien)
+	if OS.get_environment("GRIP_CSS") != "": css = float(OS.get_environment("GRIP_CSS"))
 	if css <= 0: return 1.0
 	return clampf(court / css, 1.0, 3.0)
 

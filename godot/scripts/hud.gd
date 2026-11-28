@@ -264,7 +264,8 @@ func _mmPoint(x: float, y: float, taille: float) -> Vector2:
 
 # ---------- le dessin ----------
 func _draw() -> void:
-	if course == null: return
+	# le spectateur n'a pas de tableau de bord : son panneau le remplace (Spectateur)
+	if course == null or course.spectator: return
 	var p := course.player
 	var W := size.x
 	var H := size.y

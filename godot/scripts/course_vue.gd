@@ -21,6 +21,7 @@ var son: Son
 var secousse := 0.0
 var hud: Hud
 var pause: Pause
+var spectateur: Spectateur       # le panneau et les vues du spectateur d'une table
 var prec: Array[PackedFloat64Array] = []
 
 # La caméra (js/render.js, updateCamera)
@@ -149,6 +150,10 @@ func _ready() -> void:
 	pause.jeu = self
 	pause.visible = false
 	couche.add_child(pause)
+	spectateur = Spectateur.new()
+	spectateur.jeu = self
+	spectateur.visible = false
+	couche.add_child(spectateur)
 	_depart()
 
 
@@ -211,12 +216,15 @@ func _depart() -> void:
 	son.silence()
 	pause.visible = false
 	hud.nouvelleCourse(course)
+	spectateur.visible = course.spectator
+	if course.spectator: spectateur.commence(course)
 
 
 func _courseEnLigne(_modele: Voiture.Modele, _cat: String, h: Hasard) -> Course:
 	var net: Net = Reseau.net
 	var c := CourseEnLigne.cree(piste, enLigne, voitureId, net, h)
-	net.focus = func(): return null
+	# le spectateur en suivi ou en duel reçoit en détail les voitures autour de celle qu'il regarde
+	net.focus = func(): return spectateur.index if course != null and course.spectator and spectateur.vue in ["follow", "duel"] else null
 	net.viewRadius = func(): return roundi(get_viewport().get_visible_rect().size.length() / maxf(.5, camZoom) / 2)
 	return c
 
@@ -281,6 +289,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if course == null:
 		if e.is_action_pressed("pause") or e.is_action_pressed("ui_cancel"): App.aller("paddock", { mode = App.reglages.mode })
 		return
+	if course.spectator:
+		_spectateurTouches(e)
+		return
 	if e.is_action_pressed("pause"):
 		basculePause()
 		get_viewport().set_input_as_handled()
@@ -315,6 +326,22 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.anchorPouce(hud.get_global_transform_with_canvas().affine_inverse() * e.position)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and hud.toucheePause(e.position):
 		basculePause()
+
+
+## Le spectateur au clavier et à la manette (js/spectator.js) : les flèches, LB/RB ou la croix
+## changent de pilote ou de poste, A change de vue, X ou Échap montrent les chronos.
+func _spectateurTouches(e: InputEvent) -> void:
+	if e.is_action_pressed("pause"): spectateur.basculeChronos()
+	elif e.is_action_pressed("plein_ecran"): App.basculeAffichage()
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_LEFT, KEY_RIGHT]:
+		spectateur.pas(1 if e.physical_keycode == KEY_RIGHT else -1)
+	elif e is InputEventJoypadButton and e.pressed:
+		match e.button_index:
+			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT: spectateur.pas(-1)
+			JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_RIGHT: spectateur.pas(1)
+			JOY_BUTTON_A: spectateur.vueSuivante()
+			JOY_BUTTON_X: spectateur.basculeChronos()
+		get_viewport().set_input_as_handled()
 
 
 ## LE LEVIER DU FREIN, en mode réglage (main.js, pointers.reglage) : il passe avant tout le reste et
@@ -395,7 +422,7 @@ func _physics_process(_delta: float) -> void:
 	var dejaAbandonne := course.player.abandon
 	var tourAvant := course.player.lap
 	if course.spectator:
-		if drive.link.synchronized and drive.epoch != null:
+		if drive != null and drive.link.synchronized and drive.epoch != null:
 			course.time = maxf(0, (drive.link.now() - float(drive.epoch)) / 1000.0)
 	else:
 		var tp := Time.get_ticks_usec() if App.chronos.has("actif") else 0
@@ -410,7 +437,7 @@ func _physics_process(_delta: float) -> void:
 	coutPas = coutPas * 0.98 + float(Time.get_ticks_usec() - t0) * 0.02
 	hud.evenements(course.evenements)
 	_sons(course.evenements)
-	if not dejaAbandonne and course.player.abandon:
+	if not dejaAbandonne and course.player.abandon and not course.spectator:
 		App.joueAbandon(course.player.grosChocFatal)
 	if course.player.lap != tourAvant and enLigne == null: _record()
 	if course.state == "finished" and finieDepuis < 0:
@@ -424,6 +451,8 @@ func _physics_process(_delta: float) -> void:
 func _sons(evts: Array) -> void:
 	for e in evts:
 		if e.type == "go": son.joue("go")
+		# le spectateur n'a pas de voiture : ni choc, ni tour, ni arrivée à lui
+		elif course.spectator: continue
 		elif e.type == "crash" and e.car == course.player: son.joue("thud"); secousse = 1.0
 		elif e.type == "lap" and e.car == course.player:
 			var p := course.player
@@ -467,6 +496,9 @@ func _planche() -> void:
 func _process(dt: float) -> void:
 	if course == null: return
 	var a := 0.0 if enPause else Engine.get_physics_interpolation_fraction()
+	if course.spectator:
+		spectateur.maj(dt)
+		tourne = App.reglages.vue == "avance" and spectateur.vue == "follow"
 	var pont := piste.crossings
 	var px := 0.0
 	var py := 0.0
@@ -522,7 +554,7 @@ func _process(dt: float) -> void:
 		if mecanos and mecanos.pas(course, vues, dt):
 			mecanosDessous.queue_redraw(); mecanosDessus.queue_redraw()
 		var t3 := Time.get_ticks_usec() if t0 else 0
-		son.maj(course.player, course.state != "countdown", dt)
+		son.maj(suivie, course.state != "countdown", dt)
 		if t0:
 			var t4 := Time.get_ticks_usec()
 			ch.effets = ch.get("effets", 0) + t1 - t0; ch.degats = ch.get("degats", 0) + t2 - t1
@@ -548,7 +580,7 @@ func _process(dt: float) -> void:
 ## La voiture que la caméra suit : la sienne, ou celle de tête pour un spectateur.
 func _suivie() -> Voiture:
 	if course.spectator:
-		return course.standings()[0]
+		return spectateur.suivie()
 	return course.player
 
 
@@ -561,6 +593,14 @@ func _surLigne(s: float) -> Vector2:
 ## l'ÉCART voiture-caméra plutôt que la position, et ne laisse jamais la voiture sortir du cadre.
 func _camera(dt: float, px: float, py: float) -> void:
 	var car := _suivie()
+	# le spectateur hors du suivi : le circuit entier, un poste fixe, ou deux voitures, cadrés net
+	if course.spectator and spectateur.vue != "follow":
+		var f := spectateur.cadre(get_viewport().get_visible_rect().size)
+		cam = f[0]; camZoom = f[1]; camAngle = 0.0; camOff = Vector2.ZERO; camInit = true
+		camera.position = cam
+		camera.zoom = Vector2(camZoom, camZoom)
+		camera.rotation = 0.0
+		return
 	# l'abandon du joueur : la caméra va se poser sur l'épave, et ondule autour (render.js)
 	if not course.spectator and car.abandon and camInit:
 		_cameraEpave(dt, Vector2(px, py), car)
