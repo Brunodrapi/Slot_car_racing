@@ -416,9 +416,9 @@ func _draw() -> void:
 		Style.texte(self, Textes.t("finished", pos), Vector2(0, H * 0.3 + 40), 52, Color("#ffd400"), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if flash != "" and Time.get_ticks_msec() / 1000.0 < flashJusqua:
 		Style.texte(self, flash, Vector2(0, maxf(H * 0.12, 120) + 30), 32, flashCouleur, HORIZONTAL_ALIGNMENT_CENTER, W)
-	# La mesure de fluidité, discrète, sous la minicarte : en recette seulement (pas dans le jeu publié),
-	# et GRIP_MESURE=0 la retire des photos
-	if String(ProjectSettings.get_setting("grip/canal", "recette")) != "prod" and OS.get_environment("GRIP_MESURE") != "0":
+	# La mesure de fluidité, sous la minicarte : seulement sur demande (GRIP_MESURE=1, pour les bancs
+	# d'essai), jamais dans le jeu (Bruno : « vire les logs sur les FPS »)
+	if OS.get_environment("GRIP_MESURE") == "1":
 		var appels := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		var mesure1 := "%d i/s · pire image %.1f ms" % [Engine.get_frames_per_second(), jeu.pireImage * 1000]
 		var mesure2 := "course %.2f ms/pas (%s) · %d appels" % [jeu.coutPas / 1000.0, "C++" if course is CourseNative else "GDScript", appels]

@@ -1,4 +1,4 @@
-## Des photos de vraies courses, pour le devlog (GRIP_MESURE=0 retire la mesure de fluidité) :
+## Des photos de vraies courses, pour le devlog :
 ##
 ## - GRIP_SCENE=chicane : Parco Reale, douze voitures, dégâts ; le pilote automatique part en fond de
 ##   grille et passe la première chicane avec le peloton, un peu tard sur les freins ; photos de
@@ -10,12 +10,16 @@
 ## - GRIP_SCENE=mur : pied au plancher, sans jamais freiner, jusqu'au mur ; photos de l'écran DNF
 ##   (mur-1, mur-2). GRIP_CIRCUIT change de circuit (Parco Reale par défaut).
 ##
-##   GRIP_MESURE=0 GRIP_SCENE=chicane xvfb-run -a godot --path godot --resolution 1280x720 tests/course_photo.tscn -- <dossier>
+## - GRIP_SCENE=arrivee : une course de GRIP_TOURS tours (1 par défaut), freinée tard (GRIP_AUDACE),
+##   jusqu'à l'écran des résultats (arrivee.png) : les pénalités des sorties de piste s'y lisent.
+##
+##   GRIP_SCENE=chicane xvfb-run -a godot --path godot --resolution 1280x720 tests/course_photo.tscn -- <dossier>
 extends Node
 
 var dossier := "user://"
 var scene := "chicane"
 var jeu
+var course: Course                 # gardée : l'écran de course part quand les résultats arrivent
 var depart := 0.0
 var entree := 0.0          # la chicane, en mètres depuis la grille
 var sortie := 0.0
@@ -37,8 +41,9 @@ func _ready() -> void:
 	R.circuit = OS.get_environment("GRIP_CIRCUIT") if OS.get_environment("GRIP_CIRCUIT") != "" else "monza"
 	R.voiture = "porsche991gt3r"
 	R.adversaires = 11
-	R.degats = true
-	R.tours = 3
+	R.degats = OS.get_environment("GRIP_DEGATS") != "0"
+	R.tours = int(OS.get_environment("GRIP_TOURS")) if OS.get_environment("GRIP_TOURS") != "" else (1 if scene == "arrivee" else 3)
+	if OS.get_environment("GRIP_ADVERSAIRES") != "": R.adversaires = int(OS.get_environment("GRIP_ADVERSAIRES"))
 	R.nuit = false
 	R.difficulte = "normal"
 	# GRIP_RECUL : la caméra du jeu, plus près (le réglage « Recul de la caméra » s'arrête à 1)
@@ -47,7 +52,8 @@ func _ready() -> void:
 	App.aller("course")
 	await get_tree().create_timer(2.0).timeout
 	jeu = App.ecran
-	var c: Voiture = jeu.course.player
+	course = jeu.course
+	var c: Voiture = course.player
 	depart = c.s
 	_trouveChicane(c)
 	reperes = [entree - 40, entree + 10, sortie - 10, sortie + 30, sortie + 80, sortie + 150]
@@ -55,6 +61,8 @@ func _ready() -> void:
 		reperes = []
 		for r in OS.get_environment("GRIP_REPERES").split(","): reperes.append(sortie + float(r))
 	print("course lancée : %s, chicane de %.0f à %.0f m" % [R.circuit, entree, sortie])
+	# l'arrivée : le temps du jeu va plus vite (le rendu sans carte graphique est lent)
+	if scene == "arrivee": Engine.time_scale = float(OS.get_environment("GRIP_VITESSE")) if OS.get_environment("GRIP_VITESSE") != "" else 3.0
 	pret = true
 
 
@@ -96,15 +104,32 @@ func _pilote(c: Voiture, audace: float) -> void:
 func _photo(nom: String) -> void:
 	get_viewport().get_texture().get_image().save_png(dossier.path_join(nom + ".png"))
 	var abimees := []
-	for v in jeu.course.cars:
+	for v in course.cars:
 		if v.damage > 0.02: abimees.append("%s %.0f %%" % [v.nom, v.damage * 100])
-	print("photo %s : %.0f m, %d abîmées %s" % [nom, _parcouru(jeu.course.player), abimees.size(), str(abimees)])
+	print("photo %s : %.0f m, %d abîmées %s" % [nom, _parcouru(course.player), abimees.size(), str(abimees)])
 
 
 func _process(dt: float) -> void:
 	if not pret: return
 	t += dt
-	var c: Voiture = jeu.course.player
+	if scene == "arrivee":
+		if not (App.ecran is Node2D):
+			Engine.time_scale = 1.0
+			if t - abandonVu > 2.0 and abandonVu > 0:
+				_photo("arrivee")
+				var res: Array = course.results
+				for r in res: print("  %d %s +%.1f s (%d sorties)" % [r.pos, r.car.nom, float(r.penalite), int(r.fautes)])
+				print("PHOTOS OK")
+				get_tree().quit()
+			elif abandonVu < 0: abandonVu = t
+			return
+		_pilote(course.player, float(OS.get_environment("GRIP_AUDACE")) if OS.get_environment("GRIP_AUDACE") != "" else 1.2)
+		if t > 600:
+			var pc := course.player
+			print("pas d'arrivée : tour %d, %.0f m, fini %s, état %s, écran %s" % [pc.lap, _parcouru(pc), pc.finished, course.state, App.ecran.get_class()])
+			get_tree().quit()
+		return
+	var c: Voiture = course.player
 	if scene == "abime":
 		Input.action_press("gaz")
 		if not seuils.is_empty() and c.damage >= seuils[0] and not c.abandon:

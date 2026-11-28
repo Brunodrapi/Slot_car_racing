@@ -274,6 +274,7 @@ static func ligneClassement(p: Dictionary, i: int, gain: bool, avant: Dictionary
 		tt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		nomL.add_child(tt)
 	h.add_child(nomL)
+	if float(p.get("penalite", 0)) > 0.05: h.add_child(ResultatsTel.etiquettePenalite(float(p.penalite)))
 	if not avant.is_empty() and avant.has(p.cle):
 		var d := int(avant[p.cle]) - (i + 1)
 		var mv := Tel.boite(false, 1)

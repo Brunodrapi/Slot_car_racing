@@ -122,14 +122,23 @@ func _arrivee(b: VBoxContainer) -> void:
 	var lignes := []
 	for res in course.results:
 		var c: Voiture = res.car
+		# la pénalité des sorties de piste (Course.penalite) : elle a fait le classement, elle se montre
 		lignes.append({ cle = "", nom = String(c.nom), pts = float(res.get("points", 0)), moi = c == p,
-			temps = float(res.meilleur) if (seance or clm) else 0.0, ecart = float(res.get("ecart", 0)), abandon = res.get("abandon", false) })
+			temps = float(res.meilleur) if (seance or clm) else 0.0, ecart = float(res.get("ecart", 0)), abandon = res.get("abandon", false),
+			penalite = 0.0 if (seance or clm) else float(res.get("penalite", 0)), fautes = int(res.get("fautes", 0)) })
 	var avecPoints := unChamp and lignes.any(func(l): return l.pts > 0)
 	var montres := 3 if unChamp and estCourse else 6
 	_tete(liste, lignes, montres, func(l, i):
 		if avecPoints: return ChampionnatTel.ligneClassement(l, i, true, {}, true, l.temps)
 		return _ligneSimple(l, i, seance or clm))
 	b.add_child(liste)
+	# ta pénalité, expliquée sous la liste (js/ui.js, penaltyWhy) : un classement qui ne suit pas
+	# l'ordre d'arrivée, sans un mot, se lit comme un bogue
+	var mienne: Dictionary = {}
+	for l in lignes:
+		if l.moi: mienne = l
+	if not mienne.is_empty() and float(mienne.penalite) > 0.05:
+		b.add_child(Tel.texte(Textes.t("penaltyWhy" + ("1" if int(mienne.fautes) <= 1 else "N"), [int(mienne.fautes), "%.1f" % float(mienne.penalite)]), 14, Tel.ROUGE))
 	# le championnat : le classement mis à jour, avec les flèches
 	if unChamp and estCourse:
 		var fini := _fini()
@@ -196,10 +205,19 @@ func _ligneSimple(l: Dictionary, i: int, tour: bool) -> Control:
 	if l.abandon: droite = Textes.t("abandonRes")
 	elif tour: droite = Style.temps(float(l.temps)) if float(l.temps) > 0 else "—"
 	elif i > 0: droite = "+%.3f" % float(l.ecart)
+	if float(l.get("penalite", 0)) > 0.05: h.add_child(etiquettePenalite(float(l.penalite)))
 	var d := Tel.titre(droite, 16, Tel.ROUGE if l.abandon else Tel.ENCRE)
 	d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(d)
 	return Tel.fond(Tel.marge(h, 0, 0, 10, 0), Tel.CARTE, Tel.ROUGE if l.moi else Tel.FILET, 2 if l.moi else 1)
+
+
+## La pénalité d'un pilote (la colonne « Pénalité » du jeu web) : en rouge, à côté de son écart.
+static func etiquettePenalite(s: float) -> Label:
+	var l := Tel.titre("", 14, Tel.ROUGE)
+	l.text = "+%.1f s" % s          # le « s » des secondes reste en minuscule
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
 
 
 ## Le palmarès (Resultats) : le trophée gagné, ou ce qui manquait.
