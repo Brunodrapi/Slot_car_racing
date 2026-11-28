@@ -81,6 +81,8 @@ func _nuit() -> bool:
 
 func _ready() -> void:
 	var R: Dictionary = App.reglages
+	# les images des menus n'ont rien à faire en course : la carte graphique les rend (Style.libereMenus)
+	Style.libereMenus()
 	_actions()
 	_choix()
 	piste = Piste.charge("res://donnees/circuits/" + circuitId)

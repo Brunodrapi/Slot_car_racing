@@ -307,6 +307,33 @@ téléphone, et le bouton « Installer GRIP » quand Chrome propose l'installati
 photographier hors navigateur : `GRIP_ECRAN=installer GRIP_PLATEFORME=ios|android GRIP_INVITATION=1`
 avec `tests/accueil_photo.tscn`.
 
+**La mémoire de la page** : un iPhone recharge un onglet qui prend trop de mémoire, surtout quand on
+passe dans une autre application (pour envoyer le code de la table, par exemple). `outils/essai-endurance.cjs`
+fait une longue partie en ligne (un ordinateur hôte, un iPhone invité, un championnat avec l'IA en
+pilote automatique) et relève toutes les 20 s le tas du moteur, les tampons et le tas JavaScript (après
+le ramasse-miettes), et ce que Godot compte (textures, mémoire vidéo, objets, nœuds orphelins). Deux
+fuites, et des images gardées à vie :
+
+- **les numéros des objets WebGL** : le moteur crée et détruit quelque 2 700 objets WebGL par seconde en
+  course (tampons, VAO, textures, framebuffers, fences) ; Emscripten leur donnait à chacun un numéro neuf,
+  jamais repris, et ses tables JavaScript s'allongeaient d'autant — environ 2 Mo de plus par minute de
+  jeu, sans fin. `outils/publie-web.sh` corrige `index.js` à la publication : les numéros des objets
+  détruits resservent (OpenGL le permet). Le compteur ne bouge plus en course, le tas JavaScript non plus ;
+- **les sons** : refaits à chaque course (les bruits, les bips, les prises du moteur), ils devenaient
+  chacun un tampon de la Web Audio que la page ne rendait pas, environ 8 Mo par course ; ils sont faits
+  une fois et repris (`Son._garde`) ;
+- la course rend les vignettes (33 Mo dans la carte graphique), les images des circuits et les drapeaux
+  (`Style.libereMenus`, `Paddock.libereImages`) ; le premier menu qui les veut les recharge
+  (`Paddock.precharge`) : en course, 29 Mo de textures au lieu d'environ 105 ;
+- les drapeaux, des SVG de 640 × 480 affichés à 36 points au plus, s'importent au quart : 0,9 Mo au
+  lieu de 14 ;
+- les images des circuits s'importent à 720 de côté au plus (elles s'affichent sur moins) ;
+- la page dessine à deux pixels par point au plus (`html/head_include`), et ne garde plus les décors
+  dans ses sauvegardes (voir plus haut).
+
+`tests/textures_course.tscn` liste les textures du salon, de la course et du retour au salon
+(`GRIP_SALON=1`).
+
 **Le jeu hors ligne** (`scripts/hors_ligne.gd`, comme `js/maj.js` du jeu web) : l'écran titre propose de
 tout télécharger pour jouer sans réseau, avec la taille (le moteur, environ 85 Mo, et les décors des
 quatorze circuits, environ 66 Mo) ; « Non merci » ne le repropose plus, et la ligne « Jeu hors ligne »

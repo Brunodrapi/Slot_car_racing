@@ -81,6 +81,11 @@ func _banc() -> void:
 	var etat := { ecran = App.ecran.get_class() if App.ecran else "", script = App.ecran.get_script().resource_path.get_file() if App.ecran and App.ecran.get_script() else "",
 		state = net.state, code = net.code, error = net.error, busy = net.busy, creator = net.creator,
 		pid = net.pid, reprise = net.reprise, avis = net.avis, canStart = net.canStart(), completedGo = net.completedGo,
+		# la mémoire du moteur (les bancs d'endurance : ce qui grossit au fil d'une partie)
+		memoire = { statique = Performance.get_monitor(Performance.MEMORY_STATIC), textures = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),
+			video = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED), objets = Performance.get_monitor(Performance.OBJECT_COUNT),
+			noeuds = Performance.get_monitor(Performance.OBJECT_NODE_COUNT), ressources = Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
+			orphelins = Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT), ips = Engine.get_frames_per_second() },
 		seat = net.seat, settings = net.settings(), link = net.link.label() if net.link else "",
 		members = net.members().map(func(m): return { pid = m.pid, name = m.name, ready = m.ready, car = m.car, isMe = m.isMe,
 			protocol = m.q.get("protocol"), spectator = m.q.get("spectator", false) }) }

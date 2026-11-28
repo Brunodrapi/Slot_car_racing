@@ -120,6 +120,28 @@ for avant, apres in remplace:
     s = s.replace(avant, apres)
 open(p, "w").write(s)
 PY
+# LE COMPTEUR DES OBJETS WEBGL. Le moteur crée et détruit des objets WebGL à chaque image (tampons, VAO,
+# textures, framebuffers, fences : quelque 2 700 par seconde en course). Emscripten leur donne à chacun un
+# numéro neuf, jamais repris, et ses tables JavaScript s'allongent d'autant, trous compris : la mémoire de
+# la page montait sans fin, et un téléphone finissait par la recharger. On rend les numéros des objets
+# détruits (OpenGL le permet : un nom effacé peut resservir).
+python3 - "$SORTIE/index.js" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+avant = "getNewId:table=>{var ret=GL.counter++;"
+apres = ("libere:(t,id)=>{if(id&&t[id]){(t.__libres||(t.__libres=[])).push(id)}t[id]=null},"
+         "getNewId:table=>{var l=table.__libres;if(l&&l.length)return l.pop();var ret=GL.counter++;")
+if s.count(avant) != 1:
+    sys.exit("index.js : getNewId introuvable, le modèle d'Emscripten a changé")
+s = s.replace(avant, apres)
+for t in ["buffers", "framebuffers", "syncs", "textures", "vaos"]:
+    a = "GL.%s[id]=null" % t
+    if s.count(a) != 1:
+        sys.exit("index.js : « %s » introuvable, le modèle d'Emscripten a changé" % a)
+    s = s.replace(a, "GL.libere(GL.%s,id)" % t)
+open(p, "w").write(s)
+PY
 python3 - "$SORTIE" "$ICI/project.godot" <<'PY'
 import json, os, re, sys
 from PIL import Image

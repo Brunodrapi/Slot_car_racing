@@ -88,7 +88,12 @@ static var _infos := {}
 ## Le nom, le pays, la longueur, les tours, le contour et l'image de chaque circuit, lus une fois
 ## (le paddock et le salon du multijoueur s'en servent).
 static func infosCircuits() -> Dictionary:
-	if not _infos.is_empty(): return _infos
+	if not _infos.is_empty():
+		# libérées pendant la course (libereImages) : elles reviennent avec le premier menu qui les veut
+		if _sansImages:
+			_sansImages = false
+			for id in _infos: _infos[id].image = load("res://images/interface/circuits/%s.webp" % id)
+		return _infos
 	for c in Catalogue.circuits():
 		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://donnees/circuits/%s.json" % c.id))
 		var sc: Array = meta.index.scalaires
@@ -119,6 +124,19 @@ static func infosCircuits() -> Dictionary:
 			virages = virages.size(), rayon = 1.0 / pic if pic > 0 else 0.0, droite = droite * longueur / n,
 			image = load("res://images/interface/circuits/%s.webp" % c.id) }
 	return _infos
+
+
+## LES IMAGES DES MENUS NE RESTENT PAS EN COURSE. Les quatorze images des circuits (33 Mo une fois
+## dans la carte graphique) et les 88 vignettes des voitures (33 Mo) se chargent une fois et restaient
+## jusqu'à la fin de la partie : en course, elles s'ajoutaient au décor et aux voitures, et un téléphone
+## finissait par recharger la page. La course les rend (Style.libereMenus) ; le premier menu qui les
+## veut les recharge (precharge, infosCircuits).
+static var _sansImages := false
+
+static func libereImages() -> void:
+	if _infos.is_empty() or _sansImages: return
+	for id in _infos: _infos[id].erase("image")
+	_sansImages = true
 
 
 ## Tout ce qui se dessine est chargé avant le premier dessin.

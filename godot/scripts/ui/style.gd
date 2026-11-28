@@ -33,6 +33,14 @@ static func tex(chemin: String) -> Texture2D:
 	return _textures[chemin]
 
 
+## La course rend les images des menus (vignettes, drapeaux, images des circuits : Paddock.libereImages) ;
+## les menus les rechargent avant de les dessiner (Paddock.precharge). Le logo reste.
+static func libereMenus() -> void:
+	for k in _textures.keys():
+		if k != LOGO: _textures.erase(k)
+	Paddock.libereImages()
+
+
 static func racing() -> Font:
 	if _racing == null:
 		_racing = load("res://polices/BarlowCondensed-BlackItalic.ttf")

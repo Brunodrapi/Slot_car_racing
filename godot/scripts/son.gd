@@ -27,6 +27,24 @@ var subSteps := 20
 var embrayage := 1.0
 
 
+## LES SONS SE GARDENT D'UNE COURSE À L'AUTRE. Dans le navigateur, chaque flux neuf devient un tampon de
+## la Web Audio, décodé en clair, que la page ne rend pas : refaits à chaque course (les bruits, les bips,
+## les prises du moteur), ils s'empilaient, quelque 8 Mo par course, et un téléphone finissait par
+## recharger la page en plein championnat. Chacun est fait une fois, puis repris.
+static var _flux := {}
+
+static func _garde(cle: String, fabrique: Callable) -> AudioStream:
+	if not _flux.has(cle): _flux[cle] = fabrique.call()
+	return _flux[cle]
+
+
+## Une prise du moteur, en boucle (la même pour toutes les courses).
+static func _boucle(fichier: String) -> AudioStreamOggVorbis:
+	var f: AudioStreamOggVorbis = load(fichier).duplicate()
+	f.loop = true
+	return f
+
+
 func _ready() -> void:
 	_bus("Moteur", [])
 	var bp1 := AudioEffectBandPassFilter.new(); bp1.cutoff_hz = 1700; bp1.resonance = 0.9
@@ -42,7 +60,7 @@ func _ready() -> void:
 		var comp := AudioEffectCompressor.new()
 		comp.threshold = -14; comp.ratio = 4; comp.attack_us = 4000; comp.release_ms = 120
 		AudioServer.add_bus_effect(master, comp)
-	var bruit := _bruit()
+	var bruit := _garde("bruit", Son._bruit)
 	# Dans un navigateur, Godot joue les sons par la Web Audio du navigateur (la lecture par échantillons),
 	# qui ne passe pas par les effets des bus : le bruit y part déjà filtré, aux réglages des filtres du jeu
 	# web (js/audio.js : 1700 Hz Q 9, 780 Hz Q 3, passe-bas 700 Hz, 500 Hz Q 0,5), sans quoi on
@@ -50,7 +68,7 @@ func _ready() -> void:
 	var web := OS.has_feature("web")
 	for b in [["crisse1", "Crisse1", 1700.0, 9.0, false], ["crisse2", "Crisse2", 780.0, 3.0, false], ["gravier", "Gravier", 700.0, 1.0, true], ["vent", "Vent", 500.0, 0.5, false]]:
 		var l := AudioStreamPlayer.new()
-		l.stream = Son._bruitFiltre(b[2], b[3], b[4]) if web else bruit
+		l.stream = _garde("bruit-" + String(b[0]), func(): return Son._bruitFiltre(b[2], b[3], b[4])) if web else bruit
 		l.bus = b[1]
 		l.volume_db = -80
 		add_child(l)
@@ -58,17 +76,17 @@ func _ready() -> void:
 		bruits[b[0]] = l
 		gains[b[0]] = 0.0
 	gains.moteur = 0.0
-	brefs.thud = _bref(_synthThud())
-	brefs["clac+"] = _bref(_synthClac(1))
-	brefs["clac-"] = _bref(_synthClac(-1))
-	brefs.tour = _bref(_synthBip(1200, 0.21, 0.45, true))
-	brefs.record = _bref(_synthBip(1480, 0.21, 0.45, true))
-	brefs.go = _bref(_synthBip(880, 0.4, 0.3, false))
-	brefs.arrivee = _bref(_synthBip(660, 0.6, 0.3, false))
-	# les bruits du stand (audio.js, _stand) : quelques variantes de chaque, tirées au hasard
-	for i in 4: brefs["cling%d" % i] = _bref(_synthCling(1900 + randf() * 900))
-	for i in 3: brefs["clacStand%d" % i] = _bref(_synthClacStand(1300 + randf() * 500))
-	brefs.zout = _bref(_synthZout())
+	brefs.thud = _bref(_garde("thud", Son._synthThud))
+	brefs["clac+"] = _bref(_garde("clac+", func(): return Son._synthClac(1)))
+	brefs["clac-"] = _bref(_garde("clac-", func(): return Son._synthClac(-1)))
+	brefs.tour = _bref(_garde("tour", func(): return Son._synthBip(1200, 0.21, 0.45, true)))
+	brefs.record = _bref(_garde("record", func(): return Son._synthBip(1480, 0.21, 0.45, true)))
+	brefs.go = _bref(_garde("go", func(): return Son._synthBip(880, 0.4, 0.3, false)))
+	brefs.arrivee = _bref(_garde("arrivee", func(): return Son._synthBip(660, 0.6, 0.3, false)))
+	# les bruits du stand (audio.js, _stand) : quelques variantes de chaque, tirées au hasard (une fois)
+	for i in 4: brefs["cling%d" % i] = _bref(_garde("cling%d" % i, func(): return Son._synthCling(1900 + randf() * 900)))
+	for i in 3: brefs["clacStand%d" % i] = _bref(_garde("clacStand%d" % i, func(): return Son._synthClacStand(1300 + randf() * 500)))
+	brefs.zout = _bref(_garde("zout", Son._synthZout))
 	for k in brefs: brefs[k].max_polyphony = 3
 
 
@@ -121,8 +139,7 @@ func voiture(id: String) -> void:
 	niveau = float(j.niveau)
 	for cle in j.sons:
 		var s: Dictionary = j.sons[cle]
-		var flux: AudioStreamOggVorbis = load(s.fichier).duplicate()
-		flux.loop = true
+		var flux := _garde("moteur:" + String(s.fichier), Son._boucle.bind(String(s.fichier)))
 		var l := AudioStreamPlayer.new()
 		l.stream = flux
 		l.bus = "Moteur"
