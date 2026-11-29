@@ -2,7 +2,8 @@
 // ordinateur hôte, un iPhone invité, un ordinateur spectateur), un annuaire PeerJS local, un championnat d'un
 // circuit — essais libres d'une minute, puis la course —, en pilote automatique.
 //
-//   1. le spectateur arrive pendant les essais : il entre dans la séance en cours, et la voit rouler ;
+//   1. le spectateur arrive pendant les essais : il entre dans la séance en cours, et la voit rouler, avec
+//      l'horloge de la séance (son nom, le temps qui reste, le même que chez l'hôte) ;
 //   2. la fin des essais : aucun point chez personne (l'invité se reclasse à chaque paquet de l'hôte : il
 //      recevait les points d'une course) ;
 //   3. l'hôte revient à la table : le spectateur le suit de lui-même, puis dans la course ; l'hôte, lui,
@@ -93,6 +94,10 @@ const attends = async (fn, quoi, ms = 60000) => {
       const b = ((await etat(S)).course.voitures || []).map((v) => v.s);
       bouge = a.some((x, i) => Math.abs(x - b[i]) > 5);
     }
+    // son horloge : celle de la séance de l'hôte (le temps qui reste), pas un temps parti de son arrivée
+    const [eh, es] = await Promise.all([etat(H), etat(S)]);
+    const ecartT = Math.abs(((eh.course || {}).time || 0) - ((es.course || {}).time || 0));
+    note(`   son horloge « ${es.horloge || '—'} » ; son temps ${(((es.course || {}).time) || 0).toFixed(1)} s, celui de l’hôte ${(((eh.course || {}).time) || 0).toFixed(1)} s : ${verifie('horloge', ecartT < 1.5 && /ESSAIS/.test(es.horloge || ''))}`);
     await photo(S, '1-spectateur-en-seance');
     note(`1. le spectateur arrive en pleine séance (essais) : il y entre : ${verifie('entre', !!dedans)} (${dedans ? dedans.course.phase : '—'}), les voitures bougent chez lui : ${verifie('bouge', bouge)}`);
 

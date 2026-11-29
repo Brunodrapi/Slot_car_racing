@@ -102,6 +102,9 @@ func _banc() -> void:
 		members = net.members().map(func(m): return { pid = m.pid, name = m.name, ready = m.ready, car = m.car, isMe = m.isMe,
 			protocol = m.q.get("protocol"), spectator = m.q.get("spectator", false) }) }
 	if net.drive: etat.course = net.drive.resume()
+	# l'horloge du spectateur, telle qu'il la lit
+	if App.ecran and "spectateur" in App.ecran and App.ecran.spectateur and App.ecran.spectateur.visible:
+		etat.horloge = String(App.ecran.spectateur._texte.get("horloge", ""))
 	# le championnat de cet écran : la phase de la séance, et le classement dans l'ordre où il le montre
 	if not App.championnatResultats.is_empty():
 		etat.champ = { classement = ChampTel.classement(App.championnatResultats, net.pid).map(func(l): return [l.cle, l.pts]),

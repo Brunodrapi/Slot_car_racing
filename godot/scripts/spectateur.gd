@@ -256,7 +256,11 @@ func _textes(ordre: Array[Voiture]) -> void:
 			dernier = dernier, meilleur = _chrono(v.bestLap),
 			enCours = Style.temps(maxf(0, course.time - v.lapStart)) if v.started and not v.finished else "—" })
 	var perdu: bool = Reseau.net != null and Reseau.net.silence() > 2
-	_texte = { statut = statut, perdu = perdu, drapeaux = drapeaux, horloge = "%s %s" % [Textes.t("specRace"), Style.temps(maxf(0, course.time))],
+	# l'horloge : en course, le temps couru ; en séance (essais libres, qualifications), son nom et le temps
+	# qui reste, comme le tableau de bord des pilotes (avant : « COURSE » et le temps écoulé, même en essais)
+	var horloge := "%s %s" % [Textes.t(course.phase), Style.temps(maxf(0, course.dureeSession - course.time))] if course.dureeSession > 0 \
+		else "%s %s" % [Textes.t("specRace"), Style.temps(maxf(0, course.time))]
+	_texte = { statut = statut, perdu = perdu, drapeaux = drapeaux, horloge = horloge,
 		lignes = lignes, table = table }
 
 

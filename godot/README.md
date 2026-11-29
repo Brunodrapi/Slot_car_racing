@@ -531,7 +531,10 @@ l'hôte au salon ; la table, les identités et le championnat reviennent, et la 
 **Le spectateur** (`scripts/spectateur.gd`, d'après js/spectator.js et docs/spectateur) regarde la
 course sans piloter, sans rien mettre en pause. Il entre à la table quand il veut, même en pleine course
 ou en pleine séance, et la regarde aussitôt ; après le drapeau, il suit l'hôte : l'hôte revenu à la
-table, ou déjà reparti, il quitte les résultats de lui-même et le rejoint (`Net.suitHote`).
+table, ou déjà reparti, il quitte les résultats de lui-même et le rejoint (`Net.suitHote`). Son
+horloge suit la séance : en course, « COURSE » et le temps couru ; en essais libres ou en
+qualifications, le nom de la séance et le temps qui reste, comme le tableau de bord des pilotes (avant,
+« COURSE » et le temps écoulé, même en essais).
 `outils/essai-spectateur.cjs` vérifie, à trois écrans, l'arrivée en pleine séance, les essais sans points,
 le spectateur qui suit l'hôte, et le même classement du championnat partout. Un panneau en haut à gauche porte :
 
