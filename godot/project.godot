@@ -18,11 +18,6 @@ boot_splash/image="res://images/interface/demarrage-grip.png"
 boot_splash/fullsize=false
 boot_splash/use_filter=true
 
-[audio]
-
-general/default_playback_type.web=0
-driver/output_latency.web=100
-
 [autoload]
 
 App="*res://scripts/app.gd"

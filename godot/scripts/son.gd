@@ -34,13 +34,14 @@ var embrayage := 1.0
 static var _flux := {}
 
 
-## LE SON DU NAVIGATEUR SE MÉLANGE DANS LE JEU (lecture « Stream », project.godot). Par défaut, Godot
-## confie chaque son à la Web Audio du navigateur (la lecture « par échantillons ») : sur iPhone, Safari
-## recharge alors la page au bout de dix à trente minutes de sons joués et rejoués (godotengine/godot
-## #116750, ouvert ; la lecture Stream ne le fait pas). Le jeu mélange donc lui-même, comme hors
-## navigateur, et les effets des bus s'appliquent. Vrai si la version web joue encore par échantillons.
+## LE SON DU NAVIGATEUR : PAR ÉCHANTILLONS. Godot confie chaque son à la Web Audio du navigateur (la
+## lecture « par échantillons », celle de Godot pour le web) : aucun retard. Mélangé par le jeu (la lecture
+## « Stream »), le son arrivait un bon quart de seconde après l'image — « très décalé, dur à suivre » (Bruno) :
+## on n'y est resté qu'un jour. Sur iPhone, Safari peut mal supporter des sons rejoués sans fin
+## (godotengine/godot#116750) : un même son n'est donc pas relancé plus d'une fois tous les 80 ms (joue), et
+## les sons d'une course sont faits une fois (_garde). Vrai dans le navigateur.
 static func echantillons() -> bool:
-	return OS.has_feature("web") and int(ProjectSettings.get_setting("audio/general/default_playback_type", 0)) == 1
+	return OS.has_feature("web")
 
 static func _garde(cle: String, fabrique: Callable) -> AudioStream:
 	if not _flux.has(cle): _flux[cle] = fabrique.call()
@@ -92,6 +93,8 @@ func _ready() -> void:
 	brefs.record = _bref(_garde("record", func(): return Son._synthBip(1480, 0.21, 0.45, true)))
 	brefs.go = _bref(_garde("go", func(): return Son._synthBip(880, 0.4, 0.3, false)))
 	brefs.arrivee = _bref(_garde("arrivee", func(): return Son._synthBip(660, 0.6, 0.3, false)))
+	# le bip des dix dernières secondes après l'arrivée du premier (Course.resteArrivee)
+	brefs.decompte = _bref(_garde("decompte", func(): return Son._synthBip(1040, 0.12, 0.4, false)))
 	# les bruits du stand (audio.js, _stand) : quelques variantes de chaque, tirées au hasard (une fois)
 	for i in 4: brefs["cling%d" % i] = _bref(_garde("cling%d" % i, func(): return Son._synthCling(1900 + randf() * 900)))
 	for i in 3: brefs["clacStand%d" % i] = _bref(_garde("clacStand%d" % i, func(): return Son._synthClacStand(1300 + randf() * 500)))
@@ -116,8 +119,14 @@ func _bref(s: AudioStream) -> AudioStreamPlayer:
 	return l
 
 
+var _joueA := {}
+
 func joue(nom: String) -> void:
-	if brefs.has(nom): brefs[nom].play()
+	if not brefs.has(nom): return
+	var t := Time.get_ticks_msec()
+	if t - int(_joueA.get(nom, -1000)) < 80: return       # pas de rafale (voir echantillons)
+	_joueA[nom] = t
+	brefs[nom].play()
 
 
 ## La voiture du joueur : son jeu de prises et les réglages de son moteur (audio.js, _voiture).

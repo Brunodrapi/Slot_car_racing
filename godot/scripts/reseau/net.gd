@@ -45,6 +45,7 @@ var roster = null                 # la même liste, les pid seuls
 var seat := -1
 var peers: Array = []
 var completedGo := 0
+var goJoue := 0                   # le départ de la course que cet écran court (pump), 0 au salon
 var link: NetLink = null
 var drive = null                  # NetDrive
 var playingAt := 0.0
@@ -414,6 +415,7 @@ func pump() -> void:
 	roster = r
 	seat = s
 	state = "playing"
+	goJoue = go
 	# Le relais s'éteint ici, et ne se rallume qu'au drapeau (voir net.js).
 	if room: room.relayer = false
 	lastSeq = -1
@@ -440,7 +442,15 @@ func pump() -> void:
 ## Retour au salon après le drapeau, la table reste ouverte.
 func backToLobby() -> void:
 	if state != "playing": return
-	completedGo = int(settings().get("go", 0))
+	# la course qu'on vient de courir, et elle seule : si l'hôte en a déjà lancé une autre (on était encore
+	# aux résultats), elle n'est pas « déjà courue » — on le dit, et on reprend à la suivante (avant, l'écran
+	# la marquait finie et restait au salon, sans un mot, pendant que les autres couraient)
+	var go := int(settings().get("go", 0))
+	completedGo = goJoue if goJoue != 0 else go
+	if not creator and go != 0 and go != completedGo:
+		completedGo = go
+		avis = "courseEnCours"
+	goJoue = 0
 	state = "lobby"
 	drive = null
 	if room: room.relayer = true

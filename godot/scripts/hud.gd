@@ -323,6 +323,12 @@ func _draw() -> void:
 	Style.texte(self, Textes.t("lap"), Vector2(x, base), fPetit, Style.ENCRE); x += wl + 6
 	Style.texte(self, num, Vector2(x, base + (1 if mobile else 2)), fGrand, Style.ENCRE); x += wn + 2
 	if tot != "": Style.texte(self, tot, Vector2(x, base), fMoyen, Style.ENCRE)
+	# le premier est arrivé : le damier et les secondes qui restent aux autres (rouge, qui bat, sur les dix
+	# dernières), sous les chronos, ou sous la boîte du tour quand elle y est descendue
+	var reste := course.resteArrivee()
+	if reste >= 0:
+		var yD := lapY + lapH + 8 if px + pw > xe - lapW - 4 else y0 + 2 * ph + 12
+		_damierArrivee(reste, Rect2(px, yD, pw, 44.0 if mobile else 52.0), mobile)
 	# La carte, sous la position : son origine sert aussi au classement du téléphone (render.js, mmY, mmBas)
 	var taille := 76.0 if _paysageCourt() else minf(180, maxf(110, W * 0.18))
 	var mo := Vector2(P + 2, P + (46 if mobile else 56))
@@ -614,6 +620,17 @@ func _chrono(x: float, y: float, w: float, h: float, label: String, valeur: Stri
 	if w - 24 - Style.largeur(valeur, fV) - lw > 36:
 		Style.texte(self, label, Vector2(x + 11 + lw, y + h / 2 + fL * 0.37), fL, Color("#f6eacf") if sombre else Color("#34392f"))
 	Style.texte(self, valeur, Vector2(x, y + h / 2 + fV * 0.34), fV, ink, HORIZONTAL_ALIGNMENT_RIGHT, w - 12)
+
+
+func _damierArrivee(reste: float, r: Rect2, mobile: bool) -> void:
+	var n := ceili(reste)
+	var bat := n <= 10 and fmod(reste, 1.0) > 0.45
+	Style.biseau(self, r, Color("#c62a22") if bat else Style.NUIT)
+	var d := r.size.y - 16
+	_drapeau("chequered", Vector2(r.position.x + 12, r.position.y + 8), d)
+	var t := (24 if mobile else 30)
+	Style.texte(self, "%d s" % n, Vector2(r.position.x + d + 12, r.position.y + r.size.y / 2 + t * 0.36), t,
+		Color.WHITE if n <= 10 else Style.CREME, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - d - 24)
 
 
 func _drapeau(type: String, p: Vector2, s: float) -> void:

@@ -311,6 +311,10 @@ func finSession(course: Course) -> void:
 	# ne sont pas perdus (RepriseTable)
 	resultatsGo = int(Reseau.net.settings().get("go", 0)) if enLigne != null else 0
 	if enLigne != null: RepriseTable.garde(Reseau.net)
+	# la course finie, chacun repasse « pas prêt » tout de suite : l'hôte ne peut plus lancer la suivante
+	# pendant qu'un invité regarde encore ses résultats (il restait « prêt » de la course d'avant, et se
+	# retrouvait coincé au salon pendant que les autres couraient)
+	if enLigne != null and not course.spectator: Reseau.net.setMine({ ready = false })
 
 
 ## Le championnat de la table après une séance : ses points (`resultats`, Championnat.attribue), les
@@ -356,6 +360,10 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		ecran.queue_free()
 	# la musique des menus : partout sauf en course
 	musique(nom != "course")
+	# LA BATTERIE : hors de la course, le jeu ne redessine que ce qui change (low_processor_usage_mode) : un
+	# menu immobile ne coûte presque plus rien, un défilement reste fluide. La course, elle, se redessine à
+	# chaque image (« le jeu semble consommer beaucoup de batterie sur iPhone », Bruno).
+	OS.low_processor_usage_mode = nom != "course"
 	# au téléphone tenu debout, les écrans de la maquette (scripts/ui/tel) : le paddock sur un écran, le
 	# championnat comme un mode du menu, l'arrivée avec le classement
 	if Tel.actif():
@@ -365,7 +373,7 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		if nom == "championnat" or (nom == "paddock" and mode == "champ"):
 			neuf = PaddockTel.new("champ") if ChampTel.enCours() else ChampionnatTel.new()
 		elif nom == "paddock" and mode in ["race", "timetrial", "training"]: neuf = PaddockTel.new(mode)
-		elif nom == "resultats" and derniereCourse != null: neuf = ResultatsTel.new(derniereCourse)
+		elif nom == "resultats" and derniereCourse != null: neuf = ResultatsTel.new(derniereCourse, bool(opts.get("podium", false)))
 		elif nom == "salon": neuf = SalonTel.new()
 		elif nom == "installer": neuf = InstallerTel.new()
 		if neuf != null:
@@ -381,7 +389,7 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		"course":
 			ecran = load("res://scenes/course.tscn").instantiate()
 			ecran.set("reglageDemande", bool(opts.get("reglage", false)))
-		"resultats": ecran = Resultats.new(derniereCourse)
+		"resultats": ecran = Resultats.new(derniereCourse, bool(opts.get("podium", false)))
 		"reglages": ecran = Reglages.new()
 		"comment": ecran = CommentJouer.new()
 		"salon": ecran = Salon.new()

@@ -17,10 +17,17 @@ if [ ! -d "$CPP" ]; then
   git clone https://github.com/godotengine/godot-cpp "$CPP"
   (cd "$CPP" && git checkout "$CPP_COMMIT")
 fi
-API="$CPP/extension_api.json"
-[ -f "$API" ] || (cd "$CPP" && godot --headless --dump-extension-api)
+# L'interface du moteur : celle que NOTRE Godot exporte (--dump-gdextension-interface-json), pas celle que
+# godot-cpp livre avec sa branche, qui a pu prendre de l'avance : la moindre différence de structure fait
+# sauter la pile au chargement (« stack smashing detected », dans grip_init). L'API, de même.
+API_DIR=${GODOT_API_DIR:-/root/godot/api-$(godot --version | cut -d. -f1-3)}
+if [ ! -f "$API_DIR/gdextension_interface.json" ] || [ ! -f "$API_DIR/extension_api.json" ]; then
+  mkdir -p "$API_DIR"
+  (cd "$API_DIR" && godot --headless --dump-gdextension-interface-json && godot --headless --dump-extension-api)
+fi
+API="$API_DIR/extension_api.json"
 cible=${1:-tout}
-build() { (cd "$ICI" && scons "$@" godot_cpp="$CPP" custom_api_file="$API" -j"$(nproc)"); }
+build() { (cd "$ICI" && scons "$@" godot_cpp="$CPP" gdextension_dir="$API_DIR" custom_api_file="$API" -j"$(nproc)"); }
 for t in template_debug template_release; do
   case $cible in linux|tout) build platform=linux target=$t ;; esac
   case $cible in windows|tout) build platform=windows use_mingw=yes target=$t ;; esac

@@ -13,9 +13,11 @@ var champTable := false       # … d'un championnat de la table
 var avantTable := {}          # le championnat de la table avant cette séance
 
 
-func _init(c: Course) -> void:
+func _init(c: Course, avecPodium := false) -> void:
 	course = c
 	nom = "resultats"
+	podium = avecPodium
+	optionsNom = { podium = podium }
 
 
 func _ready() -> void:
@@ -78,8 +80,12 @@ func construit(v: Control) -> void:
 	fond.draw.connect(func():
 		var fp := Style.tex("res://images/interface/paddock.webp")
 		if fp: Style.couvre(fond, fp, Rect2(Vector2.ZERO, fond.size), 0.4)
-		fond.draw_rect(Rect2(Vector2.ZERO, fond.size), Color("#0f1211ee")))
+		# le podium laisse voir le paddock (la maquette), le classement se lit sur un fond sombre
+		fond.draw_rect(Rect2(Vector2.ZERO, fond.size), Color(0.08, 0.09, 0.1, 0.5) if podium else Color("#0f1211ee")))
 	v.add_child(fond)
+	if podium:
+		_podium(v)
+		return
 	var defile := DefileTel.new(0, 12, 14, 12, 14)
 	defile.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	v.add_child(defile)
@@ -93,8 +99,7 @@ func construit(v: Control) -> void:
 	cadre.custom_minimum_size.x = Tel.W - 24
 	centre.add_child(cadre)
 	defile.contenu.add_child(centre)
-	if podium: _podium(boite)
-	else: _arrivee(boite)
+	_arrivee(boite)
 
 
 func _arrivee(b: VBoxContainer) -> void:
@@ -151,7 +156,7 @@ func _arrivee(b: VBoxContainer) -> void:
 		var gen := Tel.boite(true, 3)
 		_tete(gen, cl, 5, func(l, i): return ChampionnatTel.ligneClassement(l, i, false, avant if courues > 1 else {}, true))
 		b.add_child(gen)
-		if fini: b.add_child(Tel.gros(Tel.t("voirPodium"), func(): podium = true; reconstruit()))
+		if fini: b.add_child(Tel.gros(Tel.t("voirPodium"), func(): podium = true; optionsNom = { podium = true }; reconstruit()))
 		elif champTable and Reseau.net.isHost(): b.add_child(Tel.gros(Tel.t("suivante", (Tel.t("manche") if clm else Tel.t("course"))), App.sessionSuivante))
 		elif champTable: b.add_child(Tel.gros(Tel.t("retourTable"), App.retourTable, false))
 		else: b.add_child(Tel.gros(Tel.t("suivante", Tel.t("course")), _paddock))
@@ -239,55 +244,43 @@ func _trophee(b: VBoxContainer) -> void:
 		b.add_child(h2)
 
 
-## Le podium (maquette, podium) : le premier au milieu, le plus haut ; or, argent, bronze ; puis ta place.
-func _podium(b: VBoxContainer) -> void:
-	var cl := _classement()
-	var moi := 0
-	for i in cl.size():
-		if cl[i].moi: moi = i + 1
-	b.add_child(Tel.titre(Tel.t("champion") if moi == 1 else Tel.t("podium"), 34, Tel.ROUGE))
-	var n := _compte().y
-	var catChamp := Championnat.categorieTable(Reseau.net.settings(), String(App.reglages.voiture)) if champTable else String(ChampTel.etat().get("cat", ""))
-	b.add_child(Tel.texte(Tel.t("champSous", [Tel.nomCat(catChamp), n, Tel.t("coursesMots" if n > 1 else "coursesMot")]), 15, Tel.ENCRE_DOUCE))
-	var marches := Tel.boite(false, 6)
-	marches.alignment = BoxContainer.ALIGNMENT_CENTER
-	var ordre := [1, 0, 2]
-	var hauteurs := [110.0, 80.0, 58.0]
-	var couleurs := [Color("#e3b91d"), Color("#c9c9c0"), Color("#c98a4b")]
-	for j in ordre:
-		if j >= cl.size(): continue
-		var p: Dictionary = cl[j]
-		var col := Tel.boite(true, 2)
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.alignment = BoxContainer.ALIGNMENT_END
-		var nm := Tel.titre(Tel.t("toi") if p.moi else String(p.nom), 18, Tel.ROUGE if p.moi else Tel.ENCRE)
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(nm)
-		var pt := Tel.texte(Tel.points(float(p.pts)), 13, Tel.ENCRE_DOUCE, false)
-		pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		col.add_child(pt)
-		var socle := Tel.titre(str(j + 1), 40)
-		socle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		socle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var sf := Tel.fond(socle, couleurs[j], Tel.ROUGE if p.moi else Tel.ENCRE, 3 if p.moi else 2)
-		sf.custom_minimum_size.y = hauteurs[j]
-		col.add_child(sf)
-		marches.add_child(col)
-	var zone := Tel.marge(marches, 0, 8, 0, 4)
-	zone.custom_minimum_size.y = 190
-	b.add_child(zone)
-	var mes: Dictionary = cl[moi - 1] if moi > 0 else {}
-	var phrase := Tel.t("gagne", String(cl[0].nom)) if moi == 0 else (Tel.t("gagnes", Championnat.formatPoints(float(mes.pts))) if moi == 1 \
-		else (Tel.t("montes", [Tel.rang(moi), Championnat.formatPoints(float(mes.pts))]) if moi <= 3 else Tel.t("finis", [Tel.rang(moi), cl.size(), Championnat.formatPoints(float(mes.pts))])))
-	var info := Tel.texte(phrase, 15, Color.WHITE)
-	b.add_child(Tel.fond(Tel.marge(info, 12, 10, 12, 10), Tel.VERT if moi > 0 and moi <= 3 else Tel.ENCRE))
-	if champTable:
-		# à la table : l'hôte relance le même calendrier, ou rend la table ; les autres y retournent
-		if Reseau.net.isHost():
-			b.add_child(Tel.gros(Tel.t("nouveauChamp"), App.sessionSuivante, false, Tel.ROUGE, 24))
-			b.add_child(_puce(Tel.t("table"), func(): Reseau.net.setTable({ programme = {} }); App.sessionSuivante()))
-		else: b.add_child(Tel.gros(Tel.t("retourTable"), App.retourTable, false, Tel.ROUGE, 24))
-		return
-	b.add_child(Tel.gros(Tel.t("nouveauChamp"), func(): App.aller("championnat"), false, Tel.ROUGE, 24))
-	b.add_child(_puce(Tel.t("menu"), func(): App.aller("accueil")))
+## Le podium du championnat fini, en cartes (Podium, la maquette de Bruno) : le bandeau, P1 en grand, P2 et
+## P3 dessous ; puis MENU et CLASSEMENT COMPLET (le classement de la course et du championnat). À la table,
+## l'hôte y relance le même calendrier ou rend la table ; les autres y retournent.
+func _podium(v: Control) -> void:
+	# les images avant le dessin : chargées pendant, elles sortiraient blanches
+	var cartes := Podium.donnees(_classement(), course)
+	var dr := Podium.drapeau(course)
+	var col := Tel.boite(true, 10)
+	var toile := Control.new()
+	toile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	toile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toile.draw.connect(func(): Podium.portrait(toile, Rect2(Vector2.ZERO, toile.size), cartes, dr))
+	col.add_child(toile)
+	if champTable and Reseau.net.isHost():
+		col.add_child(Tel.gros(Tel.t("nouveauChamp"), App.sessionSuivante, false, Tel.ROUGE, 24))
+	var rang := Tel.boite(false, 10)
+	var complet := func(): podium = false; optionsNom = { podium = false }; reconstruit()
+	if champTable and Reseau.net.isHost(): rang.add_child(_bouton(Tel.t("table"), func(): Reseau.net.setTable({ programme = {} }); App.sessionSuivante(), Podium.CREME, Podium.NOIR))
+	elif champTable: rang.add_child(_bouton(Tel.t("retourTable"), App.retourTable, Podium.CREME, Podium.NOIR))
+	else: rang.add_child(_bouton(Tel.t("menu"), func(): App.aller("accueil"), Podium.CREME, Podium.NOIR))
+	rang.add_child(_bouton(Tel.t("classementComplet"), complet, Podium.ROUGE, Podium.CREME))
+	col.add_child(rang)
+	var m := Tel.marge(col, 12, 14, 12, 16)
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.add_child(m)
+
+
+## Un bouton du podium : un aplat, son texte au milieu.
+func _bouton(t: String, action: Callable, f: Color, e: Color) -> ToucheTel:
+	var b := ToucheTel.new(f)
+	b.bord = Podium.NOIR
+	b.epaisseur = 2
+	b.custom_minimum_size.y = 54
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var l := Tel.titre(t, 20, e)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.ajoute(l)
+	b.pressed.connect(action)
+	return b

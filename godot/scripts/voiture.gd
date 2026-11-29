@@ -302,11 +302,14 @@ func _enfonce(nx: float, ny: float, force: float) -> void:
 	for e in enfoncement: m = maxf(m, e)
 	damage = Piste.clamp_(m / ENFONCE_max, 0, 1)
 	# plus de vie : c'est l'abandon, contre un mur comme contre une voiture
-	if damage >= 1 and degats.get("abandon", false) and not abandon: _abandonne()
+	# (en ligne, seul l'écran qui pilote la voiture le décide : les autres l'apprennent par le réseau)
+	if damage >= 1 and degats.get("abandon", false) and not abandon and not netRemote: _abandonne()
 
 
 ## L'abandon : le moteur ne repartira plus (l'écran ABANDON, l'épave).
 func _abandonne() -> void:
+	# une voiture arrivée est classée : un choc pendant son tour au ralenti ne la fait plus abandonner
+	if finished: return
 	abandon = true; damage = 1.0; enfoncement.fill(ENFONCE_max)
 	engineCut = INF; engineStopped = true
 
@@ -489,7 +492,7 @@ func _barrierContact(fx: float, fy: float, fth: float, raceTime: float) -> bool:
 			_enfonce(hnx, hny, effective - float(degats.chocSeuil))
 			# l'abandon : 100 km/h qui rentrent dans un mur (les pneus n'en retiennent qu'un cinquième),
 			# ou la vie à zéro (_enfonce) ; le moteur ne repartira plus
-			if degats.get("abandon", false) and not abandon and impact * (ABANDON_PNEUS if pneus else 1.0) >= ABANDON_VITESSE:
+			if degats.get("abandon", false) and not abandon and not netRemote and impact * (ABANDON_PNEUS if pneus else 1.0) >= ABANDON_VITESSE:
 				_abandonne()
 			fatal = abandon and not etait
 	_marque(hnx, hny, impact * (.55 if pneus else 1.0), absf(vt), "tyres" if pneus else "rail", fatal)

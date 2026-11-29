@@ -52,6 +52,7 @@ var chargement: Label
 # En ligne : la course de la table (App.enLigne, donnée par Net.onStart), ou rien.
 var enLigne = null
 var lisses := {}        # en ligne : indice -> Vector3(x, y, cap) affichés des voitures des autres
+var _bipVu := -1        # la dernière seconde bipée du compte à rebours d'arrivée
 const LISSAGE := 0.1    # s : le temps où l'écart d'une correction s'efface
 var circuitId := ""
 var voitureId := ""
@@ -539,6 +540,8 @@ func _process(dt: float) -> void:
 				if ((k - (int(over) - 16)) % piste.n + piste.n) % piste.n <= 36: z = 3
 		vues[i].place(Vector2(x, y), th, c.delta, z)
 		# une épave reste six secondes, fumante, puis s'efface en deux : les commissaires l'ont enlevée
+		# (celle d'un autre écran : son temps compte ici, depuis que le réseau l'a dite)
+		if c.abandon and c.netRemote and not enPause: c.abandonT += dt
 		if c.abandon: vues[i].voile(clampf(1 - (c.abandonT - 6) / 2, 0, 1))
 		vues[i].freine(c.braking and not c.herbe and (nuit == null or nuit.force <= 0))
 		poses.append([Vector2(x, y), th])
@@ -563,6 +566,14 @@ func _process(dt: float) -> void:
 			var t4 := Time.get_ticks_usec()
 			ch.effets = ch.get("effets", 0) + t1 - t0; ch.degats = ch.get("degats", 0) + t2 - t1
 			ch.mecanos = ch.get("mecanos", 0) + t3 - t2; ch.son = ch.get("son", 0) + t4 - t3
+	# les dix dernières secondes après l'arrivée du premier : un bip par seconde
+	var reste := course.resteArrivee()
+	if reste >= 0 and reste <= 10.0:
+		var n := ceili(reste)
+		if n >= 1 and n != _bipVu:
+			_bipVu = n
+			son.joue("decompte")
+	elif reste < 0: _bipVu = -1
 	if secousse > 0:
 		secousse = maxf(0, secousse - dt * 2)
 		camera.offset = Vector2((randf() - 0.5) * secousse * 8, (randf() - 0.5) * secousse * 8) / camZoom

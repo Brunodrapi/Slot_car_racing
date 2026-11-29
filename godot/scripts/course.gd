@@ -105,7 +105,9 @@ func _init(piste: Piste, opts: Dictionary, h: Hasard) -> void:
 	reglage = bool(opts.get("reglage", false))
 	if degatsVisu and mode == "race" and dureeSession <= 0:
 		degats = Voiture.DEGATS.duplicate()
-		degats.abandon = humans == null      # l'abandon en solo seulement : en ligne il devrait passer par le réseau
+		# l'abandon (la vie à zéro, un choc fatal) : en ligne aussi, décidé par l'écran qui pilote la voiture
+		# et dit aux autres par le réseau (NetDrive.driveMeta : « ab », et les bosses « enf »)
+		degats.abandon = true
 	# les stands, et pas sur un circuit sans voie : la coche n'y mènerait nulle part
 	stands = not degats.is_empty() and not track.pit.is_empty()
 	profilRacing = Course.speedProfile(track, cls, "racing", 0.98)
@@ -235,7 +237,10 @@ func step(gaz: float) -> void:
 		for car in cars:
 			car.throttle = gaz if car.isPlayer else (1.0 if countdown < 1.2 else 0.0)
 		return
+	# la course est finie : les voitures roulent au ralenti jusqu'à l'écran des résultats, au lieu de se figer
 	if state == "finished":
+		time += dt
+		_roueLibre()
 		return
 	_simulate(gaz)
 	if dureeSession > 0 and time >= dureeSession:
@@ -248,6 +253,12 @@ func step(gaz: float) -> void:
 	# se termine sans lui
 	if state == "racing" and player.abandon and netDrive == null:
 		state = "finishing"; finishTimer = 7.0; finishDeadline = time + finishTimer
+	# en ligne, tous les pilotes humains sont arrivés ou ont abandonné (sans qu'aucun n'ait passé la ligne
+	# en tête) : on ne fait pas attendre l'arrivée de l'IA, la course se termine sept secondes après
+	if state == "racing" and netDrive != null and netDrive.host and humans != null:
+		var humains := cars.filter(func(k): return k.human >= 0)
+		if humains.size() and humains.all(func(k): return k.finished or k.abandon):
+			state = "finishing"; finishDeadline = time + 7.0; finishTimer = 7.0
 	if state == "finishing" and (netDrive == null or netDrive.host):
 		if netDrive != null: finishTimer = maxf(0, finishDeadline - time)
 		else: finishTimer -= dt
@@ -288,7 +299,10 @@ func _simulate(gaz: float) -> void:
 	if fantome and time >= sillage.n * sillage.pas:
 		sillage.joueur.append(player.progress()); sillage.fantome.append(fantome.progress()); sillage.n += 1
 	time += dt
-	if (netDrive != null or dureeSession > 0) and not is_nan(finishDeadline) and time > finishDeadline: return
+	# l'échéance passée (en ligne, ou la séance chronométrée finie) : plus rien ne compte, mais on roule
+	if (netDrive != null or dureeSession > 0) and not is_nan(finishDeadline) and time > finishDeadline:
+		_roueLibre()
+		return
 	_flagsUpdate()
 	var pp := player.progress()
 	# le trafic que l'IA regarde : ni le fantôme, ni une épave (elle attendrait derrière pour toujours)
@@ -330,9 +344,11 @@ func _simulate(gaz: float) -> void:
 				car.finished = true
 				car.finishTime = time
 				evenements.append({ type = "finish", car = car })
-				if (netDrive == null or netDrive.host) and (humans != null or car.isPlayer) and state == "racing":
+				# le premier arrivé, quel qu'il soit, solo comme en ligne : trente secondes pour les autres
+				# (le damier et le compte à rebours du tableau de bord, un bip par seconde sur les dix dernières)
+				if (netDrive == null or netDrive.host) and state == "racing":
 					state = "finishing"
-					finishTimer = NET_FINISH_GRACE if humans != null else 4.0
+					finishTimer = NET_FINISH_GRACE
 					finishDeadline = time + finishTimer
 	_flagsUpdate()
 	if mode == "race" and not noContact and netDrive != null:
@@ -401,15 +417,10 @@ func positionOf(car: Voiture) -> int:
 
 
 func _finish() -> void:
-	# En solo, l'IA finit ses tours hors de l'écran ; en ligne on garde les tours vraiment bouclés.
-	var extra := 0.0
-	# le joueur a abandonné : l'arrivée des autres se projette au rythme qu'ils ont tenu, au lieu de
-	# simuler parfois des minutes de course d'un bloc
-	var parti := player.abandon and humans == null
-	while not parti and humans == null and not cars.all(func(k): return k.finished or k.abandon) and extra < 180:
-		_simulate(0.0)
-		extra += dt
-	if parti: _projetteArrivees()
+	# En ligne, on garde les tours vraiment bouclés. En solo, l'IA qui roule encore voit son arrivée projetée au rythme qu'elle tenait (avant, le reste de
+	# sa course se simulait d'un bloc, et les voitures sautaient à l'écran) ; le joueur pas arrivé reste
+	# non classé, sans temps inventé.
+	if humans == null: _projetteArrivees(true)
 	evenements.clear()
 	state = "finished"
 	_classe()
@@ -430,13 +441,31 @@ func _classe() -> void:
 
 
 ## Le joueur a abandonné : chaque voiture encore en course finit au rythme moyen qu'elle a tenu.
-func _projetteArrivees() -> void:
+func _projetteArrivees(sansJoueur := false) -> void:
 	var total := laps * track.length
 	for c in cars:
 		if c.finished or c.abandon: continue
+		if sansJoueur and c.isPlayer: continue
 		var moyenne := maxf(5, c.progress() / maxf(1, time))
 		c.finishTime = time + maxf(0, total - c.progress()) / moyenne
 		c.finished = true
+
+
+## APRÈS L'ARRIVÉE, ON ROULE : les voitures de cet écran continuent seules, au ralenti (54 km/h), sur
+## leur ligne, sans compter ni tours, ni sorties, ni arrivée — l'échéance passée ou la course finie (avant,
+## tout se figeait d'un coup). Une épave reste où elle est.
+func _roueLibre() -> void:
+	for car in cars:
+		if car.fantome or (netDrive != null and not netDrive.owns(car)): continue
+		car.steer(sansFantome, dt, true)
+		car.update(dt, 0.0 if car.abandon else (1.0 if car.v < 15 else 0.0), time)
+	if netDrive == null and mode == "race" and not noContact: Course.resolveCollisions(cars, track)
+
+
+## Le temps qui reste avant la fin de la course, une fois le premier arrivé (le damier) ; -1 sinon.
+func resteArrivee() -> float:
+	if state != "finishing" or mode != "race" or dureeSession > 0 or not cars.any(func(k): return k.finished): return -1.0
+	return maxf(0, finishDeadline - time) if not is_nan(finishDeadline) else maxf(0, finishTimer)
 
 
 ## Le classement d'un invité, bâti sur ce qu'il a reçu et non sur une simulation.

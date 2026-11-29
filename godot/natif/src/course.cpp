@@ -14,7 +14,13 @@ void Course::step(double gaz) {
 		for (auto *car : cars) car->throttle = car->isPlayer ? gaz : (countdown < 1.2 ? 1.0 : 0.0);
 		return;
 	}
-	if (state == 3) return;
+	// la course est finie : les voitures roulent au ralenti jusqu'à l'écran des résultats, au lieu de se
+	// figer (finies, elles ne comptent plus de tours ; le joueur pas arrivé roule au ralenti lui aussi)
+	if (state == 3) {
+		simulate(cars[player]->v < 15 ? 1.0 : 0.0);
+		evenements.clear();
+		return;
+	}
 	simulate(gaz);
 	// le joueur a abandonné : l'épave reste à l'écran sept secondes, puis la course se termine
 	if (state == 1 && cars[player]->abandon) { state = 2; finishTimer = 7.0; }
@@ -32,10 +38,11 @@ void Course::decidePit(Voiture &car) {
 	if (car.tyre < seuil || car.damage > 0.45) car.pitAsk = true;
 }
 
-void Course::projetteArrivees() {
+void Course::projetteArrivees(bool sansJoueur) {
 	double total = laps * track.length;
 	for (auto *c : cars) {
 		if (c->finished || c->abandon) continue;
+		if (sansJoueur && c->isPlayer) continue;
 		double moyenne = maxf(5, c->progress() / maxf(1, time));
 		c->finishTime = time + maxf(0, total - c->progress()) / moyenne;
 		c->finished = true;
@@ -83,7 +90,9 @@ void Course::simulate(double gaz) {
 				car.finished = true;
 				car.finishTime = time;
 				evenements.push_back({3, ic});
-				if (car.isPlayer && state == 1) { state = 2; finishTimer = 4.0; }
+				// le premier arrivé, quel qu'il soit : trente secondes pour les autres (le damier et le
+				// compte à rebours du tableau de bord, un bip par seconde sur les dix dernières)
+				if (state == 1) { state = 2; finishTimer = 30.0; }
 			}
 		}
 	}
@@ -104,11 +113,11 @@ void Course::simulate(double gaz) {
 	}
 }
 
+// La course se termine (les trente secondes passées, ou tout le monde arrivé) : l'IA qui roule encore voit
+// son arrivée projetée au rythme qu'elle tenait, au lieu de simuler d'un bloc le reste de sa course (les
+// voitures sautaient à l'écran) ; le joueur pas arrivé reste non classé, sans temps inventé.
 void Course::finish() {
-	double extra = 0.0;
-	bool parti = cars[player]->abandon;
-	while (!parti && !tousArrives() && extra < 180) { simulate(0.0); extra += dt; }
-	if (parti) projetteArrivees();
+	projetteArrivees(true);
 	evenements.clear();
 	state = 3;
 }

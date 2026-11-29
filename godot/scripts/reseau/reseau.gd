@@ -78,6 +78,11 @@ func _banc() -> void:
 			"table": net.setTable(o.get("patch", {}))
 			"start": net.start()
 			"suivante": App.sessionSuivante()          # l'hôte passe à la manche suivante (résultats)
+			# la tôle de sa propre voiture, pour les essais en ligne : un choc, ou l'abandon
+			"choc":
+				if App.ecran and "course" in App.ecran and App.ecran.course: App.ecran.course.player._enfonce(float(o.get("nx", 1)), float(o.get("ny", 0)), float(o.get("force", 8)))
+			"abandon":
+				if App.ecran and "course" in App.ecran and App.ecran.course: App.ecran.course.player._abandonne()
 			"retourTable": App.retourTable()
 			"leave": net.leave()
 			"ecran": App.aller(String(o.get("nom", "accueil")), o.get("opts", {}))

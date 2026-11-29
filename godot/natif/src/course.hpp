@@ -49,7 +49,7 @@ struct Course {
 
 	bool tousArrives() const { for (auto *c : cars) if (!c->finished && !c->abandon) return false; return true; }
 	void decidePit(Voiture &car);
-	void projetteArrivees();
+	void projetteArrivees(bool sansJoueur = false);
 
 	void step(double gaz);
 	void simulate(double gaz);

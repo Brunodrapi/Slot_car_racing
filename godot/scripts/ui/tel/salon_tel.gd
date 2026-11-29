@@ -435,6 +435,12 @@ func _barrePilotes() -> Control:
 		f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pils.add_child(f)
 	if liste.size() < 2: pils.add_child(Tel.texte(Tel.t("donneCode"), 14, Color(Tel.PAPIER, 0.8), false))
+	# les spectateurs, en une pastille grise : on sait qu'ils sont là
+	var nSpec := net.members().filter(func(x): return x.q.get("spectator", false)).size()
+	if nSpec > 0:
+		var fs := Tel.fond(Tel.marge(Tel.texte("◉ %d" % nSpec, 14, Tel.PAPIER, false), 8, 3, 8, 3), Color("#3a3f3a"), Tel.PAPIER, 0)
+		fs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pils.add_child(fs)
 	h.add_child(pils)
 	h.add_child(Tel.glyphe("droite", 16, Tel.PAPIER))
 	b.ajoute(h)
@@ -546,8 +552,27 @@ func _ouvrePilotes() -> void:
 			etat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			lh.add_child(etat)
 			c.add_child(Tel.fond(Tel.marge(lh, 3, 3, 10, 3), Tel.CARTE, Tel.ROUGE if m.isMe else Tel.FILET, 2 if m.isMe else 1))
-		var specs := net.members().size() - liste.size()
-		c.add_child(Tel.aide(Tel.t("membres", [liste.size(), Tel.t("spectateurs", specs) if specs > 0 else ""])))
+		# les spectateurs aussi (ils ne prennent pas de place sur la grille, mais ils sont à la table)
+		var specs := net.members().filter(func(x): return x.q.get("spectator", false))
+		for m in specs:
+			var lh := Tel.boite(false, 8)
+			var oeil := Tel.titre("◉", 22, Tel.ENCRE_DOUCE)
+			oeil.custom_minimum_size = Vector2(64, 40)
+			oeil.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			oeil.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lh.add_child(oeil)
+			var nv := Tel.boite(true, 0)
+			nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nv.add_child(Tel.titre(Tel.t("toi") if m.isMe else String(m.name), 18))
+			var morceaux := [Textes.t("spectatorTag")]
+			if not m.isMe and pings.has(m.pid): morceaux.append("%d ms" % pings[m.pid])
+			nv.add_child(Tel.texte(" · ".join(morceaux), 13, Tel.ENCRE_DOUCE, false))
+			lh.add_child(nv)
+			var etat := Tel.titre(Textes.t("spectatorTag").to_upper(), 14, Tel.ENCRE_DOUCE)
+			etat.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			lh.add_child(etat)
+			c.add_child(Tel.fond(Tel.marge(lh, 3, 3, 10, 3), Tel.CARTE, Tel.ROUGE if m.isMe else Tel.FILET, 2 if m.isMe else 1))
+		c.add_child(Tel.aide(Tel.t("membres", [liste.size(), Tel.t("spectateurs", specs.size()) if specs.size() > 0 else ""])))
 		if net.room is SalleSteam or (net.room is SallePont and net.room.steam.open):
 			c.add_child(Tel.ligne(Textes.t("inviteFriend"), "", Tel.glyphe("droite", 16, Tel.VERT), func(): net.room.invite()))
 		if liste.size() < 2: c.add_child(_ligneDiscord()))

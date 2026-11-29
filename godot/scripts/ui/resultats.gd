@@ -5,10 +5,24 @@ extends Control
 var course: Course
 var fond: Texture2D
 var boutons: Array[Bouton] = []
+var podium := false               # le podium du championnat fini (ResultatsTel, au téléphone tenu debout)
+var bPodium: Bouton = null
+var cartes := []                  # les trois premiers du championnat, leurs voitures chargées (Podium.donnees)
+var drapeauPodium: Texture2D
 
 
-func _init(c: Course) -> void:
+func _init(c: Course, avecPodium := false) -> void:
 	course = c
+	podium = avecPodium and _champFini()
+
+
+## Le championnat vient de se terminer : il a un podium.
+func _champFini() -> bool:
+	return not App.championnatResultats.is_empty() and not Championnat.suite(App.championnatResultats)
+
+
+func _classement() -> Array:
+	return ChampTel.classement(App.championnatResultats, Reseau.net.pid if course.netDrive != null else "joueur")
 
 
 func _ready() -> void:
@@ -18,6 +32,8 @@ func _ready() -> void:
 	if course.netDrive != null:
 		# en ligne : la table reste ouverte, et c'est l'hôte qui relance
 		choix = [[Textes.t("backToTable"), Style.ROUGE, func(): App.retourTable()], [Textes.t("leaveTable"), Style.NUIT_PLEINE, func(): Reseau.net.leave(); App.enLigne = null; App.aller("accueil")]]
+	# un championnat solo fini : le premier bouton mène déjà au paddock, le second au menu
+	if _champFini() and course.netDrive == null: choix[1] = [Tel.t("menu"), Style.NUIT_PLEINE, func(): App.aller("accueil")]
 	if not App.championnatResultats.is_empty():
 		var suite := Championnat.suite(App.championnatResultats)
 		var titre := Textes.t("mancheSuivante" if suite else ("backToTable" if course.netDrive != null else "paddock"))
@@ -29,9 +45,40 @@ func _ready() -> void:
 		b.pressed.connect(d[2])
 		add_child(b)
 		boutons.append(b)
+	# le championnat fini : son podium, et le retour au classement de la course
+	if _champFini():
+		bPodium = Bouton.new(Tel.t("voirPodium"), Style.JAUNE, Style.ENCRE, 22)
+		bPodium.centre = true
+		bPodium.pressed.connect(func():
+			podium = not podium
+			_boutonsPodium())
+		add_child(bPodium)
+		# les images du podium avant son dessin : chargées pendant, elles sortiraient blanches
+		cartes = Podium.donnees(_classement(), course)
+		drapeauPodium = Podium.drapeau(course)
+		_boutonsPodium()
 	resized.connect(_place)
 	_place()
-	boutons[0].grab_focus.call_deferred()
+	(boutons[0] if boutons[0].visible else boutons[1]).grab_focus.call_deferred()
+	# le téléphone qu'on remet debout : son écran à lui, le podium gardé
+	get_viewport().size_changed.connect(func():
+		if is_inside_tree() and Tel.actif(): App.aller.call_deferred("resultats", { podium = podium }))
+
+
+## Les boutons du podium (la maquette) : CLASSEMENT COMPLET en rouge ; seul, MENU en crème, sans le PADDOCK
+## (il revient avec le classement). Le classement : VOIR LE PODIUM, et les boutons de la course.
+func _boutonsPodium() -> void:
+	bPodium.libelle(Tel.t("classementComplet") if podium else Tel.t("voirPodium"))
+	bPodium.fond = Podium.ROUGE if podium else Style.JAUNE
+	bPodium.encre = Style.CREME if podium else Style.ENCRE
+	if course.netDrive == null:
+		boutons[0].visible = not podium
+		boutons[1].fond = Podium.CREME if podium else Style.NUIT_PLEINE
+		boutons[1].encre = Podium.NOIR if podium else Style.CREME
+		boutons[1].queue_redraw()
+		(boutons[1] if podium else boutons[0]).grab_focus.call_deferred()
+	bPodium.queue_redraw()
+	_place()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -56,6 +103,12 @@ func _place() -> void:
 	var premier := minf(320, r.size.x * 0.56) if not App.championnatResultats.is_empty() else 220.0
 	boutons[0].size = Vector2(premier, 56); boutons[0].position = Vector2(r.end.x - premier, size.y - 76)
 	boutons[1].size = Vector2(200, 56); boutons[1].position = Vector2(r.end.x - premier - 220, size.y - 76)
+	if bPodium:
+		bPodium.size = Vector2(280, 56); bPodium.position = Vector2(boutons[1].position.x - 300, size.y - 76)
+		# seul, au podium : MENU puis CLASSEMENT COMPLET, au bout à droite
+		if podium and course.netDrive == null:
+			bPodium.position.x = r.end.x - bPodium.size.x
+			boutons[1].position.x = bPodium.position.x - 220
 	queue_redraw()
 
 
@@ -63,6 +116,9 @@ func _draw() -> void:
 	Style.couvre(self, fond, Rect2(Vector2.ZERO, size), 0.4)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.09, 0.1, 0.55))
 	var r := _cadre()
+	if podium:
+		Podium.paysage(self, Rect2(r.position.x, r.position.y, r.size.x, r.size.y + 4), cartes, drapeauPodium)
+		return
 	Style.biseau(self, Rect2(r.position.x, r.position.y, r.size.x, 64), Style.NUIT_PLEINE, 0)
 	Style.damier(self, Rect2(r.position.x + 4, r.position.y, 70, 64), 4, Style.CREME, Style.NUIT_PLEINE)
 	# le spectateur n'a pas de voiture : le titre est « Résultats », aucune ligne n'est la sienne

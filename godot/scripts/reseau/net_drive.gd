@@ -131,12 +131,28 @@ static func driveDecode(data) -> Array:
 
 
 ## driveMeta : ce qui ne bouge qu'au tour, à la sortie, à l'arrivée.
+## La version Godot y ajoute la tôle : « enf », l'enfoncement des huit zones (les bosses, que les autres
+## écrans dessinent : sans lui, une voiture d'un autre restait lisse), et « ab », l'abandon (la vie à zéro).
+## Le jeu web ignore ces deux champs.
 static func driveMeta(c: Voiture) -> Dictionary:
 	var laps := []
 	for i in c.lapTimes.size(): laps.append([c.lapTimes[i], c.lapOk[i] if i < c.lapOk.size() else true])
+	var enf := []
+	for e in c.enfoncement: enf.append(snappedf(e, 0.001))
 	return { lap = c.lap, started = c.started, lapStart = c.lapStart, bestLap = c.bestLap if c.bestLap >= 0 else null,
 		laps = laps, fautes = c.fautes, repris = c.repris, finished = c.finished,
-		finishTime = c.finishTime if c.finishTime >= 0 else null, lapSale = c.lapSale }
+		finishTime = c.finishTime if c.finishTime >= 0 else null, lapSale = c.lapSale, enf = enf, ab = c.abandon }
+
+
+## La tôle d'une voiture d'un autre écran : ses bosses, et son abandon (voir driveMeta).
+static func appliqueTole(c: Voiture, m: Dictionary) -> void:
+	var enf = m.get("enf")
+	if enf is Array and enf.size() == c.enfoncement.size():
+		for i in enf.size():
+			if enf[i] is float or enf[i] is int: c.enfoncement[i] = clampf(float(enf[i]), 0, Voiture.ENFONCE_max)
+	if m.get("ab") == true and not c.abandon:
+		c.abandon = true; c.damage = 1.0; c.engineStopped = true
+		c.enfoncement.fill(Voiture.ENFONCE_max)
 
 
 # ---------------------------------------------------------------- la course
@@ -318,6 +334,7 @@ func receive(p: Dictionary, pid: String) -> void:
 
 func applyMeta(c: Voiture, m) -> void:
 	if not (m is Dictionary): return
+	if not owns(c): NetDrive.appliqueTole(c, m)
 	if m.has("lap"): c.lap = int(m.lap)
 	if m.has("started"): c.started = bool(m.started)
 	if m.has("lapStart"): c.lapStart = float(m.lapStart)
@@ -337,6 +354,8 @@ func applyMeta(c: Voiture, m) -> void:
 
 ## Ce qu'un invité dit de ses tours : cumulatif, vérifié, jamais réécrit (voir net-drive.js).
 func acceptMeta(c: Voiture, m: Dictionary, _s: Dictionary) -> void:
+	# la tôle d'abord : elle ne dépend pas des tours (voir driveMeta)
+	NetDrive.appliqueTole(c, m)
 	var laps = m.get("laps")
 	if not (laps is Array) or laps.size() > 999 or laps.size() < c.lapTimes.size() or int(m.get("lap", -1)) != laps.size(): return
 	for l in laps:
@@ -547,5 +566,6 @@ func resume() -> Dictionary:
 	var r := race
 	return { state = r.state, time = r.time, host = host, local = local, synchronise = link.synchronized,
 		voitures = r.cars.map(func(c): return { nom = c.nom, s = snappedf(c.s, 0.1), lap = c.lap, finished = c.finished, v = snappedf(c.v, 0.1),
-			human = c.human, remote = c.netRemote }),
-		results = r.results.map(func(x): return { pos = x.pos, nom = x.car.nom, temps = x.temps }) if r.results.size() else [] }
+			human = c.human, remote = c.netRemote, ab = c.abandon, enf = snappedf(Array(c.enfoncement).reduce(func(a, x): return a + x, 0.0), 0.001) }),
+		reste = snappedf(r.resteArrivee(), 0.1),
+		results = r.results.map(func(x): return { pos = x.pos, nom = x.car.nom, temps = x.temps, ab = x.get("abandon", false) }) if r.results.size() else [] }

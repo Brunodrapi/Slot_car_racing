@@ -114,6 +114,7 @@ struct Voiture {
 		if (damage >= 1 && degats.abandon && !abandon) abandonne();   // plus de vie : l'abandon
 	}
 	void abandonne() {
+		if (finished) return;   // arrivée, elle est classée : un choc pendant son tour au ralenti n'y change rien
 		abandon = true; damage = 1.0;
 		for (int z = 0; z < K::E_zones; z++) enfoncement[z] = float(K::E_max);
 		engineCut = INFINITY; engineStopped = true;

@@ -187,6 +187,14 @@ les tailles de la maquette.
   en bas) ; l'arrivée montre la course puis le classement avec les places gagnées ou perdues ; après
   la dernière, le podium. À égalité de points, le plus de victoires passe devant. Il est gardé dans
   les réglages (`championnatTel`) et survit à la fermeture du jeu.
+- **Le podium, en cartes** (`scripts/ui/podium.gd`, la maquette de Bruno) : le bandeau « CHAMPIONNAT /
+  CLASSEMENT FINAL » avec le drapeau du dernier circuit et le logo, puis une carte par pilote — sa
+  voiture dans sa livrée (celle de la dernière course), son nom, ses points. P1 rouge, plus grande, avec
+  ses lauriers ; P2 et P3 crème ; la carte du joueur a un bord doré. Couché (ordinateur, téléphone en
+  paysage : `Resultats`), les trois côte à côte, P1 au milieu ; debout (`ResultatsTel`), P1 en haut, P2
+  et P3 dessous. En bas, MENU (à la table : la table) et CLASSEMENT COMPLET, qui revient au classement
+  de la course et du championnat. Les images se chargent avant le dessin (`Podium.donnees`,
+  `Podium.drapeau`). `tests/podium_photo.tscn` le photographie dans les trois cadrages.
 - **Le multijoueur**, sur les mêmes tables que le jeu web : la table est le paddock, avec la barre des
   pilotes ; deux formats, la course (sans IA, c'est le format « duel » de la table) et le
   contre-la-montre ; l'hôte (★) n'a pas de « Prêt » : Départ le vaut. Le championnat de la table se
@@ -278,6 +286,11 @@ arrondis ne seraient plus ceux de GDScript ni du jeu web.
 bash natif/construit.sh [linux|windows|android|web|tout]
 ```
 
+Il compile contre l'interface que NOTRE Godot exporte (`--dump-gdextension-interface-json`,
+`--dump-extension-api`, rangées dans `/root/godot/api-<version>`), pas contre celle que godot-cpp livre
+avec sa branche : celle-ci avait pris de l'avance, et la bibliothèque faisait sauter la pile dès son
+chargement (« stack smashing detected », dans `grip_init`).
+
 Ce script reconstruit les bibliothèques de `natif/bin/`, qui sont gardées dans le dépôt : on n'a
 besoin d'aucun outil C++ pour jouer ni pour exporter le jeu. Elles existent pour Linux, Windows
 (MinGW, sans autre dépendance que les DLL système), Android arm64 (NDK r27) et le navigateur.
@@ -334,14 +347,17 @@ fuites, et des images gardées à vie :
 `tests/textures_course.tscn` liste les textures du salon, de la course et du retour au salon
 (`GRIP_SALON=1`).
 
-**Le son du navigateur se mélange dans le jeu** (`project.godot` : `audio/general/default_playback_type.web`
-à Stream, `audio/driver/output_latency.web` à 100 ms). Par défaut, Godot confie chaque son à la Web Audio
-du navigateur (la lecture « par échantillons ») ; sur iPhone, Safari recharge alors la page au bout de dix
-à trente minutes de sons joués et rejoués — « Cette page a été rechargée, car un problème est survenu »
-(godotengine/godot#116750, ouvert, sans correction ; la lecture Stream ne le fait pas). Le jeu mélange
-donc lui-même, comme hors navigateur, et les filtres des bus s'appliquent (`Son.echantillons`). Il faut
-pour cela que la page tourne : à 37 images par seconde, le son de la course est entier (mesuré dans
-Chromium : 94 % du temps audible, niveau 0,047) ; les 100 ms d'avance couvrent les à-coups.
+**Le son du navigateur : par échantillons** (le réglage de Godot pour le web). Godot confie chaque son à la
+Web Audio du navigateur : aucun retard. Un jour durant, le jeu a mélangé lui-même (la lecture « Stream »),
+pour se garder d'un défaut de Safari sur iPhone avec les sons rejoués sans fin (godotengine/godot#116750) ;
+mais le son arrivait un bon quart de seconde après l'image (« très décalé, dur à suivre », Bruno). Retour
+aux échantillons, avec deux garde-fous : un même son n'est pas relancé plus d'une fois tous les 80 ms
+(`Son.joue`), et les sons d'une course sont faits une fois (`Son._garde`). La boîte noire dira si Safari
+recharge encore.
+
+**La batterie** : hors de la course, le jeu ne redessine que ce qui change (`OS.low_processor_usage_mode`,
+posé à chaque changement d'écran dans `App.aller`) ; un menu immobile ne coûte presque plus rien, un
+défilement reste fluide. La course se redessine à chaque image, à deux pixels par point au plus.
 
 **La boîte noire** (`web/boite-noire.js`, `scripts/boite_noire.gd`) : pour savoir pourquoi la page s'arrête
 sur un téléphone qu'on n'a pas sous la main. Toutes les deux secondes, la page note sur l'appareil
@@ -437,6 +453,32 @@ Les messages sont ceux du jeu web, octet pour octet :
 - les drapeaux et le relevé.
 
 La grille de l'IA est tirée au même générateur que `makeRoster`, avec la graine du coup d'envoi.
+
+**La tôle en ligne** : l'état de 40 octets ne porte que le niveau des dégâts ; les bosses (l'enfoncement
+des huit zones) et l'abandon passent avec les métadonnées de chaque voiture (`NetDrive.driveMeta` :
+« enf », « ab », que le jeu web ignore) — l'écran qui pilote la voiture les envoie, l'hôte les relaie à
+toute la table. Sans cela, la voiture d'un autre restait lisse, et la vie à zéro ne faisait pas
+d'abandon en ligne (il était réservé au solo). Seul l'écran qui pilote une voiture décide de son
+abandon ; les autres l'apprennent (`Voiture.netRemote`). La course se termine sept secondes après que
+tous les pilotes humains sont arrivés ou ont abandonné.
+
+**Fin de course** (solo comme en ligne, C++ comme GDScript) : le premier qui passe la ligne, quel qu'il
+soit, lance trente secondes ; le tableau de bord montre le damier et les secondes qui restent
+(`Course.resteArrivee`, `Hud._damierArrivee`), rouge et battant sur les dix dernières, avec un bip par
+seconde. La course se termine à zéro, ou dès que tout le monde est arrivé (en ligne : tous les
+humains). Les voitures arrivées roulent seules au ralenti (54 km/h) ; la course finie, elles roulent
+encore jusqu'aux résultats (`Course._roueLibre`) au lieu de se figer. L'IA qui n'est pas arrivée voit son
+arrivée projetée au rythme qu'elle tenait (avant, le reste de sa course se simulait d'un bloc et les
+voitures sautaient à l'écran) ; un joueur pas arrivé reste non classé. Une voiture arrivée est classée :
+un choc pendant son tour au ralenti ne la fait plus abandonner (`Voiture._abandonne`, `abandonne()` en C++).
+
+**Retour au salon** : la course finie, chacun repasse « pas prêt » tout de suite (`App.finSession`) ;
+l'hôte ne peut plus lancer la suivante pendant qu'un invité regarde encore ses résultats (il restait
+« prêt » de la course d'avant, et se retrouvait coincé au salon pendant que les autres couraient). Et
+si une course est malgré tout partie, l'invité qui revient le voit écrit et reprend à la suivante
+(`Net.goJoue`). `outils/essai-fin.cjs` vérifie tout cela pour de vrai : bosses vues chez l'hôte,
+abandon et DNF chez les deux, compte à rebours de l'arrivée, hôte bloqué tant que l'invité n'est pas
+revenu, manche 2 partie avec lui.
 
 **La table qui revient** (`scripts/reseau/reprise_table.gd`, `Net.reprend`). Une page qui recharge
 en pleine table (un téléphone à court de mémoire, Safari qui relance un onglet, une application qui
