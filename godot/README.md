@@ -189,12 +189,18 @@ les tailles de la maquette.
   les réglages (`championnatTel`) et survit à la fermeture du jeu.
 - **Le podium, en cartes** (`scripts/ui/podium.gd`, la maquette de Bruno) : le bandeau « CHAMPIONNAT /
   CLASSEMENT FINAL » avec le drapeau du dernier circuit et le logo, puis une carte par pilote — sa
-  voiture dans sa livrée (celle de la dernière course), son nom, ses points. P1 rouge, plus grande, avec
-  ses lauriers (l'image de Bruno, `images/interface/lauriers.webp`) ; P2 et P3 crème ; la carte du joueur a un bord doré. Couché (ordinateur, téléphone en
-  paysage : `Resultats`), les trois côte à côte, P1 au milieu ; debout (`ResultatsTel`), P1 en haut, P2
-  et P3 dessous. En bas, MENU (à la table : la table) et CLASSEMENT COMPLET, qui revient au classement
-  de la course et du championnat. Les images se chargent avant le dessin (`Podium.donnees`,
-  `Podium.drapeau`). `tests/podium_photo.tscn` le photographie dans les trois cadrages.
+  voiture dans sa livrée (celle de la dernière course), son nom, ses points. P1 au rang rouge, plus
+  grande, avec ses lauriers ; P2 et P3 dans leur onglet noir, argent et bronze ; la carte du joueur a un
+  liseré doré. Les lauriers et les fonds des cartes sont les images de Bruno (`images/interface/
+  lauriers.webp`, `carte-p1..3.webp`) ; un fond est coupé en trois bandes (`Podium.COUPES`) : le décor
+  du haut et la bande des points gardent leurs proportions, seul le milieu crème s'étire à la hauteur
+  de la carte. Les traits de vitesse partent sous la roue arrière, jamais plus bas : le bas de la roue
+  arrière de chaque vignette est relevé par `outils/roues-vignettes.py` (`donnees/roues-vignettes.json`,
+  à relancer quand une vignette s'ajoute). Couché (ordinateur, téléphone en paysage : `Resultats`), les
+  trois côte à côte, P1 au milieu ; debout (`ResultatsTel`), P1 en haut, P2 et P3 dessous. En bas, MENU
+  (à la table : la table) et CLASSEMENT COMPLET, qui revient au classement de la course et du
+  championnat. Les images se chargent avant le dessin (`Podium.donnees`, `Podium.drapeau`).
+  `tests/podium_photo.tscn` le photographie dans les trois cadrages.
 - **Le multijoueur**, sur les mêmes tables que le jeu web : la table est le paddock, avec la barre des
   pilotes ; deux formats, la course (sans IA, c'est le format « duel » de la table) et le
   contre-la-montre ; l'hôte (★) n'a pas de « Prêt » : Départ le vaut. Le championnat de la table se

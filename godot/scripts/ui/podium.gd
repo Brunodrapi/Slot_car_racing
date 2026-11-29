@@ -11,6 +11,15 @@ const CREME := Color("#f1e6cc")
 const NOIR := Color("#202523")
 const OR := Color("#e6b422")
 const LAURIERS := "res://images/interface/lauriers.webp"   # les lauriers du P1 (l'image de Bruno)
+# LES FONDS DES CARTES (les images de Bruno) et, en pixels de chacune, où les couper : la fin du décor du
+# haut, le début du bas (juste au-dessus de la bande des points), puis le haut et le bas de cette bande. Le
+# haut et le bas gardent leurs proportions ; seul le milieu, crème et uni, s'étire à la hauteur de la carte.
+const FONDS := ["res://images/interface/carte-p1.webp", "res://images/interface/carte-p2.webp", "res://images/interface/carte-p3.webp"]
+const COUPES := [[262.0, 512.0, 518.0, 682.0], [176.0, 508.0, 515.0, 681.0], [176.0, 508.0, 515.0, 681.0]]
+const COIN := 46.0                 # le coin coupé des cartes, en pixels de l'image
+const ROUES := "res://donnees/roues-vignettes.json"   # le bas de la roue arrière de chaque vignette
+
+static var _roues := {}
 
 
 ## Les trois premiers : { nom, pts, moi, tex (la vignette de sa voiture, dans sa livrée) } ; les
@@ -18,6 +27,7 @@ const LAURIERS := "res://images/interface/lauriers.webp"   # les lauriers du P1 
 ## (les lauriers aussi).
 static func donnees(classement: Array, course: Course) -> Array:
 	Style.tex(LAURIERS)
+	for f in FONDS: Style.tex(f)
 	var voitures := {}
 	if course != null:
 		for i in course.cars.size():
@@ -27,8 +37,18 @@ static func donnees(classement: Array, course: Course) -> Array:
 		var e: Dictionary = classement[j].duplicate()
 		var c = voitures.get(e.cle)
 		e.tex = Tel.vignette(String(c.cls.id), int(c.livree)) if c != null else null
+		e.roue = _roue(String(Catalogue.dessin(String(c.cls.id), int(c.livree)).get("vignette", ""))) if c != null else _roue("")
 		l.append(e)
 	return l
+
+
+## Le bas de la roue arrière d'une vignette, en fraction de l'image (outils/roues-vignettes.py).
+static func _roue(fichier: String) -> Vector2:
+	if _roues.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string(ROUES)) if FileAccess.file_exists(ROUES) else null
+		_roues = j if j is Dictionary else { "": [] }
+	var p = _roues.get(fichier)
+	return Vector2(float(p[0]), float(p[1])) if p is Array and p.size() == 2 else Vector2(0.88, 0.78)
 
 
 ## Le drapeau du circuit de la dernière course (chargé avant le dessin).
@@ -70,65 +90,78 @@ static func entete(ci: CanvasItem, r: Rect2, dr: Texture2D) -> void:
 	Style.texte(ci, Tel.t("pdFinal"), Vector2(xt, y2 + (r.size.y - h1) * 0.76), roundi((r.size.y - h1) * 0.66), NOIR)
 
 
-## Une carte de pilote. `rang` : 1, 2 ou 3.
+## Une carte de pilote. `rang` : 1, 2 ou 3. Le fond est l'image de Bruno, coupée en trois bandes (COUPES) ;
+## tout se place en pixels de cette image, ramenés à la carte (`ty`).
 static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int) -> void:
 	var premier := rang == 1
-	var b := StyleBoxFlat.new()
-	b.bg_color = ROUGE if premier else CREME
-	b.border_color = OR if e.get("moi", false) else NOIR
-	b.set_border_width_all(4 if e.get("moi", false) else 3)
-	b.set_corner_radius_all(roundi(r.size.x * 0.05))
-	b.anti_aliasing = true
-	ci.draw_style_box(b, r)
-	var w := r.size.x
-	var h := r.size.y
 	var x := r.position.x
 	var y := r.position.y
-	var bas := h * 0.2                                   # la bande des points
-	var fondBas := ROUGE_FONCE if premier else NOIR
-	var bb := StyleBoxFlat.new()
-	bb.bg_color = fondBas
-	bb.corner_radius_bottom_left = roundi(w * 0.05) - 2; bb.corner_radius_bottom_right = roundi(w * 0.05) - 2
-	ci.draw_style_box(bb, Rect2(x + 3, y + h - bas - 3, w - 6, bas))
-	# le rang : P1 en grand avec ses lauriers ; P2, P3 sur un biseau noir en haut à gauche
-	var tRang := roundi(h * (0.15 if premier else 0.11))
+	var w := r.size.x
+	var h := r.size.y
+	var fond := Style.tex(FONDS[rang - 1])
+	var c: Array = COUPES[rang - 1]
+	var tw := float(fond.get_width()) if fond else 540.0
+	var th := float(fond.get_height()) if fond else 700.0
+	# le haut et le bas à l'échelle de la largeur ; le milieu prend ce qui reste (une carte trop basse se
+	# tasse d'un bloc)
+	var k := w / tw
+	var kh: float = k if (th - (c[1] - c[0])) * k <= h else h / (th - (c[1] - c[0]))
+	var hHaut: float = c[0] * kh
+	var hBas: float = (th - c[1]) * kh
+	var hMil := maxf(0.0, h - hHaut - hBas)
+	var kMil: float = hMil / (c[1] - c[0])
+	var ty := func(v: float) -> float:
+		if v <= c[0]: return y + v * kh
+		if v <= c[1]: return y + hHaut + (v - c[0]) * kMil
+		return y + hHaut + hMil + (v - c[1]) * kh
+	if fond:
+		ci.draw_texture_rect_region(fond, Rect2(x, y, w, hHaut), Rect2(0, 0, tw, c[0]))
+		ci.draw_texture_rect_region(fond, Rect2(x, y + hHaut, w, hMil), Rect2(0, c[0], tw, c[1] - c[0]))
+		ci.draw_texture_rect_region(fond, Rect2(x, y + hHaut + hMil, w, hBas), Rect2(0, c[1], tw, th - c[1]))
+	# la carte du joueur : un liseré doré tout autour, coins coupés compris
+	if e.get("moi", false):
+		var cx := COIN * k
+		var cy: float = COIN * kh
+		var o := 2.0
+		ci.draw_polyline(PackedVector2Array([Vector2(x + cx, y + o), Vector2(x + w - cx, y + o), Vector2(x + w - o, y + cy), Vector2(x + w - o, y + h - cy),
+			Vector2(x + w - cx, y + h - o), Vector2(x + cx, y + h - o), Vector2(x + o, y + h - cy), Vector2(x + o, y + cy), Vector2(x + cx, y + o)]), OR, 4.0, true)
+	# le rang : P1 dans ses lauriers, sur le rouge du haut ; P2, P3 dans l'onglet noir
 	if premier:
 		var lr := Style.tex(LAURIERS)
+		var lh: float = ty.call(165.0) - ty.call(22.0)
 		if lr:
-			var lh := h * 0.2
 			var lw := lh * lr.get_width() / lr.get_height()
-			ci.draw_texture_rect(lr, Rect2(x + (w - lw) / 2, y + h * 0.025, lw, lh), false)
-		Style.texte(ci, "P1", Vector2(x, y + h * 0.17), tRang, CREME, HORIZONTAL_ALIGNMENT_CENTER, w)
+			ci.draw_texture_rect(lr, Rect2(x + (w - lw) / 2, ty.call(22.0), lw, lh), false)
+		Style.texte(ci, "P1", Vector2(x, ty.call(132.0)), roundi(lh * 0.74), CREME, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else:
-		var hb := h * 0.15
-		Style.plein(ci, PackedVector2Array([Vector2(x + 3, y + 3), Vector2(x + w * 0.5, y + 3), Vector2(x + w * 0.42, y + hb), Vector2(x + 3, y + hb)]), NOIR)
-		Style.texte(ci, "P%d" % rang, Vector2(x + 12, y + hb * 0.8), tRang, CREME)
-	# des traits de vitesse derrière la voiture (rouges, comme la maquette : la couleur de base d'une livrée
-	# n'est pas toujours celle de son dessin)
-	var cv := ROUGE
-	var yc := y + h * (0.47 if premier else 0.45)
-	for k in 3:
-		var yy := yc + h * (0.05 + k * 0.05)
-		var x1 := x + w * (0.55 + k * 0.06)
-		Style.plein(ci, PackedVector2Array([Vector2(x1, yy), Vector2(x + w - 8, yy - h * 0.03), Vector2(x + w - 8, yy - h * 0.015), Vector2(x1, yy + h * 0.012)]),
-			Color(Color.WHITE if premier else cv, 0.55))
-	# la voiture, dans sa livrée
+		Style.texte(ci, "P%d" % rang, Vector2(x + 44 * k, ty.call(138.0)), roundi(96 * kh), CREME)
+	# la voiture, dans sa livrée, et ses traits de vitesse : ils partent sous la roue arrière, pas plus bas,
+	# et filent vers le bord en montant (dessinés avant la voiture, qui passe devant)
+	var tailleNom := roundi(60 * kh)
+	var yNom: float = ty.call(c[2]) - 12 * kh
 	var tex: Texture2D = e.get("tex")
 	if tex:
-		var zone := Rect2(x + w * 0.08, y + h * (0.24 if premier else 0.17), w * 0.84, h * 0.38)
+		# de sous le rang jusqu'au-dessus du nom (une carte tassée ne fait pas passer la voiture sur le nom)
+		var haut: float = ty.call(175.0 if premier else 150.0)
+		var zone := Rect2(x + w * 0.06, haut, w * 0.88, minf(ty.call(472.0), yNom - tailleNom * 0.85) - haut)
 		var k2 := minf(zone.size.x / tex.get_width(), zone.size.y / tex.get_height())
 		var t := Vector2(tex.get_width(), tex.get_height()) * k2
-		ci.draw_texture_rect(tex, Rect2(zone.position + (zone.size - t) / 2, t), false)
-	# le nom, puis les points
+		var rv := Rect2(zone.position + (zone.size - t) / 2, t)
+		var roue: Vector2 = rv.position + e.get("roue", Vector2(0.88, 0.78)) * rv.size
+		var fin := x + w - 30 * k
+		var ep := maxf(2.0, h * 0.011)
+		for n in 3:
+			var x0 := roue.x - w * 0.03 + n * w * 0.07
+			var y0 := roue.y + ep * 0.6 - n * h * 0.035
+			var monte := (fin - x0) * 0.09
+			if x0 < fin - 8:
+				Style.plein(ci, PackedVector2Array([Vector2(x0, y0), Vector2(fin, y0 - monte), Vector2(fin, y0 - monte + ep), Vector2(x0, y0 + ep)]), Color(ROUGE, 0.75))
+		ci.draw_texture_rect(tex, rv, false)
+	# le nom sur la crème, juste au-dessus de la bande ; les points dans la bande
 	var nom := String(e.get("nom", "")).to_upper()
-	var tn := roundi(h * 0.085)
-	var yn := y + h - bas - h * 0.06
-	if premier:
-		ci.draw_string_outline(Style.racing(), Vector2(x + 6, yn), nom, HORIZONTAL_ALIGNMENT_CENTER, w - 12, tn, 6, ROUGE_FONCE)
-		Style.texte(ci, nom, Vector2(x + 6, yn), tn, CREME, HORIZONTAL_ALIGNMENT_CENTER, w - 12)
-	else:
-		Style.texte(ci, nom, Vector2(x + 6, yn), tn, NOIR, HORIZONTAL_ALIGNMENT_CENTER, w - 12)
-	Style.texte(ci, Tel.t("pdPoints", Championnat.formatPoints(float(e.get("pts", 0)))), Vector2(x, y + h - bas * 0.27 - 3), roundi(bas * 0.66), CREME,
+	Style.texte(ci, nom, Vector2(x + 6, yNom), tailleNom, NOIR, HORIZONTAL_ALIGNMENT_CENTER, w - 12)
+	var bande: float = ty.call(c[3]) - ty.call(c[2])
+	Style.texte(ci, Tel.t("pdPoints", Championnat.formatPoints(float(e.get("pts", 0)))), Vector2(x, ty.call(c[2]) + bande * 0.5 + bande * 0.62 * 0.36), roundi(bande * 0.62), CREME,
 		HORIZONTAL_ALIGNMENT_CENTER, w)
 
 
@@ -155,7 +188,7 @@ static func portrait(ci: CanvasItem, r: Rect2, l: Array, dr: Texture2D) -> void:
 	var y := r.position.y + he + 12
 	var reste := r.end.y - y
 	var h1 := reste * 0.6
-	var w1 := minf(r.size.x, h1 / 0.98)
+	var w1 := minf(r.size.x, h1 * 0.88)
 	if l.size() > 0: carte(ci, Rect2(r.get_center().x - w1 / 2, y, w1, h1), l[0], 1)
 	var y2 := y + h1 + 12
 	var w2 := (r.size.x - 12) / 2
