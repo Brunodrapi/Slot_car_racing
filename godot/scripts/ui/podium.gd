@@ -17,6 +17,7 @@ const LAURIERS := "res://images/interface/lauriers.webp"   # les lauriers du P1 
 const FONDS := ["res://images/interface/carte-p1.webp", "res://images/interface/carte-p2.webp", "res://images/interface/carte-p3.webp"]
 const COUPES := [[262.0, 512.0, 518.0, 682.0], [176.0, 508.0, 515.0, 681.0], [176.0, 508.0, 515.0, 681.0]]
 const COIN := 46.0                 # le coin coupé des cartes, en pixels de l'image
+const BANDE_DEBOUT := 0.16         # debout, la bande des points au plus à 16 % de la hauteur de la carte
 const ROUES := "res://donnees/roues-vignettes.json"   # le bas de la roue arrière de chaque vignette
 
 static var _roues := {}
@@ -91,8 +92,9 @@ static func entete(ci: CanvasItem, r: Rect2, dr: Texture2D) -> void:
 
 
 ## Une carte de pilote. `rang` : 1, 2 ou 3. Le fond est l'image de Bruno, coupée en trois bandes (COUPES) ;
-## tout se place en pixels de cette image, ramenés à la carte (`ty`).
-static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int) -> void:
+## tout se place en pixels de cette image, ramenés à la carte (`ty`). `bandeMax` : la bande des points au
+## plus à cette part de la hauteur de la carte (debout, elle prenait trop de place).
+static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int, bandeMax := 1.0) -> void:
 	var premier := rang == 1
 	var x := r.position.x
 	var y := r.position.y
@@ -106,14 +108,15 @@ static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int) -> void:
 	# tasse d'un bloc)
 	var k := w / tw
 	var kh: float = k if (th - (c[1] - c[0])) * k <= h else h / (th - (c[1] - c[0]))
+	var kBas: float = minf(kh, bandeMax * h / (c[3] - c[2]))
 	var hHaut: float = c[0] * kh
-	var hBas: float = (th - c[1]) * kh
+	var hBas: float = (th - c[1]) * kBas
 	var hMil := maxf(0.0, h - hHaut - hBas)
 	var kMil: float = hMil / (c[1] - c[0])
 	var ty := func(v: float) -> float:
 		if v <= c[0]: return y + v * kh
 		if v <= c[1]: return y + hHaut + (v - c[0]) * kMil
-		return y + hHaut + hMil + (v - c[1]) * kh
+		return y + hHaut + hMil + (v - c[1]) * kBas
 	if fond:
 		ci.draw_texture_rect_region(fond, Rect2(x, y, w, hHaut), Rect2(0, 0, tw, c[0]))
 		ci.draw_texture_rect_region(fond, Rect2(x, y + hHaut, w, hMil), Rect2(0, c[0], tw, c[1] - c[0]))
@@ -122,9 +125,10 @@ static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int) -> void:
 	if e.get("moi", false):
 		var cx := COIN * k
 		var cy: float = COIN * kh
+		var cb: float = COIN * kBas
 		var o := 2.0
-		ci.draw_polyline(PackedVector2Array([Vector2(x + cx, y + o), Vector2(x + w - cx, y + o), Vector2(x + w - o, y + cy), Vector2(x + w - o, y + h - cy),
-			Vector2(x + w - cx, y + h - o), Vector2(x + cx, y + h - o), Vector2(x + o, y + h - cy), Vector2(x + o, y + cy), Vector2(x + cx, y + o)]), OR, 4.0, true)
+		ci.draw_polyline(PackedVector2Array([Vector2(x + cx, y + o), Vector2(x + w - cx, y + o), Vector2(x + w - o, y + cy), Vector2(x + w - o, y + h - cb),
+			Vector2(x + w - cx, y + h - o), Vector2(x + cx, y + h - o), Vector2(x + o, y + h - cb), Vector2(x + o, y + cy), Vector2(x + cx, y + o)]), OR, 4.0, true)
 	# le rang : P1 dans ses lauriers, sur le rouge du haut ; P2, P3 dans l'onglet noir
 	if premier:
 		var lr := Style.tex(LAURIERS)
@@ -189,9 +193,9 @@ static func portrait(ci: CanvasItem, r: Rect2, l: Array, dr: Texture2D) -> void:
 	var reste := r.end.y - y
 	var h1 := reste * 0.6
 	var w1 := minf(r.size.x, h1 * 0.88)
-	if l.size() > 0: carte(ci, Rect2(r.get_center().x - w1 / 2, y, w1, h1), l[0], 1)
+	if l.size() > 0: carte(ci, Rect2(r.get_center().x - w1 / 2, y, w1, h1), l[0], 1, BANDE_DEBOUT)
 	var y2 := y + h1 + 12
 	var w2 := (r.size.x - 12) / 2
 	var h2 := r.end.y - y2
-	if l.size() > 1: carte(ci, Rect2(r.position.x, y2, w2, h2), l[1], 2)
-	if l.size() > 2: carte(ci, Rect2(r.position.x + w2 + 12, y2, w2, h2), l[2], 3)
+	if l.size() > 1: carte(ci, Rect2(r.position.x, y2, w2, h2), l[1], 2, BANDE_DEBOUT)
+	if l.size() > 2: carte(ci, Rect2(r.position.x + w2 + 12, y2, w2, h2), l[2], 3, BANDE_DEBOUT)
