@@ -190,7 +190,7 @@ les tailles de la maquette.
 - **Le podium, en cartes** (`scripts/ui/podium.gd`, la maquette de Bruno) : le bandeau « CHAMPIONNAT /
   CLASSEMENT FINAL » avec le drapeau du dernier circuit et le logo, puis une carte par pilote — sa
   voiture dans sa livrée (celle de la dernière course), son nom, ses points. P1 rouge, plus grande, avec
-  ses lauriers ; P2 et P3 crème ; la carte du joueur a un bord doré. Couché (ordinateur, téléphone en
+  ses lauriers (l'image de Bruno, `images/interface/lauriers.webp`) ; P2 et P3 crème ; la carte du joueur a un bord doré. Couché (ordinateur, téléphone en
   paysage : `Resultats`), les trois côte à côte, P1 au milieu ; debout (`ResultatsTel`), P1 en haut, P2
   et P3 dessous. En bas, MENU (à la table : la table) et CLASSEMENT COMPLET, qui revient au classement
   de la course et du championnat. Les images se chargent avant le dessin (`Podium.donnees`,

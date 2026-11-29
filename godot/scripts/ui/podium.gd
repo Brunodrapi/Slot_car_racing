@@ -10,11 +10,14 @@ const ROUGE_FONCE := Color("#93201b")
 const CREME := Color("#f1e6cc")
 const NOIR := Color("#202523")
 const OR := Color("#e6b422")
+const LAURIERS := "res://images/interface/lauriers.webp"   # les lauriers du P1 (l'image de Bruno)
 
 
 ## Les trois premiers : { nom, pts, moi, tex (la vignette de sa voiture, dans sa livrée) } ; les
-## voitures sont celles de la dernière course du championnat. Les images se chargent ici, avant le dessin.
+## voitures sont celles de la dernière course du championnat. Les images se chargent ici, avant le dessin
+## (les lauriers aussi).
 static func donnees(classement: Array, course: Course) -> Array:
+	Style.tex(LAURIERS)
 	var voitures := {}
 	if course != null:
 		for i in course.cars.size():
@@ -90,7 +93,11 @@ static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int) -> void:
 	# le rang : P1 en grand avec ses lauriers ; P2, P3 sur un biseau noir en haut à gauche
 	var tRang := roundi(h * (0.15 if premier else 0.11))
 	if premier:
-		_lauriers(ci, Vector2(x + w / 2, y + h * 0.125), h * 0.095)
+		var lr := Style.tex(LAURIERS)
+		if lr:
+			var lh := h * 0.2
+			var lw := lh * lr.get_width() / lr.get_height()
+			ci.draw_texture_rect(lr, Rect2(x + (w - lw) / 2, y + h * 0.025, lw, lh), false)
 		Style.texte(ci, "P1", Vector2(x, y + h * 0.17), tRang, CREME, HORIZONTAL_ALIGNMENT_CENTER, w)
 	else:
 		var hb := h * 0.15
@@ -123,37 +130,6 @@ static func carte(ci: CanvasItem, r: Rect2, e: Dictionary, rang: int) -> void:
 		Style.texte(ci, nom, Vector2(x + 6, yn), tn, NOIR, HORIZONTAL_ALIGNMENT_CENTER, w - 12)
 	Style.texte(ci, Tel.t("pdPoints", Championnat.formatPoints(float(e.get("pts", 0)))), Vector2(x, y + h - bas * 0.27 - 3), roundi(bas * 0.66), CREME,
 		HORIZONTAL_ALIGNMENT_CENTER, w)
-
-
-## Deux branches de lauriers dorés autour du P1 : elles partent d'en bas, au milieu, et montent de chaque
-## côté, ouvertes en haut ; une tige, des feuilles par paires, de plus en plus petites vers le bout.
-static func _lauriers(ci: CanvasItem, c: Vector2, rayon: float) -> void:
-	for cote: float in [-1.0, 1.0]:
-		var tige := PackedVector2Array()
-		for k in 13:
-			var phi := deg_to_rad(165.0 - k * 10.0)
-			tige.append(c + Vector2(sin(phi) * cote * rayon * 1.15, -cos(phi) * rayon))
-		ci.draw_polyline(tige, OR, maxf(1.5, rayon * 0.06), true)
-		for k in 6:
-			var phi := deg_to_rad(155.0 - k * 21.0)
-			var p := c + Vector2(sin(phi) * cote * rayon * 1.15, -cos(phi) * rayon)
-			var tangente := Vector2(cos(phi) * cote * 1.15, sin(phi)).normalized()
-			var dehors := Vector2(sin(phi) * cote, -cos(phi)).normalized()
-			var taille := rayon * (0.36 - k * 0.03)
-			for sens: float in [1.0, -0.55]:
-				var axe: Vector2 = (tangente + dehors * sens).normalized()
-				_feuille(ci, p + axe * taille * 0.5, axe, taille)
-		# la dernière feuille, au bout de la branche
-		var bout := c + Vector2(sin(deg_to_rad(40.0)) * cote * rayon * 1.15, -cos(deg_to_rad(40.0)) * rayon)
-		_feuille(ci, bout + Vector2(cote * 0.25, -1).normalized() * rayon * 0.12, Vector2(cote * 0.25, -1).normalized(), rayon * 0.26)
-
-
-static func _feuille(ci: CanvasItem, centre: Vector2, axe: Vector2, longueur: float) -> void:
-	var f := PackedVector2Array()
-	for i in 12:
-		var t := TAU * i / 12
-		f.append(centre + axe * cos(t) * longueur * 0.5 + axe.orthogonal() * sin(t) * longueur * 0.2)
-	ci.draw_colored_polygon(f, OR)
 
 
 ## Le podium en paysage, dans `r` : le bandeau, puis P2, P1 (plus grande), P3.
