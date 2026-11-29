@@ -434,7 +434,10 @@ func _classe() -> void:
 	results = []
 	for i in ordre.size():
 		var car := ordre[i]
-		results.append({ car = car, pos = i + 1, points = 0 if car.abandon else (POINTS[i] if i < POINTS.size() else 0), abandon = car.abandon,
+		# des points de course en course seulement : ni en essais libres, ni en qualifications, ni en séance
+		# chronométrée (le championnat donne les siens, Championnat.attribue)
+		var pts: int = POINTS[i] if i < POINTS.size() and not car.abandon and phase == "course" and dureeSession <= 0 else 0
+		results.append({ car = car, pos = i + 1, points = pts, abandon = car.abandon,
 			temps = tempsClasse(car), brut = car.finishTime if car.finished else -1.0,
 			penalite = Course.penalite(car), fautes = car.fautes, meilleur = car.bestLap,
 			ecart = tempsClasse(car) - tempsClasse(ordre[0]) if car.finished and ordre[0].finished else -1.0 })
@@ -469,8 +472,14 @@ func resteArrivee() -> float:
 
 
 ## Le classement d'un invité, bâti sur ce qu'il a reçu et non sur une simulation.
+## L'invité reçoit l'état « finie » de l'hôte à chaque paquet : il se reclasse, mais garde le classement qu'il
+## a déjà quand l'ordre n'a pas bougé — avec les points que le championnat y a mis (Championnat.attribue ;
+## avant, chaque paquet les remplaçait par ceux d'une course, même en essais libres).
 func _classeRecu() -> void:
+	var avant := results
 	_classe()
+	if avant.size() == results.size() and range(results.size()).all(func(i): return avant[i].car == results[i].car and avant[i].abandon == results[i].abandon):
+		results = avant
 
 
 ## Le contre-la-montre se termine quand le joueur le décide.

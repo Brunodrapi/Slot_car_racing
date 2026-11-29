@@ -36,6 +36,9 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	var d = course.netDrive
 	if d != null and d.host and Reseau.net.state == "playing": d.afterFrame(0.0, 0.0)
+	# le spectateur suit l'hôte : l'hôte revenu à la table, ou déjà reparti, il y retourne de lui-même (et de
+	# là dans la course suivante) ; avant, il restait sur les résultats jusqu'à ce qu'on le touche
+	if course.spectator and Reseau.net.suitHote(): App.retourTable()
 
 
 func retour() -> void:

@@ -60,9 +60,6 @@ func _ready() -> void:
 	resized.connect(_place)
 	_place()
 	(boutons[0] if boutons[0].visible else boutons[1]).grab_focus.call_deferred()
-	# le téléphone qu'on remet debout : son écran à lui, le podium gardé
-	get_viewport().size_changed.connect(func():
-		if is_inside_tree() and Tel.actif(): App.aller.call_deferred("resultats", { podium = podium }))
 
 
 ## Les boutons du podium (la maquette) : CLASSEMENT COMPLET en rouge ; seul, MENU en crème, sans le PADDOCK
@@ -81,6 +78,11 @@ func _boutonsPodium() -> void:
 	_place()
 
 
+## Ce que l'écran montre, pour le refaire au téléphone remis debout (App._tourne) : le podium gardé.
+func optionsEcran() -> Dictionary:
+	return { podium = podium }
+
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
 		if course.netDrive != null: App.retourTable()
@@ -91,6 +93,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(_dt: float) -> void:
 	var d = course.netDrive
 	if d != null and d.host and Reseau.net.state == "playing": d.afterFrame(0.0, 0.0)
+	# le spectateur suit l'hôte : l'hôte revenu à la table, ou déjà reparti, il y retourne de lui-même (et de
+	# là dans la course suivante) ; avant, il restait sur les résultats jusqu'à ce qu'on le touche
+	if course.spectator and Reseau.net.suitHote(): App.retourTable()
 
 
 func _cadre() -> Rect2:
@@ -164,8 +169,8 @@ func _draw() -> void:
 		if espace > 0: Style.texte(self, Championnat.formatPoints(float(res.points)), Vector2(r.end.x - 58, b), sz, ink)
 		y += h
 	if not totaux.is_empty():
-		var ordre := totaux.values()
-		ordre.sort_custom(func(a, b): return float(a.total) > float(b.total))
+		# le même ordre que partout (ChampTel.classement : les égalités départagées de la même façon)
+		var ordre := _classement().map(func(l): return { nom = l.nom, total = l.pts })
 		Style.texte(self, Textes.t("championnat"), Vector2(r.position.x + 14, y + 22), 18, Style.CREME)
 		var col := r.size.x / 3
 		for i in mini(ordre.size(), 12):

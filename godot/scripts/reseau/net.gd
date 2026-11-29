@@ -439,6 +439,13 @@ func pump() -> void:
 		humans = humans })
 
 
+## Le spectateur aux résultats : l'hôte est-il revenu à la table, ou reparti dans une autre course ?
+func suitHote() -> bool:
+	if state != "playing" or creator: return false
+	var go := int(settings().get("go", 0)) if settings().get("go") != null else 0
+	return go == 0 or (goJoue != 0 and go != goJoue)
+
+
 ## Retour au salon après le drapeau, la table reste ouverte.
 func backToLobby() -> void:
 	if state != "playing": return

@@ -123,6 +123,10 @@ static func attribue(championnat: Dictionary, course: Course) -> Dictionary:
 	var pointsCourse: Array = {"f1": POINTS_F1, "gt": POINTS_GT, "lemans": POINTS_LE_MANS}.get(bareme, POINTS_GT)
 	if course.phase == "qualifications": resultat.pole = []
 	var clm := bool(championnat.get("clm", false))
+	# la place de chacun à chaque séance qui compte : le départage des égalités (ChampTel.classement), le même
+	# sur tous les écrans d'une table (avant, chacun se mettait devant à égalité de points)
+	var compte := Championnat.compte(championnat, course.phase)
+	var places: Dictionary = resultat.get("places", {})
 	for i in course.results.size():
 		var ligne: Dictionary = course.results[i]
 		var id := cle(course, course.cars.find(ligne.car))
@@ -135,4 +139,8 @@ static func attribue(championnat: Dictionary, course: Course) -> Dictionary:
 		ligne.points = points
 		var total := float(resultat.points.get(id, {}).get("total", 0)) + points
 		resultat.points[id] = { nom = ligne.car.nom, total = total }
+		if compte:
+			if not places.has(id): places[id] = []
+			(places[id] as Array).append(i + 1)
+	if compte: resultat.places = places
 	return resultat

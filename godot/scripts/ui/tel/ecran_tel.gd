@@ -39,8 +39,7 @@ func _place() -> void:
 	vue.size = cadre.size
 	for c in pile:
 		if is_instance_valid(c): c.call("_place")
-	if size.x > size.y and is_inside_tree() and not Tel.actif():
-		App.aller.call_deferred(nom, optionsNom)
+	# couché, l'écran de l'ordinateur prend la place : App._tourne s'en charge, dans un sens comme dans l'autre
 
 
 ## L'écran, refait d'un bloc (à écrire dans chaque écran).

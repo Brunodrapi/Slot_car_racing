@@ -53,6 +53,11 @@ func _init(m: String) -> void:
 	mode = m
 
 
+## Ce que l'écran montre, pour le refaire au téléphone remis debout (App._tourne) : le mode choisi.
+func optionsEcran() -> Dictionary:
+	return { mode = mode }
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fondPaddock = load("res://images/interface/paddock.webp")

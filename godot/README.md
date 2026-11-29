@@ -174,6 +174,11 @@ remplacent ceux d'avant ; l'ordinateur, et une tablette couchée, gardent les le
 `scripts/ui/tel/`, dessiné à l'échelle d'un téléphone de 390 points de large, avec les couleurs et
 les tailles de la maquette.
 
+Le téléphone qu'on tourne passe d'une version à l'autre, dans les deux sens (`App._tourne`) : couché,
+l'écran de l'ordinateur ; remis debout, de nouveau celui du téléphone, avec ce qu'il montrait (le mode
+du paddock, le podium). Avant, seuls les écrans du téléphone le faisaient : couché puis remis debout,
+on restait sur ceux de l'ordinateur. `tests/rotation.tscn` tourne le paddock, le salon et le menu.
+
 - **Le menu** : cinq modes, avec les symboles de Bruno (une manette pour la course rapide, la coupe
   du championnat, deux manettes pour le multijoueur) ; le championnat en cours le dit.
 - **Le paddock sur un seul écran** (course rapide, contre-la-montre, entraînement) : la carte du
@@ -185,7 +190,11 @@ les tailles de la maquette.
   catégorie fait le barème ; le calendrier de dix courses au plus ; les séances à la minute ; la
   grille), puis son paddock (la course du calendrier, le garage limité à la catégorie, « Classement »
   en bas) ; l'arrivée montre la course puis le classement avec les places gagnées ou perdues ; après
-  la dernière, le podium. À égalité de points, le plus de victoires passe devant. Il est gardé dans
+  la dernière, le podium. À égalité de points, le plus de victoires passe devant, puis de deuxièmes
+  places, etc. ; puis celui qui a fini devant l'autre à la dernière course ; puis la clé du pilote :
+  le même ordre sur tous les écrans d'une table (avant, à égalité parfaite, chaque écran mettait son
+  pilote devant). Les places de chaque course sont gardées dans le championnat lui-même
+  (`Championnat.attribue`, `places`) ; `tests/egalites.tscn` le vérifie. Il est gardé dans
   les réglages (`championnatTel`) et survit à la fermeture du jeu.
 - **Le podium, en cartes** (`scripts/ui/podium.gd`, la maquette de Bruno) : le bandeau « CHAMPIONNAT /
   CLASSEMENT FINAL » avec le drapeau du dernier circuit et le logo, puis une carte par pilote — sa
@@ -484,7 +493,15 @@ l'hôte ne peut plus lancer la suivante pendant qu'un invité regarde encore ses
 si une course est malgré tout partie, l'invité qui revient le voit écrit et reprend à la suivante
 (`Net.goJoue`). `outils/essai-fin.cjs` vérifie tout cela pour de vrai : bosses vues chez l'hôte,
 abandon et DNF chez les deux, compte à rebours de l'arrivée, hôte bloqué tant que l'invité n'est pas
-revenu, manche 2 partie avec lui.
+revenu, manche 2 partie avec lui. Au salon de l'ordinateur, comme au téléphone, PRÊT passe au vert,
+coché, quand on l'est (avant, le bouton passait au noir en disant « PAS PRÊT ») ; et l'hôte n'en a plus :
+il est prêt d'office, Départ le vaut (avant, il devait se redire prêt avant chaque course).
+
+**Les points** : seulement en course (`Course._classe`) — ni en essais libres, ni en qualifications, ni en
+séance chronométrée ; le championnat donne les siens (`Championnat.attribue`, la pole en GT, les manches
+du contre-la-montre). L'invité recevait l'état « finie » de l'hôte à chaque paquet et se reclassait en
+mettant les points d'une course, même après des essais libres : il garde maintenant son classement quand
+l'ordre n'a pas bougé (`Course._classeRecu`).
 
 **La table qui revient** (`scripts/reseau/reprise_table.gd`, `Net.reprend`). Une page qui recharge
 en pleine table (un téléphone à court de mémoire, Safari qui relance un onglet, une application qui
@@ -512,7 +529,11 @@ un annuaire PeerJS local, un championnat de deux manches : l'invité recharge en
 l'hôte au salon ; la table, les identités et le championnat reviennent, et la manche 2 part.
 
 **Le spectateur** (`scripts/spectateur.gd`, d'après js/spectator.js et docs/spectateur) regarde la
-course sans piloter, sans rien mettre en pause. Un panneau en haut à gauche porte :
+course sans piloter, sans rien mettre en pause. Il entre à la table quand il veut, même en pleine course
+ou en pleine séance, et la regarde aussitôt ; après le drapeau, il suit l'hôte : l'hôte revenu à la
+table, ou déjà reparti, il quitte les résultats de lui-même et le rejoint (`Net.suitHote`).
+`outils/essai-spectateur.cjs` vérifie, à trois écrans, l'arrivée en pleine séance, les essais sans points,
+le spectateur qui suit l'hôte, et le même classement du championnat partout. Un panneau en haut à gauche porte :
 
 - **la vue** : Réalisateur (circuit complet, bataille suivie, duel, huit secondes chacun ; il cible
   d'abord une sortie ou un moteur coupé, sinon la bataille la plus serrée), Suivi pilote, Circuit

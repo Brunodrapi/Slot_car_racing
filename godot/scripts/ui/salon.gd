@@ -144,6 +144,16 @@ func _voitureNet() -> void:
 	net.setMine({ car = { modelId = String(App.reglages.voiture), livree = int(App.reglages.livree) } })
 
 
+## PRÊT, en vert et coché, quand on l'est (comme au téléphone) ; on le retouche pour ne plus l'être. Avant, le
+## bouton passait au noir en disant « PAS PRÊT » : on ne savait plus si l'on était prêt ou non.
+func _coche(b: Bouton) -> void:
+	b.dessinPlus = func():
+		var t: String = b.get_meta("texte", "")
+		var w := Style.largeur(t, b.taille)
+		var r := b.size.y * 0.2
+		Tel.coche(b, Vector2(b.size.x / 2 + w / 2 + 8 + r * 0.75, b.size.y / 2), b.encre, r)
+
+
 func _pret(v: bool) -> void:
 	if v: _voitureNet()
 	net.setMine({ ready = v })
@@ -167,7 +177,12 @@ func _maj() -> void:
 		if l.size():
 			App.reglages.voiture = l[0].id; App.reglages.livree = 0
 			_voitureNet()
-			net.setMine({ ready = false })
+			net.setMine({ ready = net.creator })
+	# L'hôte n'a pas de « Prêt » (comme au téléphone, SalonTel) : il est prêt d'office, Départ le vaut. Avant,
+	# il devait se redire prêt avant chaque course (le retour au salon remet tout le monde « pas prêt »).
+	# (« prêt » seul : renvoyer sa voiture ici la changerait sous la grille du championnat de la table)
+	if net.state == "lobby" and net.creator and not bool(net.mine.get("ready", false)):
+		net.setMine({ ready = true })
 	var circuit := String(Championnat.manche(t.get("championnat", {})).get("circuit", t.get("trackId", "")))
 	if circuit != _circuitVu:
 		_circuitVu = circuit; _suivre = true
@@ -427,9 +442,11 @@ func _construit() -> void:
 		z.barre = Rect2(M, y, W - 2 * M, 92)
 		var pret: bool = net.mine.get("ready", false)
 		var xr := W - M - (290.0 if net.creator else 24.0)
-		var bp := _b(Textes.t("notReady") if pret else Textes.t("ready"), Rect2(xr - 170, y + 18, 160, 56), Style.NUIT_PLEINE if pret else ROUGE_SEL, CARTE_SEL, 30,
-			func(): _pret(not net.mine.get("ready", false)), "pret")
-		bp.disabled = net.mine.get("spectator", false)
+		if not net.creator:
+			var bp := _b(Textes.t("ready"), Rect2(xr - 170, y + 18, 160, 56), Tel.VERT if pret else ROUGE_SEL, CARTE_SEL, 30,
+				func(): _pret(not net.mine.get("ready", false)), "pret")
+			if pret: _coche(bp)
+			bp.disabled = net.mine.get("spectator", false)
 		if net.creator:
 			var bd := _b(Textes.t("startRace"), Rect2(W - M - 280, y + 18, 256, 56), ROUGE_SEL, CARTE_SEL, 34, func(): net.start(), "depart")
 			bd.disabled = not net.canStart()
@@ -771,24 +788,25 @@ func _construitTel(cle: String) -> void:
 		# La barre du bas : Prêt, et pour l'hôte Départ !
 		y += 26
 		var pret: bool = net.mine.get("ready", false)
-		var tp := Textes.t("notReady") if pret else Textes.t("ready")
+		var tp := Textes.t("ready")
 		var wp := Style.largeur(tp, 38) + 80
-		var bp := _b(tp, Rect2(359 - wp, y + 17, wp, 58), T_SOMBRE if pret else Color("#d22620"), Color("#fff2da"), 38,
-			func(): _pret(not net.mine.get("ready", false)), "pret")
-		bp.coupe = wp * 0.06
-		bp.disabled = net.mine.get("spectator", false)
 		var hb := 16 + 58 + 16 + 2.0
+		if not net.creator:
+			var bp := _b(tp, Rect2(359 - wp, y + 17, wp, 58), Tel.VERT if pret else Color("#d22620"), Color("#fff2da"), 38,
+				func(): _pret(not net.mine.get("ready", false)), "pret")
+			if pret: _coche(bp)
+			bp.coupe = wp * 0.06
+			bp.disabled = net.mine.get("spectator", false)
 		if net.creator:
 			var td := Textes.t("startRace")
 			var wd := Style.largeur(td, 38) + 80
-			var bd := _b(td, Rect2(359 - wd, y + 87, wd, 58), Color("#d22620"), Color("#fff2da"), 38, func(): net.start(), "depart")
+			var bd := _b(td, Rect2(359 - wd, y + 17, wd, 58), Color("#d22620"), Color("#fff2da"), 38, func(): net.start(), "depart")
 			bd.coupe = wd * 0.06
 			bd.disabled = not net.canStart()
 			if bd.disabled:
 				# un bouton éteint du jeu web : à demi transparent, sans s'assombrir
 				bd.set_meta("fane", true)
 				bd.modulate = Color(1, 1, 1, 0.45)
-			hb += 70
 		else:
 			z.attendre = y + 87 + 15
 			hb += 30

@@ -87,25 +87,39 @@ static func courues() -> int:
 	return numero() - 1 if enCours() else nombre()
 
 
-## Le classement : les points, puis à égalité le plus de victoires, de deuxièmes places, etc.
+## Le classement : les points, puis à égalité le plus de victoires, de deuxièmes places, etc. ; puis celui qui
+## a fini devant l'autre à la dernière course ; puis, en dernier recours, la clé du pilote. Le même ordre sur
+## tous les écrans (avant, à égalité parfaite, chaque écran mettait son pilote devant : le champion d'une
+## table dépendait de l'appareil). Les places viennent du championnat (Championnat.attribue) ; un
+## championnat seul d'avant cette version les a dans son état (`places`).
 static func classement(prog := {}, moiCle := "joueur") -> Array:
 	var p: Dictionary = prog if not prog.is_empty() else programme()
-	var places: Dictionary = etat().get("places", {}) if moiCle == "joueur" else {}
+	var places: Dictionary = p.get("places", {})
+	if places.is_empty() and moiCle == "joueur": places = etat().get("places", {})
 	var liste := []
 	var points: Dictionary = p.get("points", {})
 	for cle in points:
 		liste.append({ cle = cle, nom = String(points[cle].nom), pts = float(points[cle].total), moi = cle == moiCle })
-	liste.sort_custom(func(a, b):
-		if a.pts != b.pts: return a.pts > b.pts
-		var pa: Array = (places.get(a.cle, []) as Array).duplicate()
-		var pb: Array = (places.get(b.cle, []) as Array).duplicate()
-		pa.sort(); pb.sort()
-		for i in maxi(pa.size(), pb.size()):
-			var x := int(pa[i]) if i < pa.size() else 99
-			var y := int(pb[i]) if i < pb.size() else 99
-			if x != y: return x < y
-		return a.moi)
+	liste.sort_custom(func(a, b) -> bool: return ChampTel.devant(a, b, places))
 	return liste
+
+
+## `a` passe-t-il devant `b` ? (le classement ci-dessus)
+static func devant(a: Dictionary, b: Dictionary, places: Dictionary) -> bool:
+	if a.pts != b.pts: return a.pts > b.pts
+	var la: Array = places.get(a.cle, [])
+	var lb: Array = places.get(b.cle, [])
+	var pa := la.duplicate()
+	var pb := lb.duplicate()
+	pa.sort(); pb.sort()
+	for i in maxi(pa.size(), pb.size()):
+		var x := int(pa[i]) if i < pa.size() else 99
+		var y := int(pb[i]) if i < pb.size() else 99
+		if x != y: return x < y
+	# les mêmes places : devant l'autre à la dernière course (puis à celle d'avant…)
+	for i in range(mini(la.size(), lb.size()) - 1, -1, -1):
+		if int(la[i]) != int(lb[i]): return int(la[i]) < int(lb[i])
+	return String(a.cle) < String(b.cle)
 
 
 static func maPlace() -> int:

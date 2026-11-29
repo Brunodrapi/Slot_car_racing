@@ -13,6 +13,9 @@ var reglages := {
 	affichage = "plein", resolution = "",
 }
 var ecran: Node = null
+var ecranNom := ""                     # l'écran demandé à `aller`, et ses options : la rotation le refait
+var ecranOpts := {}
+var _telVu := false                    # l'écran a été fait pour le téléphone tenu debout (Tel.actif)
 var derniereCourse: Course = null      # pour l'écran des résultats
 var dernierTrophee := {}               # ce que la dernière course a rapporté au palmarès (Palmares.attribue)
 var programmeActif := false
@@ -32,6 +35,7 @@ func _ready() -> void:
 			get_tree().create_timer(1.0).timeout.connect(func(): DisplayServer.window_set_title(nomPage))
 	_reprise()
 	Decor.nettoieWeb()
+	get_tree().root.size_changed.connect(_tourne)
 	Catalogue.charge()
 	if FileAccess.file_exists(FICHIER):
 		var lu = JSON.parse_string(FileAccess.get_file_as_string(FICHIER))
@@ -354,6 +358,9 @@ func sessionSuivante() -> void:
 func aller(nom: String, opts: Dictionary = {}) -> void:
 	# pas de menu sans nom (js/ui.js, menu) : le menu est la porte par laquelle tout le monde repasse
 	if nom == "accueil" and not bool(reglages.get("nomChoisi", false)): nom = "nom"
+	ecranNom = nom
+	ecranOpts = opts
+	_telVu = Tel.actif()
 	if nom != "resultats": arreteCommentaire()
 	if nom != "course" and nom != "resultats" and nom != "programme": championnatSolo = {}
 	if ecran:
@@ -395,6 +402,25 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		"salon": ecran = Salon.new()
 		"programme": ecran = ProgrammeCourse.new()
 	get_tree().root.add_child.call_deferred(ecran)
+
+
+## LE TÉLÉPHONE QU'ON TOURNE : couché, les écrans de l'ordinateur ; debout, ceux du téléphone (scripts/ui/tel).
+## Quand l'orientation passe de l'un à l'autre, l'écran se refait dans l'autre version, avec ce qu'il
+## montrait (les options de l'écran du téléphone, `optionsNom` ; celles de l'ordinateur, `optionsEcran`).
+## Avant, seuls les écrans du téléphone le faisaient : couché puis remis debout, on restait sur ceux de
+## l'ordinateur. La course, elle, se recadre seule ; le titre et l'écran du nom aussi.
+func _tourne() -> void:
+	var t := Tel.actif()
+	if t == _telVu: return
+	_telVu = t
+	if not ecranNom in ["accueil", "paddock", "championnat", "resultats", "salon", "installer"]: return
+	var nom := ecranNom
+	var opts := ecranOpts
+	if ecran is EcranTel:
+		nom = ecran.nom; opts = ecran.optionsNom
+	elif ecran != null and ecran.has_method("optionsEcran"):
+		opts = ecran.optionsEcran()
+	aller.call_deferred(nom, opts)
 
 
 ## L'hôte a donné le départ : tous les écrans de la table partent en course en même temps.
