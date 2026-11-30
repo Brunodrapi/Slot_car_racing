@@ -83,7 +83,7 @@ locale = lambda u: not re.match(r"^([a-z]+:)?//|^data:|^#", u, re.I)
 for page in ("itch.html", "analytics.html"):
     copie(page)
     html = open(os.path.join(web, page)).read()
-    for u in re.findall(r'<script[^>]*\ssrc="([^"]+)"', html) + re.findall(r'<link[^>]*\shref="([^"]+)"', html):
+    for u in re.findall(r'<(?:script|img)[^>]*\ssrc="([^"]+)"', html) + re.findall(r'<link[^>]*\shref="([^"]+)"', html):
         if not locale(u): continue
         rel = copie(u)
         if rel.endswith(".css"):
@@ -101,13 +101,32 @@ find "$cible" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 cp -a "$T/prod/." "$cible/"
 du -sh "$cible" --exclude=.git | sed 's/^/prod : /'
 if [ -n "$zipItch" ]; then
+  # le ZIP d'itch.io, sous les 100 Mio qu'un fichier peut peser sur GitHub (il est livré sur la branche
+  # itch-io du dépôt) : compression maximale, et sans ce qui ne sert qu'à installer l'application (le
+  # manifeste et ses icônes ; on n'installe pas une page d'itch.io). Les fichiers que le service worker
+  # range à son installation (CACHED_FILES) restent tous : il en manquerait un, il ne s'installerait pas.
   rm -f "$zipItch"
-  (cd "$T/jeu" && python3 -c "import os, sys, zipfile
-z = zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED)
-for d, _, fs in os.walk('.'):
-    for f in sorted(fs): z.write(os.path.join(d, f), os.path.relpath(os.path.join(d, f), '.'))
-z.close()" "$(cd "$(dirname "$zipItch")" && pwd)/$(basename "$zipItch")")
-  ls -la "$zipItch" | awk '{printf "itch.io : %s, %.1f Mo\n", $9, $5 / 1e6}'
+  python3 - "$T/jeu" "$(cd "$(dirname "$zipItch")" && pwd)/$(basename "$zipItch")" <<'PY'
+import json, os, re, sys, zipfile
+jeu, sortie = sys.argv[1:3]
+sans = {"index.manifest.json", "index.144x144.png", "index.180x180.png", "index.192x192.png", "index.512x512.png"}
+sw = open(os.path.join(jeu, "index.service.worker.js")).read()
+garder = set(json.loads(re.search(r"const CACHED_FILES = (\[[^\]]*\]);", sw).group(1)))
+assert not (sans & garder), "le service worker range %s" % (sans & garder)
+z = zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED, compresslevel=9)
+for d, _, fs in sorted(os.walk(jeu)):
+    for f in sorted(fs):
+        rel = os.path.relpath(os.path.join(d, f), jeu).replace(os.sep, "/")
+        if rel not in sans: z.write(os.path.join(d, f), rel)
+z.close()
+z = zipfile.ZipFile(sortie)
+noms = set(z.namelist())
+assert "index.html" in noms and z.testzip() is None and garder <= noms
+assert len(noms) <= 1000 and sum(i.file_size for i in z.infolist()) <= 500 * 1024 * 1024
+taille, limite = os.path.getsize(sortie), 100 * 1024 * 1024
+print("itch.io : %s, %d fichiers, %.1f Mo (marge %.2f Mo sous les 100 Mio de GitHub)" % (sortie, len(noms), taille / 1e6, (limite - taille) / 1e6))
+if taille > limite: sys.exit("le ZIP dépasse les 100 Mio qu'un fichier peut peser sur GitHub")
+PY
 fi
 git -C "$cible" add -A
 if git -C "$cible" diff --cached --quiet; then echo "rien de nouveau à publier ($version)"; exit 0; fi

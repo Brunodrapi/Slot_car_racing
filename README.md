@@ -428,7 +428,7 @@ et pousser. Le retirer : supprimer son dossier.
 | | adresse | ce qui est servi | dépôt | nom sur l'iPhone |
 |---|---|---|---|---|
 | recette | https://brunodrapi.github.io/Slot_car_racing/ | le code source, commenté, tel quel | ce dépôt-ci | GRIP Recette |
-| prod | https://grip-game.github.io | la version minifiée, jouable hors ligne | `GRIP-game/grip-game.github.io` | GRIP |
+| prod | https://grip-game.github.io | la version Godot publiée (canal prod), jouable hors ligne | `GRIP-game/grip-game.github.io` | GRIP |
 
 La recette n'a rien à fabriquer : chaque commit poussé ici y est en ligne une minute plus tard. Elle se
 reconnaît à une pastille **RECETTE** à côté du numéro de version (`APP_CANAL`, js/version.js), et ses
@@ -436,16 +436,23 @@ tables de multijoueur ne croisent pas celles de la prod ; les statistiques marqu
 (`0.45.0-recette`), le tableau mondial est commun. Les deux adresses sont des domaines différents :
 chacune a sa sauvegarde, et jouer à l'une ne touche jamais l'autre.
 
-Quand une version est validée en recette, on la passe en prod :
+Quand une version est validée en recette, on la passe en prod. **Depuis la 0.57.8, la prod est la
+version Godot** (`godot/outils/publie-prod.sh`, détaillé dans `godot/README.md`, « La prod ») ; le ZIP
+d'itch.io sort de la même commande :
 
 ```
 git clone https://github.com/GRIP-game/grip-game.github.io ../grip-game.github.io   # une fois
-tools/publier.sh ../grip-game.github.io && git -C ../grip-game.github.io push origin main
+bash godot/outils/publie-prod.sh ../grip-game.github.io --itch /tmp/grip-itch.zip && git -C ../grip-game.github.io push origin main
 ```
+
+Jusqu'à la 0.56.4, la prod était le jeu web : `tools/publier.sh` (dist/, minifié) la publiait, et reste
+là pour l'historique. La prod Godot garde du jeu web `itch.html` (le pont d'itch.io) et la page des
+statistiques, minifiées par `tools/build-dist.js`, et remplace son `sw.js` par une relève qui efface son
+cache hors ligne et recharge la page sur la version Godot (`godot/web/releve-sw.js`).
 
 **En prod, les commits sont un journal des versions, pas du code.** Leur message est tiré de
 `CHANGELOG.md` — une ligne par changement visible, sans détail technique — pour toutes les versions
-publiées depuis celle que la prod porte encore. `tools/publier.sh` refuse une version qui n'a pas son
+publiées depuis celle que la prod porte encore. `publie-prod.sh` (comme `tools/publier.sh`) refuse une version qui n'a pas son
 entrée au journal, et un dépôt où une modification n'est pas encore dans un commit. GitHub Pages sert
 `grip-game.github.io` à la racine du domaine parce que le dépôt porte ce nom.
 

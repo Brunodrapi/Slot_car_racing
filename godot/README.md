@@ -6,8 +6,8 @@
 affichent, et écrit ses lignes en tête du journal des versions (`CHANGELOG.md`, à la racine). La recette
 (brunodrapi.github.io/Slot_car_racing) ouvre la version Godot (`essais/godot/`, `outils/publie-web.sh`) :
 `index.html` y renvoie. Le jeu web reste dans le dépôt pour l'historique — `index.html?web` l'ouvre, avec
-son numéro à lui (`js/version.js`, 0.56.25) ; la prod n'a pas changé (`tools/build-dist.js` retire le
-renvoi), elle passera sur Godot quand Bruno le dira.
+son numéro à lui (`js/version.js`, 0.56.25). **Depuis la 0.57.8, la prod (grip-game.github.io) et
+itch.io sont la version Godot** (« La prod », plus bas).
 
 La migration du jeu web dans Godot 4.7, pour une version payante sur Steam et sur téléphone. Tout le
 contenu du jeu y est, repris du code web et non réinventé :
@@ -639,6 +639,49 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
   Elle n'a tourné que contre le faux Steam de `tests/salle_steam.gd`.
 - **Le canal.** Les tables sont celles de la recette du jeu web (`grip/canal`). Une version vendue
   prendra « prod ».
+
+## La prod
+
+Depuis la 0.57.8 (« Passer la prod sur Godot », Bruno, 30 novembre 2026), grip-game.github.io est la
+version Godot, et le ZIP d'itch.io aussi :
+
+```
+bash godot/outils/publie-prod.sh ../grip-game.github.io --itch /tmp/grip-itch.zip
+git -C ../grip-game.github.io push origin main
+```
+
+`outils/publie-prod.sh` exporte le jeu en canal « prod » (`publie-web.sh --prod <dossier>` : `grip/canal`
+passe à « prod » le temps de l'export, puis reprend « recette ») — le tableau mondial s'écrit, les tables
+sont celles de la prod, ni pastille RECETTE ni « (recette) » dans le nom de l'application —, avec ses
+décors, à la racine du site. À côté, il garde du jeu web publié (`tools/build-dist.js`, minifié, canal
+prod) `itch.html`, le pont d'itch.io, que le jeu d'itch.io appelle à cette adresse, et `analytics.html`,
+les statistiques publiques, avec ce qu'elles chargent ; `site.webmanifest` reprend le manifeste de
+l'application Godot (même identifiant, « ./ ») pour les applications déjà installées ; `version.json` dit
+la version publiée. Le commit préparé dans le clone a pour message le journal des versions depuis celle
+que la prod portait ; rien n'est poussé.
+
+**La relève de l'ancien jeu web.** Le jeu web inscrivait son service worker, `sw.js`, à la racine, et
+gardait toute sa page dans son cache pour ceux qui l'avaient téléchargé. La prod sert maintenant sous ce
+nom `web/releve-sw.js` : le navigateur, qui revérifie `sw.js` à chaque visite, l'installe ; dès son
+installation (son activation attendrait jusqu'à cinq minutes que l'ancien ait fini ses événements), il
+efface le cache du jeu web et envoie à la page ouverte le message de l'ancien jeu « mise à jour prête »
+(`js/maj.js`), qui la recharge : la page Godot arrive, et son propre service worker remplace celui-là.
+Le service worker de la prod efface aussi ces caches s'il arrive le premier. Mesuré en local
+(l'ancienne prod servie, téléchargée hors ligne, puis la nouvelle) : la page Godot en 2 s. Les sauvegardes
+du jeu web ne passent pas dans la version Godot.
+
+**Les autres pages du site.** Le service worker de Godot ne sert la page du jeu que pour elle-même (le
+dossier ou index.html) : à la racine de la prod, il aurait servi le jeu à la place d'itch.html — l'onglet
+de connexion d'itch.io — ou des statistiques dès que le jeu est gardé hors ligne.
+
+**Le ZIP d'itch.io** (`--itch`) : le jeu et ses décors, sans le pont ni les statistiques (ceux de la prod),
+ni le manifeste de l'application et ses icônes (on n'installe pas une page d'itch.io). Il est livré sur la
+branche `itch-io` du dépôt, et GitHub refuse un fichier de plus de 100 Mio : compressé au maximum, il en
+pèse 99,6 (0,47 Mo de marge en 0.57.8) ; l'outil refuse un ZIP trop lourd. L'essai de bout en bout sur ce
+ZIP : `GRIP_JEU=<ZIP décompressé> NODE_PATH=$(npm root -g) node godot/outils/essai-itch.cjs`.
+
+**Ce qui manque encore en prod** : le jeu Godot n'envoie pas de statistiques de jeu (`analytics_ingest`,
+js/analytics.js) ; la page des statistiques ne montre donc plus que ce que le jeu web a envoyé.
 
 ## Ce qui n'y est pas encore
 

@@ -17,7 +17,8 @@ const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..', '..'), JEU = path.join(ROOT, 'essais/godot');
+// GRIP_JEU : un autre dossier du jeu, par exemple celui du ZIP d'itch.io (outils/publie-prod.sh --itch)
+const ROOT = path.join(__dirname, '..', '..'), JEU = process.env.GRIP_JEU ? path.resolve(process.env.GRIP_JEU) : path.join(ROOT, 'essais/godot');
 const SUPA = 'https://fyaifqvghkvrydcldiup.supabase.co';
 const ITCH = 'https://html-classic.itch.zone/html/1/';
 const DOSSIER = process.argv[2] || '.';
@@ -28,7 +29,7 @@ const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 let fautes = 0;
 const dit = (ok, txt) => { if (!ok) fautes++; console.log(`  ${ok ? 'ok  ' : 'FAUX'}  ${txt}`); };
 const attends = (ms) => new Promise((r) => setTimeout(r, ms));
-// le bouton Réglages du menu, au téléphone (dans le cadre d'itch.io, pas de carte « Installer le jeu »)
+// le bouton Réglages du menu, au téléphone
 const REGLAGES = (process.env.GRIP_REGLAGES || '90,603').split(',').map(Number);
 
 (async () => {
@@ -104,11 +105,15 @@ const REGLAGES = (process.env.GRIP_REGLAGES || '90,603').split(',').map(Number);
 
     console.log('\n2. la connexion, dans un onglet');
     await toucher(p, 195, 400, 5000);      // l'écran titre
+    // au premier lancement, le nom du pilote : la saisie du navigateur (App.demandeTexte), puis « C'est parti »
+    p.once('dialog', (d) => d.accept('Essai'));
+    await toucher(p, 195, 400, 1500);
+    await toucher(p, 195, 506, 4000);
     await p.screenshot({ path: path.join(DOSSIER, 'itch-0-menu.png') });
     await toucher(p, REGLAGES[0], REGLAGES[1], 3000);
     await p.screenshot({ path: path.join(DOSSIER, 'itch-1-reglages.png') });
     const onglet = ctx.waitForEvent('page', { timeout: 15000 }).catch(() => null);
-    await toucher(p, 300, 228, 500);       // « Se connecter avec Google »
+    await toucher(p, 287, 286, 500);       // « Se connecter avec Google » (la ligne Compte des réglages)
     const o = await onglet;
     dit(!!o, 'un onglet s\'ouvre');
     for (let i = 0; i < 30 && !(await pont(f)).connecte; i++) await attends(500);
@@ -134,8 +139,8 @@ const REGLAGES = (process.env.GRIP_REGLAGES || '90,603').split(',').map(Number);
 
     console.log('\n5. rechargement, puis déconnexion');
     // le jeu écrit lui-même sa sauvegarde (le son, touché dans les réglages), avec ses dossiers
-    await toucher(p, 300, 278, 1500);
-    await toucher(p, 300, 278, 4000);
+    await toucher(p, 268, 336, 1500);
+    await toucher(p, 268, 336, 4000);
     // un tour net d'avant la connexion, glissé dans les sauvegardes du jeu (user://grip.json, dans la base du site)
     const glisse = await f.evaluate(() => new Promise((ok) => {
       const q = indexedDB.open('/userfs');
@@ -168,7 +173,7 @@ const REGLAGES = (process.env.GRIP_REGLAGES || '90,603').split(',').map(Number);
       `le jeu Godot envoie de lui-même le tour d'avant, par le pont (${JSON.stringify(p2.corps || {})})`);
     await toucher(p, 195, 400, 5000);
     await toucher(p, REGLAGES[0], REGLAGES[1], 3000);
-    await toucher(p, 300, 228, 3000);      // « Connecté à Google · Se déconnecter »
+    await toucher(p, 287, 286, 3000);      // « Connecté à Google · Se déconnecter »
     e = await pont(f);
     dit(!e.connecte && serveur.sorties === 1, '« Se déconnecter » : le pont révoque la session');
     await p.screenshot({ path: path.join(DOSSIER, 'itch-3-deconnecte.png') });
