@@ -59,6 +59,8 @@ func _suite(attente := 30) -> void:
 
 
 func _process(_dt: float) -> void:
+	# hors de la course, l'écran ne se redessine que s'il change (la batterie) : les photos veulent chaque image
+	OS.low_processor_usage_mode = false
 	n += 1
 	_pilote()
 	if etape in [41, 51] and App.ecran is ResultatsTel:

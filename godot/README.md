@@ -271,7 +271,9 @@ GRIP_TACTILE=1 xvfb-run -a -s "-screen 0 1170x1992x24" godot --path godot --reso
 GRIP_TACTILE=1 xvfb-run -a -s "-screen 0 1170x1992x24" godot --path godot --resolution 1170x1992 res://tests/table_tel_photo.tscn -- <dossier>
 ```
 
-`GRIP_LANGUE=en` les fait en anglais. `GRIP_TEL=0` rend les écrans d'avant au téléphone, pour leurs
+`GRIP_LANGUE=en` les fait en anglais (les images du devlog #5, `itch/devlog-5/`, en viennent). Hors de la
+course, l'écran ne se redessine que s'il change (la batterie) : `tel_photo` coupe ce mode à chaque image
+pour que ses photos suivent. `GRIP_TEL=0` rend les écrans d'avant au téléphone, pour leurs
 essais (`tests/paddock_tel_photo.tscn`, `tests/salon_tel_photo.tscn`, `tests/paddock_doigt.tscn`…).
 
 ## La physique est la même : la preuve
