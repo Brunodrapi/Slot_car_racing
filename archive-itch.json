@@ -1,8 +1,10 @@
 {
-  "version": "0.56.4",
+  "version": "0.57.8",
+  "moteur": "Godot 4.7.2 (web)",
   "distribution": "itch",
-  "bytes": 55594060,
-  "sha256": "03ce2d5d16b9032da75dc265e43e3943f798d41749273b94f716cbe2b53a808f",
-  "files": 321,
+  "canal": "prod",
+  "bytes": 104422742,
+  "sha256": "9e578b0f6d3467b442801c8c7b9ffbad2af9e77a69105c4e5c21295436c21b60",
+  "files": 55,
   "indexAtRoot": true
 }

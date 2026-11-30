@@ -1,1 +1,0 @@
-"use strict";const APP_VERSION="0.56.4",APP_DATE="2026-11-17",APP_CANAL="prod",APP_DISTRIBUTION="itch";
