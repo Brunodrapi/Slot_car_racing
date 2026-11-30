@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796067277|8931718';
+const CACHE_VERSION = '1796067703|7000345';
 /** @type {string} */
 const CACHE_PREFIX = 'GRIP-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
@@ -42,6 +42,12 @@ async function accordPour(cache, url) {
 // (?v=) remplace la précédente. La page n'en garde aucun : avant, Godot les rangeait dans ses
 // sauvegardes, que le navigateur recharge en mémoire à chaque ouverture (godot/scripts/decor.gd).
 const DECORS = 'GRIP-decors';
+// La page du jeu : le dossier du service worker, ou index.html (avec ou sans ?…). Les autres pages du même
+// site gardent leur adresse : le service worker les laisse au réseau.
+function pageDuJeu(url) {
+	const chemin = new URL(url).pathname.slice(new URL(self.registration.scope).pathname.length);
+	return chemin === '' || chemin === CACHED_FILES[0];
+}
 function estDecor(url) {
 	return /\/decors\/[^/?]+-decor\.(json|png|bin)(\?|$)/.test(url);
 }
@@ -139,6 +145,8 @@ self.addEventListener(
 			return;
 		}
 		const isNavigate = event.request.mode === 'navigate';
+		// les autres pages du site (itch.html, le pont d'itch.io ; analytics.html) : le réseau, jamais le jeu
+		if (isNavigate && !pageDuJeu(event.request.url || '')) return;
 		const url = event.request.url || '';
 		const referrer = event.request.referrer || '';
 		const base = referrer.slice(0, referrer.lastIndexOf('/') + 1);

@@ -8,6 +8,10 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.8
+- La prod passe sur la version Godot : grip-game.github.io et itch.io ouvrent le nouveau jeu ; le jeu web hors ligne laisse la place tout seul (son cache s'efface, la page se recharge sur la version Godot).
+- Les autres pages du site (le pont d'itch.io, les statistiques) ne sont plus jamais remplacées par la page du jeu gardée hors ligne.
+
 ## 0.57.7
 - L'écran-titre annonce le dernier devlog, le n° 5 : « The Fender Bender MEGA Update », en lien vers itch.io.
 

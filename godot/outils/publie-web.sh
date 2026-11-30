@@ -35,10 +35,35 @@
 #
 # LE PONT D'ITCH.IO (web/pont-itch.js, posé dans la page avec le reste) : sur itch.io, la connexion Google
 # et l'envoi des temps passent par itch.html, servi par la prod, comme pour le jeu web.
+#
+# LES AUTRES PAGES DU SITE. Le service worker ne sert la page du jeu que pour elle-même (le dossier, ou
+# index.html) : en prod, le jeu est à la racine du site, à côté d'itch.html (le pont d'itch.io, que
+# l'onglet de connexion ouvre) et d'analytics.html, et le service worker de Godot leur aurait servi le jeu
+# à leur place dès que le jeu est gardé hors ligne.
+#
+# LA PROD (outils/publie-prod.sh) : `bash godot/outils/publie-web.sh --prod <dossier>` exporte la même
+# version en canal « prod » (grip/canal : le tableau mondial s'écrit, pas de pastille RECETTE, les tables
+# de la prod), dans <dossier> avec ses décors, sans toucher à la recette. project.godot reprend son canal
+# à la fin. Le service worker de la prod efface en plus les caches de l'ancien jeu web (sw.js), qui
+# vivaient à la même adresse.
 set -e
 ICI=$(cd "$(dirname "$0")/.." && pwd)
 SORTIE="$ICI/exports/web"
 ESSAI="$ICI/../essais/godot"
+DECORS="$ICI/../essais/godot/decors"
+CANAL=recette
+if [ "${1:-}" = "--prod" ]; then
+  CANAL=prod
+  ESSAI="${2:?usage : publie-web.sh --prod <dossier>}"
+  mkdir -p "$ESSAI"
+  ESSAI=$(cd "$ESSAI" && pwd)
+  SAUVE=$(mktemp)
+  cp "$ICI/project.godot" "$SAUVE"
+  trap 'cp "$SAUVE" "$ICI/project.godot" && rm -f "$SAUVE"' EXIT
+  sed -i 's/^canal="[^"]*"/canal="prod"/' "$ICI/project.godot"
+  grep -q '^canal="prod"' "$ICI/project.godot" || { echo "project.godot : grip/canal introuvable" >&2; exit 1; }
+  echo "canal prod → $ESSAI"
+fi
 python3 - "$ICI/project.godot" <<'PY'
 import re, sys
 s = open(sys.argv[1]).read()
@@ -50,9 +75,9 @@ print("version %s · %s" % (num.group(1), date.group(1)))
 PY
 rm -rf "$SORTIE" && mkdir -p "$SORTIE"
 godot --headless --path "$ICI" --export-release "Web" "$SORTIE/index.html" > "$SORTIE/../export-web.log" 2>&1
-python3 - "$SORTIE/index.service.worker.js" <<'PY'
+python3 - "$SORTIE/index.service.worker.js" "$CANAL" <<'PY'
 import sys
-p = sys.argv[1]
+p, canal = sys.argv[1], sys.argv[2]
 s = open(p).read()
 remplace = [
     ("cache.addAll(CACHED_FILES)", "cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'reload' }))).then(() => garderAccord(cache))"),
@@ -85,6 +110,12 @@ async function accordPour(cache, url) {
 // (?v=) remplace la précédente. La page n'en garde aucun : avant, Godot les rangeait dans ses
 // sauvegardes, que le navigateur recharge en mémoire à chaque ouverture (godot/scripts/decor.gd).
 const DECORS = 'GRIP-decors';
+// La page du jeu : le dossier du service worker, ou index.html (avec ou sans ?…). Les autres pages du même
+// site gardent leur adresse : le service worker les laisse au réseau.
+function pageDuJeu(url) {
+	const chemin = new URL(url).pathname.slice(new URL(self.registration.scope).pathname.length);
+	return chemin === '' || chemin === CACHED_FILES[0];
+}
 function estDecor(url) {
 	return /\\/decors\\/[^/?]+-decor\\.(json|png|bin)(\\?|$)/.test(url);
 }
@@ -101,7 +132,7 @@ async function decor(req) {
 	}
 	return ENSURE_CROSSORIGIN_ISOLATION_HEADERS ? ensureCrossOriginIsolationHeaders(r) : r;
 }"""),
-    ("\t\tconst isNavigate = event.request.mode === 'navigate';", "\t\tif (estDecor(event.request.url || '')) {\n\t\t\tevent.respondWith(decor(event.request));\n\t\t\treturn;\n\t\t}\n\t\tconst isNavigate = event.request.mode === 'navigate';"),
+    ("\t\tconst isNavigate = event.request.mode === 'navigate';", "\t\tif (estDecor(event.request.url || '')) {\n\t\t\tevent.respondWith(decor(event.request));\n\t\t\treturn;\n\t\t}\n\t\tconst isNavigate = event.request.mode === 'navigate';\n\t\t// les autres pages du site (itch.html, le pont d'itch.io ; analytics.html) : le réseau, jamais le jeu\n\t\tif (isNavigate && !pageDuJeu(event.request.url || '')) return;"),
     ("keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)", "keys.filter((key) => ancienCache(key))"),
     # il prend la page tout de suite, même à la première visite : le décor de la première course va
     # déjà dans son cache (sinon il ne la tenait qu'à l'ouverture suivante)
@@ -111,6 +142,10 @@ async function decor(req) {
     # ouverte par l'adresse du dossier (…/essais/godot/) ou avec ?v=, la page en cache sert quand même
     ("let cached = await cache.match(event.request);", "let cached = await cache.match(event.request, { ignoreSearch: true }) || (isNavigate ? await cache.match(CACHED_FILES[0]) : undefined);"),
 ]
+if canal == "prod":
+    # en prod, le jeu web vivait à la même adresse : son cache hors ligne (« slotless-pwa:… », et
+    # « grip-0.… » pour les plus anciens) s'efface comme ceux des anciennes versions
+    remplace.append(("const ANCIENS_PREFIXES = ['SLOTLESS-sw-cache-'];", "const ANCIENS_PREFIXES = ['SLOTLESS-sw-cache-', 'slotless-pwa:', 'grip-0.'];"))
 for avant, apres in remplace:
     if s.count(avant) != 1:
         sys.exit("service worker : « %s » introuvable, le modèle de Godot a changé" % avant)
@@ -169,7 +204,7 @@ if n != 1 or "<link rel=\"manifest\"" not in s:
 s = s.replace("<link rel=\"manifest\"", balises + "<link rel=\"manifest\"", 1)
 open(p, "w").write(s)
 PY
-python3 - "$SORTIE" "$ESSAI/decors" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" "$ICI/web/boite-noire.js" <<'PY'
+python3 - "$SORTIE" "$DECORS" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" "$ICI/web/boite-noire.js" <<'PY'
 import json, os, re, sys
 d, decors, script, projet, pont, boite = sys.argv[1:7]
 sw = open(os.path.join(d, "index.service.worker.js")).read()
@@ -200,4 +235,6 @@ for f in index.html index.js index.wasm index.side.wasm index.pck index.service.
          index.png index.icon.png index.144x144.png index.180x180.png index.192x192.png index.512x512.png index.apple-touch-icon.png; do
   [ -f "$SORTIE/$f" ] && cp "$SORTIE/$f" "$ESSAI/$f"
 done
+# la prod emporte les décors des circuits (la page les charge à côté d'elle)
+if [ "$CANAL" = prod ]; then rm -rf "${ESSAI:?}/decors" && cp -a "$DECORS" "$ESSAI/decors"; fi
 grep -o '"gdextensionLibs":\[[^]]*\]' "$ESSAI/index.html"
