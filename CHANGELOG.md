@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.1
+- Réglages : les statistiques publiques s'ouvrent par un vrai bouton, à côté de celui de Discord.
+
 ## 0.57.0
 - La nouvelle version de GRIP (Godot) devient la base du jeu : la recette l'ouvre directement ; l'ancien jeu web reste là pour l'historique (index.html?web).
 - Les réglages et les statistiques publiques prennent le thème du jeu : la barre du titre, les cartes crème, la police du jeu.

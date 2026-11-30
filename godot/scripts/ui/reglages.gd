@@ -1,6 +1,6 @@
 ## Les réglages : la langue en deux boutons, puis le formulaire — un libellé à gauche, sa valeur à droite (le
 ## nom, le compte, le son, le volume, le recul de la caméra, le côté du levier, la vue, l'affichage de la
-## version de bureau, le jeu hors ligne) —, le lien Discord, le crédit de la musique et les statistiques.
+## version de bureau, le jeu hors ligne) —, le lien Discord, le bouton des statistiques et le crédit de la musique.
 ## Au thème des autres écrans du jeu (« Comment jouer », le paddock) : la barre du titre noire, son damier,
 ## sa bande rouge et le logo, « ← RETOUR » à gauche ; le formulaire sur sa carte crème bordée d'encre, dans
 ## la police du jeu ; les valeurs sur leurs pastilles noires, le choix en rouge. Au téléphone, sur le
@@ -144,10 +144,10 @@ func _ready() -> void:
 	cadre.add_child(retour)
 	L.retour = retour
 	# les statistiques publiques, à côté du retour (le lien du jeu web)
-	var stats := Bouton.new("", Color(0, 0, 0, 0), TEXTE, 16)
-	stats.coupe = 0
-	stats.set_meta("sansCadre", true)
-	stats.dessinPlus = _lienStats.bind(stats)
+	# les statistiques publiques : un bouton du jeu (noir, en crème, sa flèche), plus un lien souligné
+	var stats := Bouton.new(Textes.t("statistiques").to_upper(), PASTILLE, CREME, 18)
+	stats.centre = true
+	stats.dessinPlus = _flecheStats.bind(stats)
 	stats.pressed.connect(func(): OS.shell_open(STATISTIQUES_RECETTE if String(ProjectSettings.get_setting("grip/canal", "recette")) == "recette" else STATISTIQUES))
 	cadre.add_child(stats)
 	L.stats = stats
@@ -371,16 +371,24 @@ func _place() -> void:
 	(L.discord as Bouton).position = Vector2(x0, y)
 	(L.discord as Bouton).size = Vector2(wd, maxf(48.0, hd))
 	(L.discord as Bouton).coupe = wd * 0.04
-	y += maxf(48.0, hd) + 30
+	# le bouton des statistiques : au téléphone dessous, sur toute la largeur ; sur ordinateur, à côté
+	var st: Bouton = L.stats
+	var ws := Style.largeur(Textes.t("statistiques").to_upper(), 18) + 130
+	if portrait:
+		y += maxf(48.0, hd) + 12
+		st.position = Vector2(x0, y)
+		st.size = Vector2(larg, 48)
+		y += 48 + 30
+	else:
+		st.position = Vector2(x0 + wd + 16, y)
+		st.size = Vector2(ws, maxf(48.0, hd))
+		y += maxf(48.0, hd) + 30
+	st.coupe = st.size.x * 0.04
 	# le crédit de la musique
 	L.credit = _lignes(Textes.t("creditMusique"), 15, larg)
 	L.creditY = y
-	y += 19 * (L.credit as PackedStringArray).size() + 20
-	var ws := _largeur(Textes.t("statistiques"), 16) + 30
-	(L.stats as Bouton).position = Vector2(x0 + larg - ws, y)
-	(L.stats as Bouton).size = Vector2(ws, 46)
-	y += 46 + 6
-	# la carte porte tout, jusqu'aux statistiques
+	y += 19 * (L.credit as PackedStringArray).size() + 12
+	# la carte porte tout, jusqu'au crédit
 	L.carte = Rect2(x0 - 16, float(L.carteY), larg + 32, y - float(L.carteY))
 	y += 20
 	hauteur = y
@@ -495,14 +503,10 @@ func _seg(b: Bouton, t: String, choisi: bool) -> void:
 	Style.texte(b, t.to_upper(), Vector2(0, b.size.y / 2 + 7), 19, CREME if choisi else TEXTE, HORIZONTAL_ALIGNMENT_CENTER, b.size.x)
 
 
-## Le lien des statistiques publiques : souligné, avec sa flèche (la police ne l'a pas).
-func _lienStats(b: Bouton) -> void:
-	var t := Textes.t("statistiques")
-	var w := _largeur(t, 16)
-	var c := ACCENT if b.is_hovered() and not Style.tactile() else TEXTE
-	b.draw_string(_police, Vector2(0, b.size.y / 2 + 5.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
-	b.draw_line(Vector2(0, b.size.y / 2 + 9), Vector2(w, b.size.y / 2 + 9), c, 1.0)
-	BarreTitre.fleche(b, Vector2(w + 8, b.size.y / 2), Vector2(w + 22, b.size.y / 2), c, 1.6, 4.5)
+## La flèche du bouton des statistiques, au bout à droite (la police ne l'a pas) : la page s'ouvre à côté.
+func _flecheStats(b: Bouton) -> void:
+	var cy := b.size.y / 2
+	BarreTitre.fleche(b, Vector2(b.size.x - 40, cy), Vector2(b.size.x - 22, cy), CREME, 2.0, 5.0)
 
 
 ## La ligne du jeu hors ligne : l'état en petit, gris, collé à droite, sur une ou plusieurs lignes.
