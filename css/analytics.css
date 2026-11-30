@@ -7,7 +7,7 @@
 h1,h2,.eyebrow,.kpi strong,button,.retour,.brand,th{font-family:Racing,Impact,sans-serif;font-weight:900;font-style:italic}
 header{position:sticky;top:0;z-index:5;margin:12px 4% 0;height:64px;background:var(--noir);display:flex;align-items:stretch;gap:0;box-shadow:5px 6px 0 rgba(23,27,25,.33)}
 .retour{display:flex;align-items:center;padding:0 18px;color:var(--creme);font-size:17px;text-transform:uppercase;white-space:nowrap}
-.damier{width:46px;flex-shrink:0;background:repeating-conic-gradient(#fff0d2 0 25%,#151917 0 50%) 0 0/16px 16px;transform:skewX(-14deg)}
+.damier{width:46px;flex-shrink:0;margin-left:14px;background:repeating-conic-gradient(#fff0d2 0 25%,#151917 0 50%) 0 0/16px 16px;transform:skewX(-14deg)}
 .brand{display:flex;align-items:center;margin-left:4px;padding:0 44px 0 22px;background:var(--accent);color:var(--creme);font-size:28px;text-transform:uppercase;letter-spacing:.01em;white-space:nowrap;clip-path:polygon(14px 0,100% 0,calc(100% - 28px) 100%,0 100%)}
 .brand:hover{text-decoration:none}.logo{margin-left:auto;height:46px;align-self:center;padding-right:10px}
 main{max-width:1600px;margin:auto;padding:28px 4% 36px}.intro{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}

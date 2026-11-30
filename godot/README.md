@@ -206,7 +206,7 @@ police du jeu, les valeurs sur leurs pastilles noires, le choix en rouge ; au t�
 ordinateur sur le paddock (`scripts/ui/reglages.gd`, `tests/reglages_photo.tscn`). La page des statistiques
 (`analytics.html`, `css/analytics.css`, les couleurs des graphiques dans `js/analytics-dashboard.js`) a la
 même barre, les mêmes cartes et la police du jeu (sous chaque camembert, chaque ligne a la couleur de sa part :
-sa pastille et sa barre) ; les réglages l'ouvrent par un bouton du jeu (noir, à côté de celui
+sa pastille et sa barre), et pas de « Retour au jeu » : le jeu l'ouvre à côté de lui, on la ferme pour y revenir ; les réglages l'ouvrent par un bouton du jeu (noir, à côté de celui
 de Discord), celle de la recette en recette.
 
 **Les crédits** (Réglages → CRÉDITS, `scripts/ui/credits.gd`) : tout ce que le jeu doit à d'autres, et sous
@@ -415,7 +415,9 @@ recharge encore.
 posé à chaque changement d'écran dans `App.aller`) ; un menu immobile ne coûte presque plus rien, un
 défilement reste fluide. La course se redessine à chaque image, à deux pixels par point au plus.
 
-**La boîte noire** (`web/boite-noire.js`, `scripts/boite_noire.gd`) : pour savoir pourquoi la page s'arrête
+**L'avis « La page s'est arrêtée » n'est plus montré** (0.57.5, à la demande de Bruno) : la boîte noire continue
+de noter, mais le jeu ne l'affiche plus au lancement (on la lit, au besoin, dans le stockage de la page :
+`grip-arrets`). **La boîte noire** (`web/boite-noire.js`, `scripts/boite_noire.gd`) : pour savoir pourquoi la page s'arrête
 sur un téléphone qu'on n'a pas sous la main. Toutes les deux secondes, la page note sur l'appareil
 (localStorage, rien ne part) où elle en est : au premier plan ou en arrière-plan, la mémoire du moteur, le
 compteur des objets WebGL, et ce que le jeu fait (écran, course, table, textures, son, images par
