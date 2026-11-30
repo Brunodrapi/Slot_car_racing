@@ -11,6 +11,9 @@ la 0.57.6 : le podium en cartes, les 30 secondes au damier, la pause du téléph
 des crédits, le réglage du freinage seul en contre-la-montre. À poster APRÈS la mise en prod et le
 chargement du ZIP sur itch.io : le billet décrit cette version-là.
 
+**Posté le 30 novembre 2026** : https://drapiiii.itch.io/grip-racing-the-line/devlog/1820460/grip-devlog-5-the-fender-bender-mega-update
+— l'écran-titre l'annonce depuis la 0.57.7 (jeu Godot et jeu web).
+
 Une fois le billet posté :
 - `curl -s https://drapiiii.itch.io/grip-racing-the-line/devlog.rss | node tools/dernier-devlog.js` met son
   titre et son lien sur l'écran-titre du jeu web (`DERNIER_DEVLOG`, `js/ui.js`) ;

@@ -16,7 +16,7 @@ titre est donc écrit ici, et se met à jour à chaque billet avec
   curl -s https://drapiiii.itch.io/grip-racing-the-line/devlog.rss | node tools/dernier-devlog.js
 qui y met le numéro, le titre et l'adresse du billet le plus récent. Sans adresse de billet (billet pas
 encore en ligne), le lien mène à la page des devlogs, où le dernier est en tête. */
-const DERNIER_DEVLOG = { numero: 4, titre: 'GT3, Night Racing & World Records on itch.io', url: 'https://drapiiii.itch.io/grip-racing-the-line/devlog/1786520/grip-devlog-4-gt3-night-racing-world-records-on-itchio' };
+const DERNIER_DEVLOG = { numero: 5, titre: 'The Fender Bender MEGA Update', url: 'https://drapiiii.itch.io/grip-racing-the-line/devlog/1820460/grip-devlog-5-the-fender-bender-mega-update' };
 
 /* Le serveur Discord du jeu, par ses deux salons : celui des bugs et des demandes (réglages), celui où
 l'on trouve des joueurs (multijoueur). Des invitations permanentes — une invitation Discord ordinaire

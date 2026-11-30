@@ -23,8 +23,8 @@ const TOIT_PAYSAGE := 523.0             # couchée : 1672 × 941
 const CALAGE_PORTRAIT := Vector2(0.65, 0.60)
 const CALAGE_PAYSAGE := Vector2(0.60, 0.10)
 ## Le dernier devlog : celui du jeu web (js/ui.js, DERNIER_DEVLOG), à recopier ici à chaque nouveau.
-const DEVLOG := { numero = 4, titre = "GT3, Night Racing & World Records on itch.io",
-	url = "https://drapiiii.itch.io/grip-racing-the-line/devlog/1786520/grip-devlog-4-gt3-night-racing-world-records-on-itchio" }
+const DEVLOG := { numero = 5, titre = "The Fender Bender MEGA Update",
+	url = "https://drapiiii.itch.io/grip-racing-the-line/devlog/1820460/grip-devlog-5-the-fender-bender-mega-update" }
 
 var _u := 1.0                         # unités de l'écran par pixel du jeu web (un point de l'iPhone)
 var _ticket := Rect2()

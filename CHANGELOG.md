@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.7
+- L'écran-titre annonce le dernier devlog, le n° 5 : « The Fender Bender MEGA Update », en lien vers itch.io.
+
 ## 0.57.6
 - Régler le freinage depuis la course rapide : on roule seul, en contre-la-montre qui ne compte pas (ni record, ni tableau mondial), au lieu d'une course avec l'IA.
 

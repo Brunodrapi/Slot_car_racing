@@ -350,7 +350,9 @@ nouveau billet**, une fois posté :
 y met le numéro, le titre et l'adresse du billet le plus récent, puis version, recette, prod. Un billet
 annoncé avant d'être posté mène à la page des devlogs ; l'outil ne recule pas vers un numéro plus
 ancien, sauf avec `--force`, quand le billet a paru sous un autre numéro que celui annoncé (0.52.87 :
-annoncé n° 3, posté n° 2). `tools/e2e-menu.js` vérifie, sur six écrans, le lien, qu'il ne recouvre rien, et que le toucher
+annoncé n° 3, posté n° 2). La version Godot, la base depuis la 0.57.0, recopie le même billet dans
+`Titre.DEVLOG` (`godot/scripts/ui/titre.gd`) ; à la 0.57.7, le n° 5, « The Fender Bender MEGA Update », dans
+les deux jeux. `tools/e2e-menu.js` vérifie, sur six écrans, le lien, qu'il ne recouvre rien, et que le toucher
 laisse l'affiche.
 
 **itch.io (`itch/`).** La page du jeu sur itch.io ne porte pas le jeu : `itch/index.html` (ou
