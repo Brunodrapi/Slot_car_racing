@@ -2,6 +2,12 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
+  <!--recette-godot-->
+  <!-- LA RECETTE OUVRE GODOT : depuis 0.57.0, la version Godot est la base de GRIP (essais/godot/). Ce
+       jeu web reste là pour l'historique : index.html?web l'ouvre (et les bancs d'essai automatisés, qui
+       le testent encore, y restent). La prod (tools/build-dist.js) retire ce bloc. -->
+  <script>if (!/[?&]web\b/.test(location.search) && !navigator.webdriver) location.replace('essais/godot/' + location.hash);</script>
+  <!--/recette-godot-->
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="GRIP">

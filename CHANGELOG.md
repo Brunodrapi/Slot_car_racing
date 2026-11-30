@@ -1,8 +1,17 @@
 # Journal des versions de GRIP
 
-Ce qui change pour le joueur, version par version, en une ligne et sans détail technique. C'est le
-message des publications en prod (`tools/publier.sh`) ; le pourquoi et les mesures sont dans le code
-et dans le README.
+Ce qui change pour le joueur, version par version, en une ligne et sans détail technique ; le pourquoi
+et les mesures sont dans le code et dans le README.
+
+Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évolution monte son numéro et
+écrit ici ses lignes (`python3 godot/outils/version.py [patch|minor] "…"`). Jusqu'à la 0.56.25, c'était le
+journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
+pour l'historique.
+
+## 0.57.0
+- La nouvelle version de GRIP (Godot) devient la base du jeu : la recette l'ouvre directement ; l'ancien jeu web reste là pour l'historique (index.html?web).
+- Les réglages et les statistiques publiques prennent le thème du jeu : la barre du titre, les cartes crème, la police du jeu.
+- Déjà en recette depuis la 0.56.25 : le podium en cartes, 30 s au damier à l'arrivée, la pause à la taille du doigt avec les réglages et « Comment jouer », le spectateur qui suit l'hôte, les égalités départagées de la même façon partout, plus de points en essais libres.
 
 ## 0.56.25
 - Pour l'instant, les voitures ne se cabossent plus (la fluidité sur téléphone d'abord) : les dégâts, ce qu'ils coûtent, la fumée, les débris, les stands et l'abandon restent.

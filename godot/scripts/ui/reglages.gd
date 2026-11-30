@@ -1,21 +1,28 @@
-## Les réglages, à l'identique du jeu web (js/ui.js, settings ; css/style.css, .settings-screen, .form) :
-## le titre, la langue en deux boutons, puis le formulaire — un libellé à gauche, sa valeur à droite (le
-## nom, le compte, le son, le recul de la caméra, le côté du levier, la vue, et ce que Godot ajoute :
-## le volume, l'affichage de la version de bureau) —, le lien Discord, le crédit
-## de la musique et « Retour ». Sur le fond sombre du jeu web, dans sa police du système.
+## Les réglages : la langue en deux boutons, puis le formulaire — un libellé à gauche, sa valeur à droite (le
+## nom, le compte, le son, le volume, le recul de la caméra, le côté du levier, la vue, l'affichage de la
+## version de bureau, le jeu hors ligne) —, le lien Discord, le crédit de la musique et les statistiques.
+## Au thème des autres écrans du jeu (« Comment jouer », le paddock) : la barre du titre noire, son damier,
+## sa bande rouge et le logo, « ← RETOUR » à gauche ; le formulaire sur sa carte crème bordée d'encre, dans
+## la police du jeu ; les valeurs sur leurs pastilles noires, le choix en rouge. Au téléphone, sur le
+## papier ; sur ordinateur, sur le paddock. (Avant : le fond sombre et la police du système du jeu web.)
 ##
-## Mesuré sur un iPhone (390 de large, une colonne qui défile) et sur un écran de 1440 × 900 (deux
-## colonnes, l'aide du clavier au-dessus). Toucher une valeur passe à la suivante.
+## Au téléphone, 390 de large, une colonne qui défile ; sur ordinateur, 1440 × 900, deux colonnes, l'aide
+## du clavier au-dessus. Toucher une valeur passe à la suivante.
 class_name Reglages
 extends Control
 
 const DISCORD_BUGS := "https://discord.gg/hbwAzncc32"        # DISCORD_BUGS_URL du jeu web
-## Les statistiques publiques du jeu (le lien des réglages du jeu web, analytics.html), en production.
+## Les statistiques publiques du jeu (analytics.html) : celles de la prod ; en recette, celles de la recette
+## (la page au thème du jeu y est d'abord).
 const STATISTIQUES := "https://grip-game.github.io/analytics.html"
-const TEXTE := Color("#eef0f5")
-const MUET := Color("#9aa1b4")
-const CARTE := Color("#1a1e2a")
-const ACCENT := Color("#ffd400")
+const STATISTIQUES_RECETTE := "https://brunodrapi.github.io/Slot_car_racing/analytics.html"
+const TEXTE := Color("#20251f")          # l'encre
+const MUET := Color("#5e594c")
+const CARTE := Color("#fff0d2")          # la carte crème (comme les fiches de « Comment jouer »)
+const ACCENT := Color("#c82520")         # le rouge du jeu : le choix, les liens
+const PASTILLE := Color("#171b19")       # le fond d'une valeur
+const CREME := Color("#fff1d5")          # son texte
+const FOND_TEL := Color("#efe2c4")       # le papier du téléphone (Paddock.T_FOND)
 const RECULS := [[1.0, "rgReculNormal"], [1.3, "rgReculPeu"], [1.6, "rgReculLoin"]]
 
 var lignes: Array = []           # [libellé, valeur (Callable -> String), action]
@@ -27,8 +34,10 @@ var defile := 0.0
 var hauteur := 0.0
 var doigt: Doigt
 var L := {}
-var _police: Font
+var _police: Font                # la police du jeu (Style.racing)
 var _gras: Font
+var _systeme: Font               # celle du système, pour l'aide du clavier (↑ et ↓)
+var fondPaddock: Texture2D
 var _ticHL := -1
 var retourVers := "accueil"        # où mène « Retour » (hors de la course : le menu)
 var jeu = null                     # la course, quand les réglages s'ouvrent depuis sa pause (CourseVue)
@@ -46,15 +55,11 @@ func _retour() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# la police du système (system-ui), plus fine que celle de Godot par défaut, et sa graisse
-	var f := FontVariation.new()
-	f.base_font = ThemeDB.fallback_font
-	f.variation_embolden = -0.3
-	_police = f
-	var g := FontVariation.new()
-	g.base_font = ThemeDB.fallback_font
-	g.variation_embolden = 0.6
-	_gras = g
+	# la police du jeu ; celle du système pour l'aide du clavier, qui porte ↑ et ↓
+	_police = Style.racing()
+	_gras = Style.racing()
+	_systeme = ThemeDB.fallback_font
+	fondPaddock = load("res://images/interface/paddock.webp")
 	cadre = Control.new()
 	cadre.draw.connect(_dessine)
 	add_child(cadre)
@@ -131,10 +136,10 @@ func _ready() -> void:
 	bd.pressed.connect(func(): OS.shell_open(DISCORD_BUGS))
 	cadre.add_child(bd)
 	L.discord = bd
-	var retour := Bouton.new("", Color(0, 0, 0, 0), TEXTE, 16)
+	# le retour, au bout gauche de la barre du titre (comme « Comment jouer »)
+	var retour := Bouton.new("", Color(0, 0, 0, 0), CREME, 14)
 	retour.coupe = 0
 	retour.set_meta("sansCadre", true)
-	retour.dessinPlus = _seg.bind(retour, Textes.t("rgRetour"), false)
 	retour.pressed.connect(_retour)
 	cadre.add_child(retour)
 	L.retour = retour
@@ -143,25 +148,27 @@ func _ready() -> void:
 	stats.coupe = 0
 	stats.set_meta("sansCadre", true)
 	stats.dessinPlus = _lienStats.bind(stats)
-	stats.pressed.connect(func(): OS.shell_open(STATISTIQUES))
+	stats.pressed.connect(func(): OS.shell_open(STATISTIQUES_RECETTE if String(ProjectSettings.get_setting("grip/canal", "recette")) == "recette" else STATISTIQUES))
 	cadre.add_child(stats)
 	L.stats = stats
 	nom = LineEdit.new()
 	nom.text = R.nom
 	nom.max_length = App.NOM_MAX
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = CARTE
-	sb.border_color = Color(1, 1, 1, 0.15)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
+	sb.bg_color = Color("#fffaf0")
+	sb.border_color = TEXTE
+	sb.set_border_width_all(2)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 10
 	nom.add_theme_stylebox_override("normal", sb)
+	# dans la version web, au doigt, le champ ne s'écrit pas (la fenêtre du navigateur s'en charge) : même allure
+	nom.add_theme_stylebox_override("read_only", sb)
+	nom.add_theme_color_override("font_uneditable_color", TEXTE)
 	var sf := sb.duplicate()
 	sf.border_color = ACCENT
 	nom.add_theme_stylebox_override("focus", sf)
 	nom.add_theme_font_override("font", _police)
-	nom.add_theme_font_size_override("font_size", 16)
+	nom.add_theme_font_size_override("font_size", 18)
 	nom.add_theme_color_override("font_color", TEXTE)
 	nom.add_theme_color_override("caret_color", TEXTE)
 	# la règle du nom (lettres et chiffres, de 2 à 14) : le champ se nettoie à la frappe, comme le jeu web
@@ -270,13 +277,19 @@ func _place() -> void:
 	var k := size.x / W if portrait else minf(size.x / 1440.0, size.y / 900.0)
 	cadre.scale = Vector2(k, k)
 	cadre.position.x = 0.0 if portrait else (size.x - 1440 * k) / 2
-	var x0 := 20.0 if portrait else 120.0
-	var larg := 350.0 if portrait else 1200.0
+	# la barre du titre, et la carte du formulaire dessous (14 de marge dedans)
+	L.barre = Rect2(14, 12, 362, 64) if portrait else Rect2(20, 12, 1400, 65)
+	var r: Bouton = L.retour
+	r.position = L.barre.position
+	r.size = Vector2(73, 64) if portrait else Vector2(119, 65)
+	r.dessinPlus = BarreTitre.retourTel.bind(r) if portrait else BarreTitre.retourPC.bind(r)
+	var x0 := 30.0 if portrait else 60.0
+	var larg := 330.0 if portrait else 1320.0
 	L.x0 = x0
 	L.larg = larg
-	var y := 16.0
-	L.titre = y + (24.0 if portrait else 31.0) / 2
-	y += (24.0 if portrait else 31.0) + 14
+	var y: float = (L.barre as Rect2).end.y + (14.0 if portrait else 20.0)
+	L.carteY = y
+	y += 18.0
 	# la langue : au téléphone, les boutons passent sous le libellé
 	L.langueY = y + (10.0 if portrait else 23.0)
 	var xl := x0 if portrait else x0 + 160
@@ -290,7 +303,7 @@ func _place() -> void:
 	# l'aide du clavier, sur ordinateur
 	L.aide = PackedStringArray()
 	if not portrait and not Style.tactile():
-		L.aide = _lignes(Textes.t("rgClavier"), 16, 624)
+		L.aide = _lignes(Textes.t("rgClavier"), 16, 624, _systeme)
 		L.aideR = Rect2(x0, y + 16, 660, 28 + 20 * (L.aide as PackedStringArray).size())
 		y = (L.aideR as Rect2).end.y + 30
 	# le formulaire : au téléphone, une colonne ; sur ordinateur, deux (580 chacune, 40 d'écart)
@@ -305,7 +318,7 @@ func _place() -> void:
 		var v: String = (boutons[i].get_meta("valeur") as Callable).call()
 		cellules.append([lignes[i][0], boutons[i], _largeurListe(v), 40.0])
 	if L.has("horsLigne") and HorsLigne.etat != "dev":
-		var wc0 := larg if portrait else 580.0
+		var wc0 := larg if portrait else (larg - 40) / 2
 		var whl := wc0 - _largeur(Textes.t("hlTitre"), 16) - 16
 		var lh := HorsLigne.ligneReglages()
 		var lt := PackedStringArray()
@@ -320,7 +333,7 @@ func _place() -> void:
 		bh.position = Vector2(whl - bh.size.x, hh - 26)
 		cellules.append(["hlTitre", L.horsLigne, whl, hh])
 	var cols := 1 if portrait else 2
-	var wc := larg if portrait else 580.0
+	var wc := larg if portrait else (larg - 40) / 2
 	L.libelles = []
 	var i := 0
 	while i < cellules.size():
@@ -334,8 +347,8 @@ func _place() -> void:
 			var ctl: Control = cel[1]
 			ctl.size = Vector2(cel[2], cel[3])
 			# un libellé trop long pour la place que lui laisse sa valeur passe à la ligne (« Nom du pilote »)
-			var lib := _lignes(Textes.t(cel[0]), 16, wc - cel[2] - 12)
-			var hl := 19.0 * lib.size()
+			var lib := _lignes(Textes.t(cel[0]), 18, wc - cel[2] - 12)
+			var hl := 21.0 * lib.size()
 			h = maxf(h, hl)
 			L.libelles.append([lib, cx, y, cel])
 		for c in cols:
@@ -348,6 +361,7 @@ func _place() -> void:
 			if e[2] == y: e.append(h)
 		y += h + 14
 		i += cols
+	y += 10
 	# le lien Discord : au téléphone, toute la largeur (le texte sur deux lignes)
 	var td := Textes.t("discordBug").to_upper()
 	var wd := 16 + 28 + 10 + Style.largeur(td, 18) + 22
@@ -359,15 +373,16 @@ func _place() -> void:
 	(L.discord as Bouton).coupe = wd * 0.04
 	y += maxf(48.0, hd) + 30
 	# le crédit de la musique
-	L.credit = _lignes(Textes.t("creditMusique"), 16, larg)
+	L.credit = _lignes(Textes.t("creditMusique"), 15, larg)
 	L.creditY = y
-	y += 20 * (L.credit as PackedStringArray).size() + 30
-	(L.retour as Bouton).position = Vector2(x0, y)
-	(L.retour as Bouton).size = Vector2(_largeur(Textes.t("rgRetour"), 16) + 38, 46)
+	y += 19 * (L.credit as PackedStringArray).size() + 20
 	var ws := _largeur(Textes.t("statistiques"), 16) + 30
 	(L.stats as Bouton).position = Vector2(x0 + larg - ws, y)
 	(L.stats as Bouton).size = Vector2(ws, 46)
-	y += 46 + 20
+	y += 46 + 6
+	# la carte porte tout, jusqu'aux statistiques
+	L.carte = Rect2(x0 - 16, float(L.carteY), larg + 32, y - float(L.carteY))
+	y += 20
 	hauteur = y
 	cadre.size = Vector2(W, hauteur)
 	_defile(0)
@@ -381,12 +396,13 @@ func _place() -> void:
 	queue_redraw()
 
 
-func _lignes(t: String, taille: int, largeur: float) -> PackedStringArray:
+func _lignes(t: String, taille: int, largeur: float, police: Font = null) -> PackedStringArray:
+	var p := police if police else _police
 	var out := PackedStringArray()
 	var ligne := ""
 	for mot in t.split(" ", false):
 		var essai: String = mot if ligne == "" else ligne + " " + mot
-		if ligne != "" and _largeur(essai, taille) > largeur:
+		if ligne != "" and p.get_string_size(essai, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x > largeur:
 			out.append(ligne)
 			ligne = mot
 		else:
@@ -399,79 +415,84 @@ func _lignes(t: String, taille: int, largeur: float) -> PackedStringArray:
 ## pas qu'une connexion attendait (Bruno : « pas très lisible »).
 ## [état, action, couleur de l'état]
 func _etatCompte() -> Array:
-	if Mondial.connecte(): return [Textes.t("rgConnecteGoogle"), Textes.t("rgSortir"), Color("#7fd48a")]
+	if Mondial.connecte(): return [Textes.t("rgConnecteGoogle"), Textes.t("rgSortir"), Color("#1f8a4c")]
 	if Mondial.enCours: return [Textes.t("rgEnCours"), Textes.t("rgAnnuler"), MUET]
-	if Mondial.erreurConnexion != "": return [Textes.t("rgEchec"), Textes.t("rgReessayer"), Color("#ffb347")]
+	if Mondial.erreurConnexion != "": return [Textes.t("rgEchec"), Textes.t("rgReessayer"), Color("#b25a00")]
 	return ["", Textes.t("rgGoogle"), MUET]
 
 
 # ---------- le dessin ----------
-## Le fond du jeu web (#ui) : un dégradé sombre, à peine bleu en haut, à peine brun en bas.
+## Le fond : le papier au téléphone ; sur ordinateur, le paddock (comme « Comment jouer »).
 func _draw() -> void:
-	var a := Color("#141826")
-	var m := Color("#0f1117")
-	var b := Color("#16120f")
-	var y := size.y * 0.6
-	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, y), Vector2(0, y)]), PackedColorArray([a, a, m, m]))
-	draw_polygon(PackedVector2Array([Vector2(0, y), Vector2(size.x, y), size, Vector2(0, size.y)]), PackedColorArray([m, m, b, b]))
+	if size.x < size.y:
+		draw_rect(Rect2(Vector2.ZERO, size), FOND_TEL)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#202822"))
+		if fondPaddock: Style.couvre(self, fondPaddock, Rect2(Vector2.ZERO, size), 0.5)
 
 
 func _dessine() -> void:
 	var ci := cadre
 	var x0: float = L.x0
-	ci.draw_string(_gras, Vector2(x0, float(L.titre) + (7.5 if portrait else 9.75)), Textes.t("rgTitre"), HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if portrait else 26, TEXTE)
-	# le logo du jeu (Style.LOGO), en face du titre
-	var logo := Style.tex(Style.LOGO)
-	var lw := 120.0 if portrait else 190.0
-	var lh := lw * logo.get_height() / logo.get_width()
-	ci.draw_texture_rect(logo, Rect2(x0 + float(L.larg) - lw, float(L.titre) - lh / 2, lw, lh), false)
-	ci.draw_string(_gras, Vector2(x0, float(L.langueY) + 5.5), "Langue · Language", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXTE)
+	# la barre du titre
+	if portrait: BarreTitre.tel(ci, L.barre, Textes.t("rgTitre").to_upper())
+	else: BarreTitre.pc(ci, L.barre, Textes.t("rgTitre").to_upper())
+	# la carte du formulaire : crème, bordée d'encre, son ombre sur ordinateur
+	var c0: Rect2 = L.carte
+	if not portrait: ci.draw_rect(Rect2(c0.position + Vector2(5, 6), c0.size), Color(0.09, 0.106, 0.098, 0.33))
+	ci.draw_rect(c0, CARTE)
+	ci.draw_rect(c0.grow(-1), TEXTE, false, 2)
+	Style.texte(ci, "LANGUE · LANGUAGE", Vector2(x0, float(L.langueY) + 6.5), 18, TEXTE)
 	if (L.aide as PackedStringArray).size():
 		var r: Rect2 = L.aideR
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = CARTE
-		sb.set_corner_radius_all(14)
-		ci.draw_style_box(sb, r)
+		ci.draw_rect(r, Color("#f5e6c4"))
+		ci.draw_rect(r.grow(-1), Color(TEXTE, 0.35), false, 1.5)
 		var a: PackedStringArray = L.aide
 		for i in a.size(): _texte(ci, a[i], Vector2(r.position.x + 18, r.position.y + 14 + 20 * i + 15), MUET)
 	for l in L.libelles:
 		var lib: PackedStringArray = l[0]
 		var h: float = l[4]
-		var y0: float = float(l[2]) + (h - 19.0 * lib.size()) / 2
-		for j in lib.size(): ci.draw_string(_police, Vector2(l[1], y0 + 19 * j + 15), lib[j], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXTE)
+		var y0: float = float(l[2]) + (h - 21.0 * lib.size()) / 2
+		for j in lib.size(): Style.texte(ci, lib[j], Vector2(l[1], y0 + 21 * j + 16), 18, TEXTE)
 	var c: PackedStringArray = L.credit
-	for i in c.size(): ci.draw_string(_police, Vector2(x0, float(L.creditY) + 20 * i + 15), c[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUET)
+	for i in c.size(): Style.texte(ci, c[i], Vector2(x0, float(L.creditY) + 19 * i + 14), 15, MUET)
 
 
 ## Un texte qui peut porter ↑ et ↓ : la police du système les a.
 func _texte(ci: CanvasItem, t: String, p: Vector2, c: Color) -> void:
-	ci.draw_string(_police, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
+	ci.draw_string(_systeme, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, c)
 
 
-## Une liste du jeu web (select) : sa boîte arrondie, sa valeur, sa flèche.
+## Une valeur (le select du jeu web) : sa pastille noire penchée, la valeur en crème, sa flèche ; au clavier,
+## le focus en rouge.
 func _liste(b: Bouton) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#232838") if b.is_hovered() else CARTE
-	sb.border_color = ACCENT if b.has_focus() else Color(1, 1, 1, 0.15)
-	sb.set_border_width_all(2 if b.has_focus() else 1)
-	sb.set_corner_radius_all(8)
-	b.draw_style_box(sb, Rect2(Vector2.ZERO, b.size))
+	var r := Rect2(Vector2.ZERO, b.size)
+	Style.biseau(b, r, PASTILLE.lightened(0.12) if b.is_hovered() and not Style.tactile() else PASTILLE, 8.0)
+	if b.has_focus() and not Style.tactile():
+		b.draw_polyline(PackedVector2Array([Vector2(8, 1), Vector2(b.size.x - 1, 1), Vector2(b.size.x - 8, b.size.y - 1), Vector2(1, b.size.y - 1), Vector2(8, 1)]), ACCENT, 3, true)
 	var v: String = (b.get_meta("valeur") as Callable).call()
-	b.draw_string(_police, Vector2(11, b.size.y / 2 + 5.5), v, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 40, 16, TEXTE)
-	var cx := b.size.x - 18
+	Style.texte(b, v, Vector2(16, b.size.y / 2 + 6), 17, CREME, HORIZONTAL_ALIGNMENT_LEFT, b.size.x - 44)
+	var cx := b.size.x - 22
 	var cy := b.size.y / 2
-	b.draw_polyline(PackedVector2Array([Vector2(cx - 4.5, cy - 2), Vector2(cx, cy + 2.5), Vector2(cx + 4.5, cy - 2)]), TEXTE, 1.8, true)
+	b.draw_polyline(PackedVector2Array([Vector2(cx - 4.5, cy - 2), Vector2(cx, cy + 2.5), Vector2(cx + 4.5, cy - 2)]), CREME, 2.0, true)
 
 
-## Un bouton du jeu web (button, .seg) : arrondi, sombre, jaune quand il est choisi.
+## Un bouton à choisir (la langue) : penché, rouge et crème quand il est choisi, sinon crème bordé d'encre.
 func _seg(b: Bouton, t: String, choisi: bool) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = ACCENT if choisi else (Color("#232838") if b.is_hovered() else CARTE)
-	sb.border_color = Color(1, 1, 1, 0.08) if not b.has_focus() else ACCENT
-	sb.set_border_width_all(1 if not b.has_focus() else 2)
-	sb.set_corner_radius_all(14)
-	b.draw_style_box(sb, Rect2(Vector2.ZERO, b.size))
-	b.draw_string(_police, Vector2(0, b.size.y / 2 + 5.5), t, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 16, Color("#1a1400") if choisi else TEXTE)
+	var r := Rect2(Vector2.ZERO, b.size)
+	var cut := 9.0
+	var forme := PackedVector2Array([Vector2(cut, 0), Vector2(b.size.x, 0), Vector2(b.size.x - cut, b.size.y), Vector2(0, b.size.y)])
+	if choisi: Style.biseau(b, r, ACCENT, cut)
+	else:
+		b.draw_colored_polygon(forme, Color("#fffaf0") if not (b.is_hovered() and not Style.tactile()) else Color("#f5e6c4"))
+		var bord := forme.duplicate()
+		bord.append(forme[0])
+		b.draw_polyline(bord, TEXTE, 2.0, true)
+	if b.has_focus() and not Style.tactile():
+		var f := forme.duplicate()
+		f.append(forme[0])
+		b.draw_polyline(f, Color("#ffd400"), 3, true)
+	Style.texte(b, t.to_upper(), Vector2(0, b.size.y / 2 + 7), 19, CREME if choisi else TEXTE, HORIZONTAL_ALIGNMENT_CENTER, b.size.x)
 
 
 ## Le lien des statistiques publiques : souligné, avec sa flèche (la police ne l'a pas).
@@ -496,7 +517,7 @@ func _dessineHorsLigne(c: Control) -> void:
 func _lienHorsLigne(b: Bouton) -> void:
 	var sup := String(L.get("horsLigneAction", "")) == "supprimer"
 	var t := Textes.t("hlSupprimer" if sup else "hlTelecharger")
-	var c := Color("#ff6b6b") if sup else ACCENT
+	var c := Color("#8a1c17") if sup else ACCENT
 	var w := _largeur(t, 13)
 	var x := b.size.x - w - 1
 	b.draw_string(_police, Vector2(x, b.size.y / 2 + 4.5), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c)

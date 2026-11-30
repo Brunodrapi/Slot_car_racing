@@ -115,6 +115,8 @@ async function main() {
       const rel = sansRequete(m[1]);
       if (rel.endsWith('.css')) feuilles.add(rel); else copier(rel);
     }
+    // La recette ouvre la version Godot (le bloc « recette-godot » d'index.html) : ni la prod ni l'aperçu.
+    html = html.replace(/<!--recette-godot-->[\s\S]*?<!--\/recette-godot-->/g, '');
     // Les commentaires HTML partent comme ceux du code. (Le service worker s'enregistre depuis js/maj.js.)
     html = html.replace(/<!--[\s\S]*?-->/g, '');
     ecrire(page, html);

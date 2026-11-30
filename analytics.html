@@ -7,15 +7,18 @@
   <meta name="referrer" content="same-origin">
   <title>Statistiques · GRIP</title>
   <link rel="icon" href="art/icone-32.png?v=0.56.25">
-  <link rel="stylesheet" href="css/analytics.css?v=0.56.25">
+  <link rel="stylesheet" href="css/analytics.css?v=0.57.0">
 </head>
 <body>
-  <header><a class="brand" href="index.html">GRIP <span> / ANALYTICS</span></a>
-    <a href="index.html" data-i18n="back">Retour au jeu ↗</a>
+  <!-- La barre du titre des écrans du jeu (GRIP, version Godot) : le retour sur le noir, le damier, le titre
+       sur sa bande rouge, le logo. -->
+  <header><a class="retour" href="index.html" data-i18n="back">Retour au jeu ↗</a><span class="damier" aria-hidden="true"></span>
+    <a class="brand" href="index.html" data-i18n="badge">Statistiques publiques</a>
+    <img class="logo" src="art/interface/logo-grip.webp" alt="GRIP">
   </header>
   <main>
     <div class="intro"><div><p class="eyebrow" data-i18n="eyebrow">LE JEU EN CHIFFRES</p><h1 data-i18n="h1">Fréquentation & pilotage</h1>
-      <p class="muted" data-i18n="intro">Les habitudes de jeu, en chiffres.</p></div><span class="badge" data-i18n="badge">Statistiques publiques</span></div>
+      <p class="muted" data-i18n="intro">Les habitudes de jeu, en chiffres.</p></div></div>
     <div id="dashboard">
       <form id="filters" class="filters panel">
         <label><span data-i18n="period">Période</span><select id="period"><option value="7" data-i18n="p7">7 derniers jours</option><option value="30" selected data-i18n="p30">30 derniers jours</option><option value="90" data-i18n="p90">90 derniers jours</option><option value="custom" data-i18n="custom">Personnalisée</option></select></label>
@@ -48,6 +51,6 @@
   <script src="js/version.js?v=0.56.25"></script><script src="js/util.js?v=0.56.25"></script>
   <script src="js/traces.js?v=0.56.25"></script><script src="js/tracks.js?v=0.56.25"></script><script src="js/cars.js?v=0.56.25"></script>
   <script src="js/mondial.js?v=0.56.25"></script><script src="vendor/echarts/echarts.min.js?v=0.56.25"></script>
-  <script src="js/analytics-dashboard.js?v=0.56.25"></script>
+  <script src="js/analytics-dashboard.js?v=0.57.0"></script>
 </body>
 </html>

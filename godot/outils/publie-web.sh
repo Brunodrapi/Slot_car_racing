@@ -13,8 +13,10 @@
 # Les icônes et l'image de chargement (index.png) sont recopiées aussi : elles suivent l'icône et l'image de
 # démarrage du projet (celles de GRIP depuis le retour du logo) ; Godot les réencode à l'identique.
 #
-# Avant l'export, le numéro et la date du jeu web (js/version.js) passent dans le projet
-# (application/config/version, grip/date) : l'écran titre les affiche, comme celui du jeu web.
+# Le numéro et la date du jeu sont ceux du projet (application/config/version, grip/date), que l'écran
+# titre et le menu affichent : depuis 0.57.0, Godot est la base de GRIP, et chaque évolution les monte
+# (outils/version.py, qui écrit aussi le journal des versions, CHANGELOG.md). Le jeu web garde les siens
+# (js/version.js), pour l'historique.
 # Après, l'application installable devient GRIP, comme le jeu web (site.webmanifest, balises Apple de
 # index.html) : son nom (« GRIP Recette » en recette, comme le jeu web), sa description, ses couleurs,
 # une icône de 192 en plus (Chrome la demande pour proposer l'installation).
@@ -37,22 +39,14 @@ set -e
 ICI=$(cd "$(dirname "$0")/.." && pwd)
 SORTIE="$ICI/exports/web"
 ESSAI="$ICI/../essais/godot"
-python3 - "$ICI/../js/version.js" "$ICI/project.godot" <<'PY'
+python3 - "$ICI/project.godot" <<'PY'
 import re, sys
-js, projet = sys.argv[1], sys.argv[2]
-try:
-    v = open(js).read()
-except FileNotFoundError:
-    sys.exit(0)
-num = re.search(r"const APP_VERSION = '([^']+)'", v).group(1)
-date = re.search(r"const APP_DATE = '([^']+)'", v).group(1)
-s = open(projet).read()
-s, n1 = re.subn(r'^config/version="[^"]*"$', 'config/version="%s"' % num, s, flags=re.M)
-s, n2 = re.subn(r'^date="[^"]*"$', 'date="%s"' % date, s, flags=re.M)
-if n1 != 1 or n2 != 1:
+s = open(sys.argv[1]).read()
+num = re.search(r'^config/version="([^"]*)"$', s, re.M)
+date = re.search(r'^date="([^"]*)"$', s, re.M)
+if not num or not date:
     sys.exit("project.godot : config/version ou grip/date introuvable")
-open(projet, "w").write(s)
-print("version %s · %s" % (num, date))
+print("version %s · %s" % (num.group(1), date.group(1)))
 PY
 rm -rf "$SORTIE" && mkdir -p "$SORTIE"
 godot --headless --path "$ICI" --export-release "Web" "$SORTIE/index.html" > "$SORTIE/../export-web.log" 2>&1

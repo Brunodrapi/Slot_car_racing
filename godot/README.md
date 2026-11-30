@@ -1,5 +1,14 @@
 # GRIP — la version Godot
 
+**Depuis la 0.57.0, la version Godot est la base de GRIP.** Ses évolutions montent la version du jeu :
+`python3 godot/outils/version.py [patch|minor|major] "Ce qui change pour le joueur." …` monte le numéro
+(`application/config/version`) et la date (`grip/date`) de `project.godot`, que l'écran titre et le menu
+affichent, et écrit ses lignes en tête du journal des versions (`CHANGELOG.md`, à la racine). La recette
+(brunodrapi.github.io/Slot_car_racing) ouvre la version Godot (`essais/godot/`, `outils/publie-web.sh`) :
+`index.html` y renvoie. Le jeu web reste dans le dépôt pour l'historique — `index.html?web` l'ouvre, avec
+son numéro à lui (`js/version.js`, 0.56.25) ; la prod n'a pas changé (`tools/build-dist.js` retire le
+renvoi), elle passera sur Godot quand Bruno le dira.
+
 La migration du jeu web dans Godot 4.7, pour une version payante sur Steam et sur téléphone. Tout le
 contenu du jeu y est, repris du code web et non réinventé :
 
@@ -189,6 +198,14 @@ qu'on voyait après un appui : sous le CanvasLayer de la course, le thème du je
 s'appliquait plus ; `Bouton` l'enlève lui-même). Le guide de freinage n'est plus un réglage : il reste à
 l'entraînement. `tests/pause_photo.tscn` photographie la pause à la taille d'un iPhone, puis les réglages
 et « Comment jouer » ouverts depuis elle.
+
+**Les réglages et les statistiques publiques** sont au thème des autres écrans du jeu (« Comment jouer »,
+le paddock), et non plus à celui du jeu web (fond sombre, police du système) : la barre du titre noire
+(damier, bande rouge, logo) avec « ← RETOUR », le formulaire sur une carte crème bordée d'encre, dans la
+police du jeu, les valeurs sur leurs pastilles noires, le choix en rouge ; au téléphone sur le papier, sur
+ordinateur sur le paddock (`scripts/ui/reglages.gd`, `tests/reglages_photo.tscn`). La page des statistiques
+(`analytics.html`, `css/analytics.css`, les couleurs des graphiques dans `js/analytics-dashboard.js`) a la
+même barre, les mêmes cartes et la police du jeu ; en recette, les réglages ouvrent celle de la recette.
 
 - **Le menu** : cinq modes, avec les symboles de Bruno (une manette pour la course rapide, la coupe
   du championnat, deux manettes pour le multijoueur) ; le championnat en cours le dit.

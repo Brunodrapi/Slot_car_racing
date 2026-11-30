@@ -79,7 +79,8 @@
   const trackName = id => TRACKS.find(t => t.id === id)?.name || id;
   const date = d => d.toISOString().slice(0, 10);
   let report = null, busy = false, serial = 0;
-  const palette = ['#f0bd63', '#73bda0', '#7fa9ce', '#cc869c', '#a29bc4', '#cd986c'];
+  // les couleurs des cartes du menu du jeu : le rouge, l'encre, le bleu, le jaune, le vert, l'orange
+  const palette = ['#c82520', '#20251f', '#2f7fd6', '#e0a800', '#12a066', '#e2762a'];
 
   for (const [id, rows, name] of [['track', TRACKS, t => t.name], ['car', MODELS, m => m.name]])
     rows.forEach(row => { const o = document.createElement('option'); o.value = row.id; o.textContent = name(row); $(id).append(o); });
@@ -95,7 +96,7 @@
   function chart(id, option) {
     let c = charts.get(id);
     if (!c) { c = echarts.init($(id), null, { renderer: 'canvas' }); charts.set(id, c); }
-    c.setOption({ color: palette, backgroundColor: 'transparent', textStyle: { color: '#a0afb4', fontFamily: 'system-ui' },
+    c.setOption({ color: palette, backgroundColor: 'transparent', textStyle: { color: '#5e594c', fontFamily: 'system-ui' },
       aria: { enabled: true }, ...option }, true);
   }
   window.addEventListener('resize', () => charts.forEach(c => c.resize()));
@@ -136,10 +137,10 @@
     const days = [], daily = new Map(r.daily.map(d => [d.day, d]));
     for (let d = new Date($('from').value + 'T00:00:00Z'); date(d) <= $('to').value; d.setUTCDate(d.getUTCDate() + 1)) days.push(date(d));
     // la légende en haut : en bas, elle recouvrait les dates sur un téléphone
-    chart('daily-chart', { tooltip: { trigger: 'axis' }, legend: { top: 0, textStyle: { color: '#a0afb4' } },
+    chart('daily-chart', { tooltip: { trigger: 'axis' }, legend: { top: 0, textStyle: { color: '#20251f' } },
       grid: { left: 50, right: 45, bottom: 30, top: 45 },
       xAxis: { type: 'category', data: days.map(d => d.slice(8) + '/' + d.slice(5, 7)), boundaryGap: false },
-      yAxis: [{ type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#2d383f' } } }, { type: 'value', minInterval: 1, splitLine: { show: false } }],
+      yAxis: [{ type: 'value', minInterval: 1, splitLine: { lineStyle: { color: '#dccba5' } } }, { type: 'value', minInterval: 1, splitLine: { show: false } }],
       series: [['visitors', TXT.sVisitors, 0], ['laps', TXT.sLaps, 1], ['starts', TXT.sStarts, 1]].map(([key, name, yAxisIndex]) => ({
         name, type: 'line', yAxisIndex, showSymbol: days.length < 15, smooth: .15,
         areaStyle: key === 'visitors' ? { opacity: .09 } : undefined, data: days.map(d => daily.get(d)?.[key] || 0) })) });
@@ -152,8 +153,8 @@
       xAxis: { type: 'category', data: Array.from({ length: 24 }, (_, h) => h + 'h'), splitArea: { show: false } },
       yAxis: { type: 'category', data: TXT.days, inverse: true },
       visualMap: { min: 0, max: Math.max(1, ...r.hours.map(h => h.starts)), calculable: false,
-        orient: 'horizontal', left: 'center', bottom: 5, textStyle: { color: '#a0afb4' }, inRange: { color: ['#253239','#497964','#f0bd63'] } },
-      series: [{ type: 'heatmap', data: grid, itemStyle: { borderWidth: 2, borderColor: '#182025' } }] });
+        orient: 'horizontal', left: 'center', bottom: 5, textStyle: { color: '#5e594c' }, inRange: { color: ['#f5e6c4','#e2762a','#c82520'] } },
+      series: [{ type: 'heatmap', data: grid, itemStyle: { borderWidth: 2, borderColor: '#fff0d2' } }] });
     $('lap-quality').textContent = c.known_laps ? TXT.quality(Math.round(c.clean_laps / c.known_laps * 100), num(c.clean_laps), num(c.known_laps)) : TXT.noLap;
     const displayDate = day => new Date(day + 'T00:00:00Z').toLocaleDateString(LOC, { timeZone: 'UTC' });
     $('coverage').textContent = r.first_day ? TXT.coverage(displayDate(r.first_day), displayDate(r.last_day)) : TXT.noEvent;
