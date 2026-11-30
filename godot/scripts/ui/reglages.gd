@@ -1,7 +1,7 @@
 ## Les réglages, à l'identique du jeu web (js/ui.js, settings ; css/style.css, .settings-screen, .form) :
 ## le titre, la langue en deux boutons, puis le formulaire — un libellé à gauche, sa valeur à droite (le
 ## nom, le compte, le son, le recul de la caméra, le côté du levier, la vue, et ce que Godot ajoute :
-## le volume, le guide de freinage, l'affichage de la version de bureau) —, le lien Discord, le crédit
+## le volume, l'affichage de la version de bureau) —, le lien Discord, le crédit
 ## de la musique et « Retour ». Sur le fond sombre du jeu web, dans sa police du système.
 ##
 ## Mesuré sur un iPhone (390 de large, une colonne qui défile) et sur un écran de 1440 × 900 (deux
@@ -30,6 +30,18 @@ var L := {}
 var _police: Font
 var _gras: Font
 var _ticHL := -1
+var retourVers := "accueil"        # où mène « Retour » : le menu, « Comment jouer », ou la pause de la course
+var jeu = null                     # la course, quand les réglages s'ouvrent depuis sa pause (CourseVue)
+
+
+func _init(depuis := "accueil") -> void:
+	retourVers = depuis
+
+
+## « Retour » : à la pause de la course, ou à l'écran d'où l'on vient.
+func _retour() -> void:
+	if jeu != null: jeu.fermeReglages()
+	else: App.aller(retourVers)
 
 
 func _ready() -> void:
@@ -60,7 +72,6 @@ func _ready() -> void:
 		func(): R.recul = RECULS[(Reglages._recul() + 1) % RECULS.size()][0]])
 	lignes.append(["rgCote", func(): return Textes.t("rgGauche" if R.cote == "left" else "rgDroite"), func(): R.cote = "right" if R.cote == "left" else "left"])
 	lignes.append(["rgVue", func(): return Textes.t("rgVueFixe" if R.vue == "avanceFixe" else "rgVueTourne"), func(): R.vue = "avance" if R.vue == "avanceFixe" else "avanceFixe"])
-	lignes.append(["rgGuide", func(): return Textes.t("rgAffiche" if R.guide else "rgMasque"), func(): R.guide = not R.guide])
 	# La version de bureau : plein écran ou fenêtre, et la taille de la fenêtre (App.appliqueAffichage)
 	if App.bureau():
 		lignes.append(["rgAffichage", func(): return Textes.t("rgFenetre" if R.affichage == "fenetre" else "rgPlein"), func(): App.basculeAffichage()])
@@ -81,7 +92,14 @@ func _ready() -> void:
 		b.set_meta("sansCadre", true)
 		b.set_meta("langue", lg)
 		b.dessinPlus = _seg.bind(b, Textes.t("rgFr" if lg == "fr" else "rgEn"), Textes.langue() == lg)
-		b.pressed.connect(func(): if Textes.langue() != lg: R.langue = lg; App.sauve(); App.aller("reglages"))
+		b.pressed.connect(func():
+			if Textes.langue() == lg: return
+			R.langue = lg; App.sauve()
+			# le jeu se refait dans la langue choisie ; par-dessus la course, seuls les réglages se refont
+			if jeu != null:
+				var j = jeu
+				j.fermeReglages(); j.ouvreReglages()
+			else: App.aller("reglages", { retour = retourVers }))
 		cadre.add_child(b)
 		L["langue-" + lg] = b
 	# le compte : se connecter avec Google, ou se déconnecter (le lien du jeu web)
@@ -117,7 +135,7 @@ func _ready() -> void:
 	retour.coupe = 0
 	retour.set_meta("sansCadre", true)
 	retour.dessinPlus = _seg.bind(retour, Textes.t("rgRetour"), false)
-	retour.pressed.connect(func(): App.aller("accueil"))
+	retour.pressed.connect(_retour)
 	cadre.add_child(retour)
 	L.retour = retour
 	# les statistiques publiques, à côté du retour (le lien du jeu web)
@@ -210,7 +228,9 @@ func _relibelle() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel"): App.aller("accueil")
+	if e.is_action_pressed("ui_cancel") or (jeu != null and e.is_action_pressed("pause")):
+		get_viewport().set_input_as_handled()
+		_retour()
 
 
 func _input(e: InputEvent) -> void:

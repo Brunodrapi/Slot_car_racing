@@ -1,4 +1,6 @@
-## La pause : reprendre, recommencer, quitter (js/ui.js).
+## La pause : reprendre, recommencer, les réglages, quitter (js/ui.js). Au doigt, tout se met à l'échelle du
+## téléphone (un point de la maquette vaut un point de l'écran, Style.echelleTactile) : sans cela, les
+## boutons faisaient le tiers de leur taille sur un iPhone, qui a trois pixels par point.
 class_name Pause
 extends Control
 
@@ -12,12 +14,13 @@ var regMessage := ""
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var reglages := [Textes.t("settings"), Style.NUIT_PLEINE, Style.CREME, func(): jeu.ouvreReglages()]
 	var choix := [[Textes.t("resume"), Color("#ffd400"), Style.ENCRE, func(): jeu.basculePause()],
-			[Textes.t("restart"), Style.NUIT_PLEINE, Style.CREME, func(): jeu.recommence()],
+			[Textes.t("restart"), Style.NUIT_PLEINE, Style.CREME, func(): jeu.recommence()], reglages,
 			[Textes.t("quit"), Style.NUIT_PLEINE, Style.CREME, func(): jeu.quitte()]]
 	if jeu.enLigne != null:
-		# en ligne, on ne recommence pas seul : on reprend, ou on retourne à la table
-		choix = [choix[0], [Textes.t("backToTable"), Style.NUIT_PLEINE, Style.CREME, func(): jeu.quitte()]]
+		# en ligne, on ne recommence pas seul : on reprend, les réglages, ou on retourne à la table
+		choix = [choix[0], reglages, [Textes.t("backToTable"), Style.NUIT_PLEINE, Style.CREME, func(): jeu.quitte()]]
 	for d in choix:
 		var b := Bouton.new(d[0], d[1], d[2], 24)
 		b.centre = true
@@ -61,33 +64,57 @@ func _enregistre() -> void:
 	queue_redraw()
 
 
+## L'échelle : au doigt, celle du téléphone ; sinon 1.
+func _k() -> float:
+	return Style.echelleTactile(size) if Style.tactile() else 1.0
+
+
+## Le haut des boutons : sous le titre, et le tout tient dans l'écran (un téléphone couché est bas).
+func _y0() -> float:
+	var k := _k()
+	var pas := (72.0 if Style.tactile() else 58.0) * k
+	var bloc := pas * boutons.size() + (220.0 * k if regNom else 0.0)
+	return clampf(size.y * (0.24 if regNom else 0.38), 80.0 * k, maxf(80.0 * k, size.y - bloc - 12 * k))
+
+
 func _place() -> void:
-	var y0 := size.y * (0.24 if regNom else 0.38)
+	var k := _k()
+	var doigt := Style.tactile()
+	var bw := (minf(320.0, size.x / k - 48) if doigt else 260.0) * k
+	var bh := (60.0 if doigt else 48.0) * k
+	var pas := (72.0 if doigt else 58.0) * k
+	var y0 := _y0()
 	for i in boutons.size():
-		boutons[i].size = Vector2(260, 48)
-		boutons[i].position = Vector2((size.x - 260) / 2, y0 + i * 58)
+		boutons[i].size = Vector2(bw, bh)
+		boutons[i].taille = roundi((28.0 if doigt else 24.0) * k)
+		boutons[i].position = Vector2((size.x - bw) / 2, y0 + i * pas)
 	if regNom:
-		var y := y0 + boutons.size() * 58 + 62
-		regNom.size = Vector2(360, 40)
-		regNom.position = Vector2((size.x - 360) / 2, y)
-		regEnreg.size = Vector2(360, 46)
-		regEnreg.position = Vector2((size.x - 360) / 2, y + 50)
+		var y := y0 + boutons.size() * pas + 62 * k
+		var rw := minf(360.0, size.x / k - 32) * k
+		regNom.size = Vector2(rw, 40 * k)
+		regNom.add_theme_font_size_override("font_size", roundi(20 * k))
+		regNom.position = Vector2((size.x - rw) / 2, y)
+		regEnreg.size = Vector2(rw, 46 * k)
+		regEnreg.taille = roundi(20 * k)
+		regEnreg.position = Vector2((size.x - rw) / 2, y + 50 * k)
 
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.09, 0.62))
-	var y0 := size.y * (0.24 if regNom else 0.38)
+	var k := _k()
+	var y0 := _y0()
 	# le logo du jeu (Style.LOGO), au-dessus du titre
 	var logo := Style.tex(Style.LOGO)
-	var lw := minf(300.0, size.x * 0.6)
+	var lw := minf(300.0 * k, size.x * 0.6)
 	var lh := lw * logo.get_height() / logo.get_width()
-	if y0 - 74 - lh > 8: draw_texture_rect(logo, Rect2((size.x - lw) / 2, y0 - 74 - lh, lw, lh), false)
-	Style.texte(self, Textes.t("pause"), Vector2(0, y0 - 26), 44, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+	if y0 - 74 * k - lh > 8: draw_texture_rect(logo, Rect2((size.x - lw) / 2, y0 - 74 * k - lh, lw, lh), false)
+	Style.texte(self, Textes.t("pause"), Vector2(0, y0 - 26 * k), roundi(44 * k), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if regNom and jeu.course:
-		var y := y0 + boutons.size() * 58 + 50
+		var pas := (72.0 if Style.tactile() else 58.0) * k
+		var y := y0 + boutons.size() * pas + 50 * k
 		var f := ("%.2f" % jeu.course.frein).replace(".", "," if Textes.langue() == "fr" else ".")
-		Style.texte(self, Textes.t("regTitre") + " — ×" + f, Vector2(0, y), 24, Color("#ffd400"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
-		var w := minf(560, size.x - 40)
+		Style.texte(self, Textes.t("regTitre") + " — ×" + f, Vector2(0, y), roundi(24 * k), Color("#ffd400"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		var w := minf(560 * k, size.x - 40 * k)
 		var x := (size.x - w) / 2
-		Style.texte(self, regMessage if regMessage != "" else Textes.t("regAide"), Vector2(x, y + 132), 15, Color("#5be07a") if regMessage != "" else Color("#cfd3dc"), HORIZONTAL_ALIGNMENT_CENTER, w)
-		Style.texte(self, Textes.t("regPortee"), Vector2(x, y + 156), 13, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, w)
+		Style.texte(self, regMessage if regMessage != "" else Textes.t("regAide"), Vector2(x, y + 132 * k), roundi(15 * k), Color("#5be07a") if regMessage != "" else Color("#cfd3dc"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		Style.texte(self, Textes.t("regPortee"), Vector2(x, y + 156 * k), roundi(13 * k), Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, w)

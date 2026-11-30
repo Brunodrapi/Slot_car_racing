@@ -48,6 +48,9 @@ func _ready() -> void:
 	if not reglages.has("nomChoisi"):
 		reglages.nomChoisi = nomValide(String(reglages.nom)) and not String(reglages.nom) in ["Pilote", "Driver"]
 	if reglages.nom == "": reglages.nom = "Pilote" if reglages.langue == "fr" else "Driver"
+	# le guide de freinage n'est plus un réglage (il reste à l'entraînement) : celui qui l'avait allumé ne le
+	# garderait plus jamais, et ses tours seraient refusés au tableau mondial
+	reglages.guide = false
 	# Le JSON rend des nombres décimaux : les réglages entiers redeviennent entiers.
 	for k in ["livree", "tours", "adversaires"]: reglages[k] = int(reglages[k])
 	appliqueSon()
@@ -397,7 +400,7 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 			ecran = load("res://scenes/course.tscn").instantiate()
 			ecran.set("reglageDemande", bool(opts.get("reglage", false)))
 		"resultats": ecran = Resultats.new(derniereCourse, bool(opts.get("podium", false)))
-		"reglages": ecran = Reglages.new()
+		"reglages": ecran = Reglages.new(String(opts.get("retour", "accueil")))
 		"comment": ecran = CommentJouer.new()
 		"salon": ecran = Salon.new()
 		"programme": ecran = ProgrammeCourse.new()

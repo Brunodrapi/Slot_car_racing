@@ -84,6 +84,9 @@ func _banc() -> void:
 			"abandon":
 				if App.ecran and "course" in App.ecran and App.ecran.course: App.ecran.course.player._abandonne()
 			"retourTable": App.retourTable()
+			# la pause de la course, et les réglages ouverts depuis elle
+			"pause": if App.ecran and App.ecran.has_method("basculePause"): App.ecran.basculePause()
+			"reglagesPause": if App.ecran and App.ecran.has_method("ouvreReglages"): App.ecran.ouvreReglages()
 			"leave": net.leave()
 			"ecran": App.aller(String(o.get("nom", "accueil")), o.get("opts", {}))
 			"auto": autopilote = bool(o.get("on", true))

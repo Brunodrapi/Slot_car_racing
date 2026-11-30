@@ -20,6 +20,7 @@ var page := 0.0             # la fiche affichée (entre deux pendant un glissé)
 var cible := 0
 var retour: Bouton
 var suivant: Bouton
+var reglages: Bouton        # les réglages, d'ici (leur « Retour » revient à « Comment jouer »)
 var fondPaddock: Texture2D
 var L := {}                 # la mise en page, relue par le dessin
 var defile := 0.0
@@ -94,6 +95,10 @@ func _ready() -> void:
 	suivant.centre = true
 	suivant.pressed.connect(_suivant)
 	cadre.add_child(suivant)
+	reglages = Bouton.new(Textes.t("settings"), Style.NUIT_PLEINE, Style.CREME, 22)
+	reglages.centre = true
+	reglages.pressed.connect(func(): App.aller("reglages", { retour = "comment" }))
+	cadre.add_child(reglages)
 	resized.connect(_place)
 	_place()
 	if not tel: suivant.grab_focus.call_deferred()
@@ -141,6 +146,11 @@ func _majSuivant() -> void:
 		var w := maxf(150.0, Style.largeur(t, 26) + 56)
 		suivant.size = Vector2(w, 51)
 		suivant.position.x = 376 - w
+		# les réglages dessous, sur toute la largeur (à gauche, les points des fiches)
+		reglages.position = Vector2(14, suivant.position.y + 63)
+		reglages.size = Vector2(362, 51)
+		reglages.taille = 22
+		reglages.coupe = 9
 
 
 # ---------- la mise en page ----------
@@ -200,7 +210,7 @@ func _placeTel() -> void:
 	suivant.size = Vector2(150, 51)
 	suivant.taille = 26
 	suivant.coupe = 9
-	hauteur = yn + 51 + 20
+	hauteur = yn + 51 + 12 + 51 + 20
 	cadre.size = Vector2(390, hauteur)
 	defile = clampf(defile, 0, maxf(0, hauteur - vh))
 	cadre.position.y = -defile * k
@@ -247,6 +257,11 @@ func _placePC() -> void:
 	suivant.size = Vector2(w, 67)
 	suivant.taille = 34
 	suivant.coupe = w * 0.06
+	var wr := Style.largeur(Textes.t("settings"), 28) + 76
+	reglages.position = Vector2(1420 - w - 20 - wr, yn)
+	reglages.size = Vector2(wr, 67)
+	reglages.taille = 28
+	reglages.coupe = wr * 0.06
 
 
 # ---------- le dessin ----------

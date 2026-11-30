@@ -21,6 +21,8 @@ var son: Son
 var secousse := 0.0
 var hud: Hud
 var pause: Pause
+var reglages: Reglages = null   # les réglages ouverts depuis la pause, par-dessus la course
+var couche: CanvasLayer
 var spectateur: Spectateur       # le panneau et les vues du spectateur d'une table
 var prec: Array[PackedFloat64Array] = []
 
@@ -144,7 +146,7 @@ func _ready() -> void:
 	camera.ignore_rotation = false
 	add_child(camera)
 	camera.make_current()
-	var couche := CanvasLayer.new()
+	couche = CanvasLayer.new()
 	add_child(couche)
 	hud = Hud.new()
 	hud.jeu = self
@@ -276,6 +278,26 @@ func basculePause() -> void:
 		if enLigne == null: son.silence()
 
 
+## LES RÉGLAGES DEPUIS LA PAUSE : par-dessus la course, qui reste en pause (en ligne, elle continue sans
+## nous, comme la pause elle-même). « Retour » revient à la pause ; ce qui a changé vaut tout de suite (le
+## son, le recul, le côté du levier ; la vue, relue en fermant).
+func ouvreReglages() -> void:
+	if reglages != null: return
+	reglages = Reglages.new("pause")
+	reglages.jeu = self
+	pause.visible = false
+	couche.add_child(reglages)
+
+
+func fermeReglages() -> void:
+	if reglages == null: return
+	reglages.queue_free()
+	reglages = null
+	tourne = App.reglages.vue == "avance"; camInit = false
+	pause.visible = enPause
+	if enPause: pause.ouvre()
+
+
 func recommence() -> void:
 	if enLigne != null: return
 	_depart()
@@ -295,6 +317,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if course.spectator:
 		_spectateurTouches(e)
 		return
+	# les réglages ouverts par-dessus : ils ont la main (Échap y revient à la pause)
+	if reglages != null: return
 	if e.is_action_pressed("pause"):
 		basculePause()
 		get_viewport().set_input_as_handled()
