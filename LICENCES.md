@@ -26,9 +26,9 @@ nulle part ailleurs ne se retrouve pas.
 | le **protocole de PeerJS** (MIT) et son serveur de mise en relation | `godot/scripts/reseau/` le parle, sans en reprendre le code | MIT | rien d'obligatoire : cité par courtoisie |
 | les **tracés des circuits** | `godot/donnees/` (repris de `js/traces.js`) | ODbL 1.0 | voir plus bas |
 
-Deux sons n'ont pas encore leur origine notée ici : le **démarrage du moteur** (`godot/sons/demarrage.ogg`)
-et les **commentaires de l'abandon** (`godot/sons/big_shock.mp3`, `too_much_hits.mp3`). À compléter, et à
-créditer aux crédits si leur licence le demande.
+Le **démarrage du moteur** (`godot/sons/demarrage.ogg`) et les **commentaires de l'abandon**
+(`godot/sons/big_shock.mp3`, `too_much_hits.mp3`) ont été générés pour le jeu : ils ne doivent rien à
+personne, et n'ont pas de crédit.
 
 ---
 

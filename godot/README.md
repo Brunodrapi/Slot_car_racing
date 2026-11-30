@@ -213,7 +213,9 @@ quelle licence — la musique (« Too Cool », CC BY 4.0), le moteur sonore et s
 les tracés des circuits (© OpenStreetMap, ODbL), la police (Barlow, OFL), les drapeaux (flag-icons, MIT),
 Godot (MIT) et godot-cpp, le multijoueur (webrtc-native et ses bibliothèques, le protocole PeerJS), la
 version Steam (GodotSteam, Steamworks) — puis les 101 composants qu'embarque Godot, chacun avec sa licence,
-lus dans le moteur (`Engine.get_copyright_info`). Au thème des réglages, par-dessus eux (en course aussi,
+lus dans le moteur (`Engine.get_copyright_info`). C'est le seul endroit du jeu qui crédite : la ligne de la
+musique, au bas des réglages, en est partie. Les sons générés pour le jeu (le démarrage, les commentaires de
+l'abandon) n'ont pas de crédit. Au thème des réglages, par-dessus eux (en course aussi,
 depuis la pause). Le détail de ce que chaque licence exige : `LICENCES.md`. `tests/reglages_photo.tscn`
 les photographie.
 

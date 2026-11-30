@@ -1,7 +1,7 @@
 ## Les réglages : la langue en deux boutons, puis le formulaire — un libellé à gauche, sa valeur à droite (le
 ## nom, le compte, le son, le volume, le recul de la caméra, le côté du levier, la vue, l'affichage de la
 ## version de bureau, le jeu hors ligne) —, le lien Discord, les boutons des statistiques et des crédits (Credits :
-## toutes les licences du jeu), et le crédit de la musique.
+## toutes les licences du jeu, la musique comprise).
 ## Au thème des autres écrans du jeu (« Comment jouer », le paddock) : la barre du titre noire, son damier,
 ## sa bande rouge et le logo, « ← RETOUR » à gauche ; le formulaire sur sa carte crème bordée d'encre, dans
 ## la police du jeu ; les valeurs sur leurs pastilles noires, le choix en rouge. Au téléphone, sur le
@@ -404,20 +404,16 @@ func _place() -> void:
 		y += 48 + 12
 		cr.position = Vector2(x0, y)
 		cr.size = Vector2(larg, 48)
-		y += 48 + 30
+		y += 48 + 18
 	else:
 		st.position = Vector2(x0 + wd + 16, y)
 		st.size = Vector2(ws, maxf(48.0, hd))
 		cr.position = Vector2(st.position.x + ws + 16, y)
 		cr.size = Vector2(wcr, maxf(48.0, hd))
-		y += maxf(48.0, hd) + 30
+		y += maxf(48.0, hd) + 18
 	st.coupe = st.size.x * 0.04
 	cr.coupe = minf(14.0, cr.size.x * 0.04)
-	# le crédit de la musique
-	L.credit = _lignes(Textes.t("creditMusique"), 15, larg)
-	L.creditY = y
-	y += 19 * (L.credit as PackedStringArray).size() + 12
-	# la carte porte tout, jusqu'au crédit
+	# la carte porte tout, jusqu'aux boutons (le crédit de la musique est aux crédits, avec les autres)
 	L.carte = Rect2(x0 - 16, float(L.carteY), larg + 32, y - float(L.carteY))
 	y += 20
 	hauteur = y
@@ -491,8 +487,6 @@ func _dessine() -> void:
 		var h: float = l[4]
 		var y0: float = float(l[2]) + (h - 21.0 * lib.size()) / 2
 		for j in lib.size(): Style.texte(ci, lib[j], Vector2(l[1], y0 + 21 * j + 16), 18, TEXTE)
-	var c: PackedStringArray = L.credit
-	for i in c.size(): Style.texte(ci, c[i], Vector2(x0, float(L.creditY) + 19 * i + 14), 15, MUET)
 
 
 ## Un texte qui peut porter ↑ et ↓ : la police du système les a.

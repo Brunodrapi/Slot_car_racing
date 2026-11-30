@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.3
+- Les crédits sont réunis sur leur écran : la ligne de la musique quitte le bas des réglages.
+
 ## 0.57.2
 - Réglages : un bouton CRÉDITS ouvre la liste de tout ce que le jeu doit à d'autres, et sous quelle licence (musique, moteur sonore, circuits, police, drapeaux, Godot et ses composants, multijoueur, Steam).
 
