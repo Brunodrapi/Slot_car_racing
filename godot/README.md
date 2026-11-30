@@ -25,6 +25,8 @@ contenu du jeu y est, repris du code web et non réinventé :
   - la course rapide, contre 1 à 11 adversaires, en cinq difficultés ;
   - le contre-la-montre ;
   - l'entraînement, avec le fantôme du pilote « difficile » et le guide de freinage ;
+  - le réglage du freinage (RÉGLER, au paddock) : seul en piste, dans un contre-la-montre qui ne compte pas —
+    ni record, ni tableau mondial, ni trophée ; le levier du frein en haut de l'écran (`tests/regler.tscn`) ;
 - **les écrans** :
   - l'accueil, le paddock (catégorie, voiture, livrée, caractéristiques, circuit, réglages) ;
   - la pause, les résultats, les réglages, « Comment jouer » ;

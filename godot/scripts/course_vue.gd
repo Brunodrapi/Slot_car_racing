@@ -175,14 +175,17 @@ func _depart() -> void:
 	var h := Hasard.new()
 	var modele := Catalogue.modele(voitureId)
 	var cat: String = Catalogue.voiture(voitureId).cat
-	var n := int(R.adversaires) if R.mode == "race" else 1
+	# « Régler » : seul en piste, dans un contre-la-montre qui ne compte pas (ni record, ni tableau mondial) ;
+	# avant, depuis la course rapide, il lançait une course avec l'IA
+	var regler := reglageDemande and enLigne == null
+	var n := int(R.adversaires) if R.mode == "race" and not regler else 1
 	# Le moteur C++ quand il est là (ordinateur, téléphone) ; sinon Course, en GDScript (web).
 	var classe = CourseNative if programme.is_empty() and CourseNative.disponible() and App.reglages.get("natif", true) else Course
 	if enLigne != null:
 		course = _courseEnLigne(modele, cat, h)
 	else: course = classe.new(piste, {
-		modele = modele, difficulte = Catalogue.difficulte(R.difficulte), mode = "timetrial" if R.mode == "training" else R.mode, laps = int(manche.get("tours", R.tours)), phase = manche.get("phase", "course"), dureeSession = manche.get("duree", 0),
-		entrainement = R.mode == "training", difficultes = Catalogue.donnees.difficultes,
+		modele = modele, difficulte = Catalogue.difficulte(R.difficulte), mode = "timetrial" if R.mode == "training" or regler else R.mode, laps = int(manche.get("tours", R.tours)), phase = manche.get("phase", "course"), dureeSession = manche.get("duree", 0),
+		entrainement = R.mode == "training" and not regler, difficultes = Catalogue.donnees.difficultes,
 		degats = bool(R.get("degats", true)),
 		# le frein du couple circuit + voiture (la pastille FREINAGE), et le mode RÉGLER
 		frein = ReglageFrein.frein(circuitId, voitureId), reglage = reglageDemande,
@@ -515,6 +518,8 @@ func _sons(evts: Array) -> void:
 
 ## Le meilleur tour propre de l'appareil, par circuit et par voiture.
 func _record() -> void:
+	# le réglage du freinage ne compte pas : ses tours ne vont ni aux records, ni au tableau mondial
+	if course.reglage: return
 	var p := course.player
 	if p.lapTimes.is_empty() or not p.lapOk[-1]: return
 	var t: float = p.lapTimes[-1]
