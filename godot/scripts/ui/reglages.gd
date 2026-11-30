@@ -30,7 +30,7 @@ var L := {}
 var _police: Font
 var _gras: Font
 var _ticHL := -1
-var retourVers := "accueil"        # où mène « Retour » : le menu, « Comment jouer », ou la pause de la course
+var retourVers := "accueil"        # où mène « Retour » (hors de la course : le menu)
 var jeu = null                     # la course, quand les réglages s'ouvrent depuis sa pause (CourseVue)
 
 

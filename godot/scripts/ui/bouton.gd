@@ -15,8 +15,16 @@ var ligne := -1.0              # la ligne de base du texte ; au milieu par défa
 var dessinPlus: Callable       # ce que la carte dessine par-dessus (vignette, contour)
 
 
+static var _vide := StyleBoxEmpty.new()
+
+
 func _init(t := "", f := Style.NUIT_PLEINE, e := Style.CREME, sz := 22) -> void:
 	text = ""
+	# jamais les cadres de Godot (le rectangle clair du focus, au doigt après un appui) : le bouton dessine
+	# tout lui-même. Le thème du jeu les retire déjà, mais pas sous un CanvasLayer (la pause, en course),
+	# où il ne s'applique plus
+	for etat in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		add_theme_stylebox_override(etat, _vide)
 	set_meta("texte", t)
 	fond = f; encre = e; taille = sz
 	focus_mode = Control.FOCUS_ALL

@@ -179,13 +179,16 @@ l'écran de l'ordinateur ; remis debout, de nouveau celui du téléphone, avec c
 du paddock, le podium). Avant, seuls les écrans du téléphone le faisaient : couché puis remis debout,
 on restait sur ceux de l'ordinateur. `tests/rotation.tscn` tourne le paddock, le salon et le menu.
 
-**La pause et les réglages** : au doigt, la pause se met à l'échelle du téléphone (`Style.echelleTactile`) —
-des boutons de 320 × 60 points ; avant, leur taille était en pixels, et un iPhone, qui en a trois par
-point, les montrait trois fois plus petits. La pause ouvre les RÉGLAGES par-dessus la course, qui reste en
-pause (`CourseVue.ouvreReglages`) ; « Retour » y revient, et ce qui a changé vaut tout de suite. « Comment
-jouer » les ouvre aussi, et leur « Retour » y ramène (`App.aller("reglages", { retour = "comment" })`). Le
-guide de freinage n'est plus un réglage : il reste à l'entraînement. `tests/pause_photo.tscn` photographie
-la pause à la taille d'un iPhone, les réglages ouverts depuis elle, et « Comment jouer ».
+**La pause** : au doigt, elle se met à l'échelle du téléphone (`Style.echelleTactile`) — des boutons de
+320 × 60 points ; avant, leur taille était en pixels, et un iPhone, qui en a trois par point, les montrait
+trois fois plus petits. Elle ouvre les RÉGLAGES et COMMENT JOUER par-dessus la course, qui reste en pause
+(`CourseVue.ouvreReglages`, `ouvreCommentJouer`) ; « Retour » y revient (la dernière fiche de « Comment
+jouer » reprend la course), et ce qui a changé dans les réglages vaut tout de suite. Au doigt, rien n'y
+prend le focus d'avance, et les boutons du jeu n'ont jamais le cadre de focus de Godot (le rectangle clair
+qu'on voyait après un appui : sous le CanvasLayer de la course, le thème du jeu qui l'enlève ne
+s'appliquait plus ; `Bouton` l'enlève lui-même). Le guide de freinage n'est plus un réglage : il reste à
+l'entraînement. `tests/pause_photo.tscn` photographie la pause à la taille d'un iPhone, puis les réglages
+et « Comment jouer » ouverts depuis elle.
 
 - **Le menu** : cinq modes, avec les symboles de Bruno (une manette pour la course rapide, la coupe
   du championnat, deux manettes pour le multijoueur) ; le championnat en cours le dit.

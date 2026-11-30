@@ -20,7 +20,7 @@ var page := 0.0             # la fiche affichée (entre deux pendant un glissé)
 var cible := 0
 var retour: Bouton
 var suivant: Bouton
-var reglages: Bouton        # les réglages, d'ici (leur « Retour » revient à « Comment jouer »)
+var jeu = null              # la course, quand « Comment jouer » s'ouvre depuis sa pause (CourseVue)
 var fondPaddock: Texture2D
 var L := {}                 # la mise en page, relue par le dessin
 var defile := 0.0
@@ -89,23 +89,28 @@ func _ready() -> void:
 	rail.add_child(fiches)
 	retour = Bouton.new("", Color(0, 0, 0, 0), BarreTitre.TEXTE, 14)
 	retour.coupe = 0
-	retour.pressed.connect(func(): App.aller("accueil"))
+	retour.pressed.connect(_retour)
 	cadre.add_child(retour)
 	suivant = Bouton.new("", Color("#d22620"), Color("#fff2da"), 26)
 	suivant.centre = true
 	suivant.pressed.connect(_suivant)
 	cadre.add_child(suivant)
-	reglages = Bouton.new(Textes.t("settings"), Style.NUIT_PLEINE, Style.CREME, 22)
-	reglages.centre = true
-	reglages.pressed.connect(func(): App.aller("reglages", { retour = "comment" }))
-	cadre.add_child(reglages)
+
 	resized.connect(_place)
 	_place()
 	if not tel: suivant.grab_focus.call_deferred()
 
 
+## « Retour » : à la pause de la course, ou au menu.
+func _retour() -> void:
+	if jeu != null: jeu.fermeSurcouche()
+	else: App.aller("accueil")
+
+
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel"): App.aller("accueil")
+	if e.is_action_pressed("ui_cancel") or (jeu != null and e.is_action_pressed("pause")):
+		get_viewport().set_input_as_handled()
+		_retour()
 	elif portrait and e.is_action_pressed("ui_right"): _va(cible + 1)
 	elif portrait and e.is_action_pressed("ui_left"): _va(cible - 1)
 
@@ -121,6 +126,10 @@ func _process(dt: float) -> void:
 ## howtoNext : la course rapide).
 func _suivant() -> void:
 	if portrait and cible < PAS.size() - 1: _va(cible + 1)
+	# ouvert depuis la pause : la dernière fiche reprend la course
+	elif jeu != null:
+		var j = jeu
+		j.fermeSurcouche(); j.basculePause()
 	else: App.aller("paddock", { mode = "race" })
 
 
@@ -140,17 +149,12 @@ func _posePage(p: float) -> void:
 
 func _majSuivant() -> void:
 	var dernier := not portrait or cible >= PAS.size() - 1
-	var t := Textes.t("howPlay" if dernier else "howNext").to_upper()
+	var t := (Textes.t("resume") if jeu != null else Textes.t("howPlay")).to_upper() if dernier else Textes.t("howNext").to_upper()
 	suivant.libelle(t)
 	if portrait:
 		var w := maxf(150.0, Style.largeur(t, 26) + 56)
 		suivant.size = Vector2(w, 51)
 		suivant.position.x = 376 - w
-		# les réglages dessous, sur toute la largeur (à gauche, les points des fiches)
-		reglages.position = Vector2(14, suivant.position.y + 63)
-		reglages.size = Vector2(362, 51)
-		reglages.taille = 22
-		reglages.coupe = 9
 
 
 # ---------- la mise en page ----------
@@ -210,7 +214,7 @@ func _placeTel() -> void:
 	suivant.size = Vector2(150, 51)
 	suivant.taille = 26
 	suivant.coupe = 9
-	hauteur = yn + 51 + 12 + 51 + 20
+	hauteur = yn + 51 + 20
 	cadre.size = Vector2(390, hauteur)
 	defile = clampf(defile, 0, maxf(0, hauteur - vh))
 	cadre.position.y = -defile * k
@@ -251,17 +255,12 @@ func _placePC() -> void:
 	page = 0.0
 	var yn := ys + hmax + 16
 	L.yNav = yn
-	var t := Textes.t("howPlay").to_upper()
+	var t := (Textes.t("resume") if jeu != null else Textes.t("howPlay")).to_upper()
 	var w := maxf(200.0, Style.largeur(t, 34) + 76)
 	suivant.position = Vector2(1420 - w, yn)
 	suivant.size = Vector2(w, 67)
 	suivant.taille = 34
 	suivant.coupe = w * 0.06
-	var wr := Style.largeur(Textes.t("settings"), 28) + 76
-	reglages.position = Vector2(1420 - w - 20 - wr, yn)
-	reglages.size = Vector2(wr, 67)
-	reglages.taille = 28
-	reglages.coupe = wr * 0.06
 
 
 # ---------- le dessin ----------

@@ -1,5 +1,5 @@
 ## La pause d'une course, au téléphone (à la taille d'un iPhone : trois pixels par point), puis les réglages
-## ouverts depuis la pause, le retour à la pause, et « Comment jouer » avec son bouton des réglages.
+## et « Comment jouer » ouverts depuis la pause, et le retour à la pause.
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/pause_photo.tscn -- <dossier>
 extends Node
 
@@ -22,20 +22,26 @@ func _ready() -> void:
 	jeu.ouvreReglages()
 	await get_tree().create_timer(0.5).timeout
 	await _photo("2-reglages-depuis-la-pause")
-	print("réglages ouverts : %s, pause cachée : %s, en pause : %s" % [jeu.reglages != null, not jeu.pause.visible, jeu.enPause])
-	jeu.reglages.call("_retour")
+	print("réglages ouverts : %s, pause cachée : %s, en pause : %s" % [jeu.surcouche is Reglages, not jeu.pause.visible, jeu.enPause])
+	jeu.surcouche.call("_retour")
 	await get_tree().create_timer(0.3).timeout
-	await _photo("3-retour-a-la-pause")
-	print("retour : réglages fermés %s, pause visible %s, en pause %s" % [jeu.reglages == null, jeu.pause.visible, jeu.enPause])
-	App.aller("comment")
+	print("retour : surcouche fermée %s, pause visible %s, en pause %s" % [jeu.surcouche == null, jeu.pause.visible, jeu.enPause])
+	jeu.ouvreCommentJouer()
 	await get_tree().create_timer(1.0).timeout
-	await _photo("4-comment-jouer")
-	App.ecran.reglages.pressed.emit()
-	await get_tree().create_timer(0.6).timeout
-	print("depuis « Comment jouer » : %s, retour vers %s" % [App.ecran.get_script().resource_path.get_file(), App.ecran.retourVers])
-	App.ecran.call("_retour")
-	await get_tree().create_timer(0.6).timeout
-	print("retour : %s" % App.ecran.get_script().resource_path.get_file())
+	await _photo("3-comment-jouer-depuis-la-pause")
+	print("comment jouer ouvert : %s, pause cachée : %s, en pause : %s" % [jeu.surcouche is CommentJouer, not jeu.pause.visible, jeu.enPause])
+	jeu.surcouche.call("_retour")
+	await get_tree().create_timer(0.3).timeout
+	await _photo("4-retour-a-la-pause")
+	print("retour : surcouche fermée %s, pause visible %s, en pause %s, focus %s" % [jeu.surcouche == null, jeu.pause.visible, jeu.enPause, get_viewport().gui_get_focus_owner()])
+	# la dernière fiche de « Comment jouer » reprend la course
+	jeu.ouvreCommentJouer()
+	await get_tree().create_timer(0.5).timeout
+	var cj = jeu.surcouche
+	cj.cible = cj.PAS.size() - 1
+	cj.call("_suivant")
+	await get_tree().create_timer(0.3).timeout
+	print("dernière fiche : surcouche fermée %s, la course reprend %s" % [jeu.surcouche == null, not jeu.enPause])
 	get_tree().quit()
 
 
