@@ -205,7 +205,8 @@ le paddock), et non plus à celui du jeu web (fond sombre, police du système) :
 police du jeu, les valeurs sur leurs pastilles noires, le choix en rouge ; au téléphone sur le papier, sur
 ordinateur sur le paddock (`scripts/ui/reglages.gd`, `tests/reglages_photo.tscn`). La page des statistiques
 (`analytics.html`, `css/analytics.css`, les couleurs des graphiques dans `js/analytics-dashboard.js`) a la
-même barre, les mêmes cartes et la police du jeu ; les réglages l'ouvrent par un bouton du jeu (noir, à côté de celui
+même barre, les mêmes cartes et la police du jeu (sous chaque camembert, chaque ligne a la couleur de sa part :
+sa pastille et sa barre) ; les réglages l'ouvrent par un bouton du jeu (noir, à côté de celui
 de Discord), celle de la recette en recette.
 
 **Les crédits** (Réglages → CRÉDITS, `scripts/ui/credits.gd`) : tout ce que le jeu doit à d'autres, et sous

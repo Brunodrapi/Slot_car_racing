@@ -116,11 +116,14 @@
   }
   function breakdown(kind) {
     const rows = report.rankings[kind] || [], total = rows.reduce((s, r) => s + r.starts, 0);
-    $(kind + '-list').innerHTML = rows.map(r => `<div class="mini-row"><span>${esc(labels[r.key] || r.key)}</span><span>${num(r.starts)} <small>${total ? Math.round(r.starts / total * 100) : 0} %</small></span></div><div class="mini-bar"><span style="width:${total ? r.starts / total * 100 : 0}%"></span></div>`).join('') || '<p class="muted">Aucun départ mesuré.</p>';
-    if (!$(kind + '-chart')) return;
+    // chaque ligne prend la couleur de sa part du camembert (sa pastille et sa barre) ; sans camembert, le rouge
+    const graphe = !!$(kind + '-chart'), actifs = rows.filter(r => r.starts);
+    const couleur = r => !graphe ? palette[0] : actifs.includes(r) ? palette[actifs.indexOf(r) % palette.length] : '#c9b994';
+    $(kind + '-list').innerHTML = rows.map(r => `<div class="mini-row"><span>${graphe ? `<i class="pastille" style="background:${couleur(r)}"></i>` : ''}${esc(labels[r.key] || r.key)}</span><span>${num(r.starts)} <small>${total ? Math.round(r.starts / total * 100) : 0} %</small></span></div><div class="mini-bar"><span style="width:${total ? r.starts / total * 100 : 0}%;background:${couleur(r)}"></span></div>`).join('') || '<p class="muted">Aucun départ mesuré.</p>';
+    if (!graphe) return;
     chart(kind + '-chart', { tooltip: { trigger: 'item' }, legend: { show: false },
       series: [{ type: 'pie', radius: ['55%', '80%'], label: { show: false },
-        data: rows.filter(r => r.starts).map(r => ({ name: labels[r.key] || r.key, value: r.starts })) }] });
+        data: actifs.map(r => ({ name: labels[r.key] || r.key, value: r.starts, itemStyle: { color: couleur(r) } })) }] });
   }
   function render() {
     const r = report, c = r.current, p = r.previous;

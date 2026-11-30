@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.4
+- Statistiques publiques : sous chaque camembert, les barres et leur pastille prennent la couleur de leur part.
+
 ## 0.57.3
 - Les crédits sont réunis sur leur écran : la ligne de la musique quitte le bas des réglages.
 
