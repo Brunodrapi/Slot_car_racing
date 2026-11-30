@@ -1,11 +1,34 @@
 # Ce que ce dépôt contient, et sous quelles conditions
 
 Le jeu — son moteur, sa physique, son interface, son réseau, ses outils — est l'œuvre de ses auteurs
-et n'est publié sous aucune licence libre à ce jour. Deux éléments viennent d'ailleurs et gardent
-leur licence d'origine. Ce fichier dit lesquels, où ils se trouvent, et ce qu'ils exigent.
+et n'est publié sous aucune licence libre à ce jour. Ce qui vient d'ailleurs garde sa licence d'origine.
+Ce fichier dit quoi, où il se trouve, et ce que sa licence exige. Le jeu les crédite tous à l'écran :
+**Réglages → CRÉDITS** (`godot/scripts/ui/credits.gd`), avec les 101 composants qu'embarque Godot.
 
 Il est tenu à jour en même temps que les fichiers qu'il décrit : une licence citée dans un commit et
 nulle part ailleurs ne se retrouve pas.
+
+---
+
+## Dans la version Godot, la base du jeu depuis la 0.57.0
+
+| quoi | où | licence | ce qu'elle exige |
+|---|---|---|---|
+| **Godot Engine** (© 2014-présent les contributeurs de Godot ; © 2007-2014 Juan Linietsky, Ariel Manzur) | le moteur de tous les exports | MIT | citer la notice et la licence (écran des crédits) |
+| les **101 composants embarqués par Godot** (FreeType, HarfBuzz, Mbed TLS, libpng, OggVorbis…) | dans le moteur | chacun la sienne : MIT, BSD, Apache 2.0, Zlib, OFL, FTL… | les citer : l'écran des crédits les liste d'après `Engine.get_copyright_info()` |
+| **godot-cpp** | `godot/natif/` (la physique et la course en C++) | MIT | la notice |
+| **« Too Cool »**, Kevin MacLeod (incompetech.com) | `godot/sons/musique-too-cool.ogg`, la musique des menus | CC BY 4.0 | créditer l'auteur et la licence (réglages et crédits) |
+| **engine-audio**, Mark Oosting (markeasting) — le moteur sonore et ses prises | `godot/sons/*-on_high.ogg`… et `godot/sons/LICENSE-engine-audio` | MIT | la notice (voir plus bas) |
+| **Barlow Condensed**, © 2017 The Barlow Project Authors | `godot/polices/` | SIL OFL 1.1 | garder `OFL.txt` avec la police ; ne pas la vendre seule |
+| **flag-icons**, © 2013 Panayiotis Lipiridis | `godot/images/interface/drapeaux/` | MIT | `LICENSE` dans le dossier |
+| **webrtc-native** de Godot (MIT), avec **libdatachannel** et **libjuice** (MPL 2.0), **libsrtp** et **usrsctp** (BSD), **Mbed TLS** (Apache 2.0), **plog** (MIT) | `godot/addons/webrtc_native/` : le multijoueur des versions à installer | leurs licences, dans le dossier | MPL 2.0 : dire où sont les sources de ces bibliothèques (github.com/paullouisageneau) — c'est fait aux crédits |
+| **GodotSteam** (© GP Garcia, Chris Ridenour et contributeurs), et le **Steamworks SDK** (© Valve) | `godot/addons/godotsteam/` : la version Steam | MIT ; l'accord Steamworks | la notice ; le SDK suit l'accord de Valve |
+| le **protocole de PeerJS** (MIT) et son serveur de mise en relation | `godot/scripts/reseau/` le parle, sans en reprendre le code | MIT | rien d'obligatoire : cité par courtoisie |
+| les **tracés des circuits** | `godot/donnees/` (repris de `js/traces.js`) | ODbL 1.0 | voir plus bas |
+
+Deux sons n'ont pas encore leur origine notée ici : le **démarrage du moteur** (`godot/sons/demarrage.ogg`)
+et les **commentaires de l'abandon** (`godot/sons/big_shock.mp3`, `too_much_hits.mp3`). À compléter, et à
+créditer aux crédits si leur licence le demande.
 
 ---
 

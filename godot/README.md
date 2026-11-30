@@ -208,6 +208,15 @@ ordinateur sur le paddock (`scripts/ui/reglages.gd`, `tests/reglages_photo.tscn`
 même barre, les mêmes cartes et la police du jeu ; les réglages l'ouvrent par un bouton du jeu (noir, à côté de celui
 de Discord), celle de la recette en recette.
 
+**Les crédits** (Réglages → CRÉDITS, `scripts/ui/credits.gd`) : tout ce que le jeu doit à d'autres, et sous
+quelle licence — la musique (« Too Cool », CC BY 4.0), le moteur sonore et ses prises (engine-audio, MIT),
+les tracés des circuits (© OpenStreetMap, ODbL), la police (Barlow, OFL), les drapeaux (flag-icons, MIT),
+Godot (MIT) et godot-cpp, le multijoueur (webrtc-native et ses bibliothèques, le protocole PeerJS), la
+version Steam (GodotSteam, Steamworks) — puis les 101 composants qu'embarque Godot, chacun avec sa licence,
+lus dans le moteur (`Engine.get_copyright_info`). Au thème des réglages, par-dessus eux (en course aussi,
+depuis la pause). Le détail de ce que chaque licence exige : `LICENCES.md`. `tests/reglages_photo.tscn`
+les photographie.
+
 - **Le menu** : cinq modes, avec les symboles de Bruno (une manette pour la course rapide, la coupe
   du championnat, deux manettes pour le multijoueur) ; le championnat en cours le dit.
 - **Le paddock sur un seul écran** (course rapide, contre-la-montre, entraînement) : la carte du

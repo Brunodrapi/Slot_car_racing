@@ -1,6 +1,7 @@
 ## Les réglages : la langue en deux boutons, puis le formulaire — un libellé à gauche, sa valeur à droite (le
 ## nom, le compte, le son, le volume, le recul de la caméra, le côté du levier, la vue, l'affichage de la
-## version de bureau, le jeu hors ligne) —, le lien Discord, le bouton des statistiques et le crédit de la musique.
+## version de bureau, le jeu hors ligne) —, le lien Discord, les boutons des statistiques et des crédits (Credits :
+## toutes les licences du jeu), et le crédit de la musique.
 ## Au thème des autres écrans du jeu (« Comment jouer », le paddock) : la barre du titre noire, son damier,
 ## sa bande rouge et le logo, « ← RETOUR » à gauche ; le formulaire sur sa carte crème bordée d'encre, dans
 ## la police du jeu ; les valeurs sur leurs pastilles noires, le choix en rouge. Au téléphone, sur le
@@ -151,6 +152,12 @@ func _ready() -> void:
 	stats.pressed.connect(func(): OS.shell_open(STATISTIQUES_RECETTE if String(ProjectSettings.get_setting("grip/canal", "recette")) == "recette" else STATISTIQUES))
 	cadre.add_child(stats)
 	L.stats = stats
+	# les crédits : toutes les licences du jeu (Credits), par-dessus les réglages
+	var credits := Bouton.new(Textes.t("crTitre"), PASTILLE, CREME, 18)
+	credits.centre = true
+	credits.pressed.connect(ouvreCredits)
+	cadre.add_child(credits)
+	L.credits = credits
 	nom = LineEdit.new()
 	nom.text = R.nom
 	nom.max_length = App.NOM_MAX
@@ -235,12 +242,26 @@ func _relibelle() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _creditsOuverts(): return
 	if e.is_action_pressed("ui_cancel") or (jeu != null and e.is_action_pressed("pause")):
 		get_viewport().set_input_as_handled()
 		_retour()
 
 
+## Les crédits, par-dessus les réglages (leur « Retour » y revient).
+func ouvreCredits() -> void:
+	if L.has("ecranCredits") and is_instance_valid(L.ecranCredits): return
+	var c := Credits.new()
+	L.ecranCredits = c
+	add_child(c)
+
+
+func _creditsOuverts() -> bool:
+	return L.has("ecranCredits") and is_instance_valid(L.ecranCredits)
+
+
 func _input(e: InputEvent) -> void:
+	if _creditsOuverts(): return
 	if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_DOWN or e.button_index == MOUSE_BUTTON_WHEEL_UP):
 		_defile(60.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -60.0)
 	elif portrait:
@@ -373,17 +394,25 @@ func _place() -> void:
 	(L.discord as Bouton).coupe = wd * 0.04
 	# le bouton des statistiques : au téléphone dessous, sur toute la largeur ; sur ordinateur, à côté
 	var st: Bouton = L.stats
+	var cr: Bouton = L.credits
 	var ws := Style.largeur(Textes.t("statistiques").to_upper(), 18) + 130
+	var wcr := Style.largeur(Textes.t("crTitre"), 18) + 80
 	if portrait:
 		y += maxf(48.0, hd) + 12
 		st.position = Vector2(x0, y)
 		st.size = Vector2(larg, 48)
+		y += 48 + 12
+		cr.position = Vector2(x0, y)
+		cr.size = Vector2(larg, 48)
 		y += 48 + 30
 	else:
 		st.position = Vector2(x0 + wd + 16, y)
 		st.size = Vector2(ws, maxf(48.0, hd))
+		cr.position = Vector2(st.position.x + ws + 16, y)
+		cr.size = Vector2(wcr, maxf(48.0, hd))
 		y += maxf(48.0, hd) + 30
 	st.coupe = st.size.x * 0.04
+	cr.coupe = minf(14.0, cr.size.x * 0.04)
 	# le crédit de la musique
 	L.credit = _lignes(Textes.t("creditMusique"), 15, larg)
 	L.creditY = y

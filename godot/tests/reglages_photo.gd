@@ -19,4 +19,19 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(dossier.path_join("reglages-bas.png"))
+	# les crédits, ouverts par leur bouton, puis leur bas
+	App.ecran.L.credits.pressed.emit()
+	await get_tree().create_timer(0.5).timeout
+	for i in 3: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dossier.path_join("credits.png"))
+	var cr = App.ecran.L.ecranCredits
+	cr.call("_defile", 9999.0)
+	for i in 3: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dossier.path_join("credits-bas.png"))
+	print("crédits : %d cartes, %d composants de Godot, hauteur %d" % [cr._cartes.size(), Credits.composantsGodot().size(), cr.hauteur])
+	cr.ferme()
+	await get_tree().create_timer(0.3).timeout
+	print("fermés : retour aux réglages %s" % [not App.ecran.call("_creditsOuverts")])
 	get_tree().quit()
