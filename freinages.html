@@ -20,6 +20,10 @@
   .barre-circuit label, .barre-zone label { flex: 1; min-width: 0; }
   #panel .barre-zone select { width: min(72%, 200px); }
   #cadrer { min-width: 44px; font-size: 19px; }
+  #essai-hud { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 12px;
+               z-index: 3; background: #141826; padding: 8px; border-radius: 12px; }
+  #essai-hud .row2 { margin-top: 6px; }
+  #essai-info { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
   @media (max-width: 860px) {
     #panel select { font-size: 16px; }
   }
@@ -28,6 +32,14 @@
 <body>
 <div id="ed">
   <canvas id="cv" aria-label="Carte du circuit et zones de freinage"></canvas>
+  <div id="essai-hud" hidden>
+    <output id="essai-info" aria-live="off"></output>
+    <p id="essai-bilan" class="help" role="status"></p>
+    <div class="row2">
+      <button id="essai-rejouer" hidden>Rejouer</button>
+      <button id="essai-fermer">Arrêter</button>
+    </div>
+  </div>
   <div id="panel" class="replie">
     <div id="tete">
       <button id="poign" aria-expanded="false">Réglages du freinage</button>
@@ -56,6 +68,8 @@
         <button type="button" id="retirer">Désactiver</button>
       </div>
     </form>
+    <label>Voiture d’essai <select id="essai-voiture"></select></label>
+    <div class="row2"><button id="essayer">Simuler le virage</button></div>
     <p id="etat" role="status"></p>
     <h3>Exporter les retouches</h3>
     <div class="row2">
@@ -75,7 +89,8 @@
 <script src="js/tracks.js"></script>
 <script src="js/track.js"></script>
 <script src="js/cars.js"></script>
-<script src="js/car.js"></script>
+<script src="js/car.js?v=freinage"></script>
 <script src="js/fichier-tracks.js"></script>
-<script src="js/editeur-freinages.js?v=3"></script>
+<script src="js/race.js"></script>
+<script src="js/editeur-freinages.js?v=4"></script>
 </body></html>

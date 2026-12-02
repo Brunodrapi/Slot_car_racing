@@ -7,7 +7,8 @@
   const mobile = matchMedia('(max-width: 860px)');
   const vue = { x: 0, y: 0, zoom: 1, minimum: 1 };
   const doigts = new Map();
-  let geste, pince, placement, route, axe;
+  const pasSimulation = 1 / 120;
+  let geste, pince, placement, route, axe, essai;
   let brouillons = {};
   try { brouillons = JSON.parse(localStorage.getItem(cle)) || {}; } catch (_) {}
   let def, piste, points, auto, reprises, zones;
@@ -24,6 +25,7 @@
   }
 
   function charger() {
+    fermerEssai();
     def = TRACKS.find(t => t.id === el('circuit').value);
     piste = new Track(def, CATEGORIES[0].roadScale);
     auto = duProfil(speedProfile(piste, modelById('porsche991gt3r'), 'racing', .98));
@@ -62,6 +64,7 @@
   function nouvelle() { return { debut: 0, fin: 50, vitesse: 80 }; }
   function choisie() { return zones[el('zone').selectedIndex]; }
   function choisir() {
+    fermerEssai();
     const z = choisie();
     for (const id of ['debut', 'fin', 'vitesse']) el(id).value = Math.round(z[id]);
     el('retirer').textContent = auto.includes(z) ? 'Désactiver' : z.origine != null ? 'Rétablir la zone auto' : 'Supprimer';
@@ -143,6 +146,141 @@
       ctx.lineWidth = 2 / vue.zoom;
       ctx.stroke();
     });
+    if (essai) dessinerEssai();
+  }
+
+  function dessinerEssai() {
+    ctx.beginPath();
+    essai.trace.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+    ctx.strokeStyle = '#66daff';
+    ctx.lineWidth = 2 / vue.zoom;
+    ctx.stroke();
+    const c = essai.car;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.th);
+    const l = Math.max(c.cls.length, 15 / vue.zoom);
+    const w = Math.max(c.cls.width, 8 / vue.zoom);
+    ctx.fillStyle = c.braking ? '#ff534d' : '#66daff';
+    ctx.fillRect(-l / 2, -w / 2, l, w);
+    ctx.fillStyle = '#172328';
+    ctx.fillRect(l / 6, -w / 2, l / 8, w);
+    ctx.restore();
+  }
+
+  function reprendreChamps() {
+    const z = choisie();
+    const r = { debut: +el('debut').value, fin: +el('fin').value, vitesse: +el('vitesse').value };
+    if (auto.includes(z) || z.origine != null) {
+      r.origine = z.origine ?? z.debut;
+      r.finOrigine = z.finOrigine ?? z.fin;
+    }
+    return r;
+  }
+
+  function limiteEssai(s, liste) {
+    // Mêmes bornes et unités que ZonesFreinage.prepare dans Godot.
+    const station = piste.idx(s) * piste.ds;
+    const contient = (a, b) => piste.wrap(station - a) < piste.wrap(b - a);
+    let limite = -1;
+    for (const z of liste) {
+      if (limite < 0 && z.origine != null && contient(z.origine, z.finOrigine)) limite = Infinity;
+      if (!z.desactive && contient(z.debut, z.fin)) {
+        const vitesse = z.vitesse / 3.6;
+        limite = limite < 0 ? vitesse : Math.min(limite, vitesse);
+      }
+    }
+    return limite;
+  }
+
+  function fermerEssai() {
+    if (essai) cancelAnimationFrame(essai.image);
+    essai = null;
+    el('essai-hud').hidden = true;
+  }
+
+  function demarrerEssai() {
+    if (!el('edition').reportValidity()) return;
+    const z = reprendreChamps();
+    if (z.debut === z.fin) {
+      el('etat').textContent = 'Choisissez deux bornes différentes.';
+      return;
+    }
+    fermerEssai();
+    modePlacement(null);
+    const choisieAvant = choisie();
+    const zonesEssai = reprises.filter(r => r !== choisieAvant);
+    const modifie = ['debut', 'fin', 'vitesse'].some(id => z[id] !== Math.round(choisieAvant[id]));
+    if (modifie || !auto.includes(choisieAvant)) {
+      zonesEssai.push(modifie ? z : choisieAvant);
+    }
+    const model = modelById(el('essai-voiture').value);
+    const car = new Car(piste, model, {});
+    car.aiDriven = true;
+    const longueur = piste.wrap(z.fin - z.debut);
+    // Laisser de la place à l'approche et à la relance, y compris si la zone traverse la ligne.
+    const avant = Math.min(180, piste.length * .15);
+    const apres = Math.min(60, piste.length * .05);
+    const depart = piste.wrap(z.debut - avant);
+    const profil = speedProfile(piste, model, 'racing', .93);
+    car.place(depart, piste.lineLat('racing', depart), profil[piste.idx(depart)]);
+    essai = {
+      car, avant, longueur, fin: avant + longueur + apres,
+      options: { ...DIFFICULTY.hard, freinageManuel: s => limiteEssai(s, zonesEssai) },
+      distance: 0, temps: 0, reste: 0, trace: [[car.x, car.y]], echantillon: 0,
+    };
+    el('essai-hud').hidden = false;
+    el('essai-rejouer').hidden = true;
+    el('essai-fermer').textContent = 'Arrêter';
+    tiroir(true);
+    vue.zoom = Math.max(vue.minimum, Math.min(carte.clientWidth, hauteurVisible()) / 125);
+    suivreEssai();
+    el('essai-info').textContent = 'Approche du virage';
+    el('essai-bilan').textContent = '';
+    essai.image = requestAnimationFrame(avancerEssai);
+  }
+
+  function suivreEssai() {
+    vue.x = carte.clientWidth / 2 - essai.car.x * vue.zoom;
+    vue.y = hauteurVisible() / 2 - essai.car.y * vue.zoom;
+    dessiner();
+  }
+
+  function avancerEssai(t) {
+    const s = essai, c = s.car;
+    s.reste += Math.min(.1, (t - (s.precedent ?? t)) / 1000);
+    s.precedent = t;
+    while (s.reste >= pasSimulation) {
+      const avant = c.s;
+      c.steer([], pasSimulation, true);
+      const gaz = aiThrottle(c, [], pasSimulation, s.options);
+      s.temps += pasSimulation;
+      c.update(pasSimulation, gaz, s.temps);
+      s.distance += piste.diff(avant, c.s);
+      s.reste -= pasSimulation;
+      if (s.distance >= s.avant && s.distance < s.avant + s.longueur) {
+        const kmh = Math.round(Math.max(0, c.v) * 3.6);
+        s.entree ??= kmh;
+        s.minimum = Math.min(s.minimum ?? kmh, kmh);
+      }
+      if (s.temps - s.echantillon >= .06) {
+        s.trace.push([c.x, c.y]);
+        s.echantillon = s.temps;
+      }
+    }
+    const vitesse = Math.round(Math.max(0, c.v) * 3.6) + ' km/h';
+    const incident = c.barrierHits ? 'Choc' : c.state === 'grass' && !c.runoffAsphalt ? 'Sortie de piste' : '';
+    if (incident || s.distance >= s.fin || s.temps >= 90) {
+      el('essai-info').textContent = (incident || (s.distance >= s.fin ? 'Essai terminé' : 'Temps écoulé')) + ' · ' + vitesse;
+      if (s.entree != null) el('essai-bilan').textContent = `Entrée ${s.entree} · Minimum ${s.minimum} km/h`;
+      el('essai-rejouer').hidden = false;
+      el('essai-fermer').textContent = 'Fermer';
+    } else {
+      const phase = s.distance < s.avant ? 'Approche' : s.distance < s.avant + s.longueur ? 'Dans la zone' : 'Relance';
+      el('essai-info').textContent = phase + ' · ' + vitesse + (c.braking ? ' · Freinage' : '');
+      s.image = requestAnimationFrame(avancerEssai);
+    }
+    suivreEssai();
   }
 
   function modePlacement(id) {
@@ -194,7 +332,7 @@
   }
 
   carte.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || essai) return;
     carte.setPointerCapture(ev.pointerId);
     const p = position(ev);
     doigts.set(ev.pointerId, p);
@@ -262,6 +400,7 @@
   carte.addEventListener('pointercancel', relacher);
   carte.addEventListener('wheel', ev => {
     ev.preventDefault();
+    if (essai) return;
     const p = position(ev);
     zoomer(p, p, Math.exp(-ev.deltaY * .0015));
   }, { passive: false });
@@ -277,12 +416,8 @@
 
   el('edition').onsubmit = ev => {
     ev.preventDefault();
-    const z = choisie(), r = { debut: +el('debut').value, fin: +el('fin').value, vitesse: +el('vitesse').value };
+    const z = choisie(), r = reprendreChamps();
     if (r.debut === r.fin) { el('etat').textContent = 'Choisissez deux bornes différentes.'; return; }
-    if (auto.includes(z) || z.origine != null) {
-      r.origine = z.origine ?? z.debut;
-      r.finOrigine = z.finOrigine ?? z.fin;
-    }
     reprises = [...reprises.filter(v => v !== z), r];
     garder(r);
   };
@@ -322,6 +457,10 @@ freinagesIA: ${litteral(reprises, '')},
       telecharger('tracks.js', src, 'text/javascript');
     } catch (e) { el('etat').textContent = 'Export impossible · ' + e.message; }
   };
+  el('essai-voiture').replaceChildren(...MODELS.map(m => new Option(m.name, m.id)));
+  el('essai-voiture').value = 'porsche991gt3r';
+  el('essayer').onclick = el('essai-rejouer').onclick = demarrerEssai;
+  el('essai-fermer').onclick = () => { fermerEssai(); tiroir(false); };
   el('poign').onclick = () => { modePlacement(null); tiroir(!el('panel').classList.contains('replie')); };
   el('cadrer').onclick = () => { cadrer(); dessiner(); };
   for (const id of ['debut', 'fin']) {
@@ -337,7 +476,7 @@ freinagesIA: ${litteral(reprises, '')},
   }
   window.addEventListener('resize', redimensionner);
   el('ajouter').onclick = () => actualiser(nouvelle());
-  el('debut').oninput = el('fin').oninput = dessiner;
+  el('edition').oninput = () => { fermerEssai(); dessiner(); };
   el('zone').onchange = choisir;
   el('circuit').onchange = charger;
   el('circuit').replaceChildren(...TRACKS.map(t => new Option(t.name,t.id)));
