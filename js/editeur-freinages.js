@@ -3,7 +3,11 @@
 (() => {
   const el = id => document.getElementById(id);
   const cle = 'grip.recette.freinages.v1';
-  const ns = 'http://www.w3.org/2000/svg';
+  const carte = el('cv'), ctx = carte.getContext('2d');
+  const mobile = matchMedia('(max-width: 860px)');
+  const vue = { x: 0, y: 0, zoom: 1, minimum: 1 };
+  const doigts = new Map();
+  let geste, pince, placement, route, axe;
   let brouillons = {};
   try { brouillons = JSON.parse(localStorage.getItem(cle)) || {}; } catch (_) {}
   let def, piste, points, auto, reprises, zones;
@@ -24,10 +28,21 @@
     piste = new Track(def, CATEGORIES[0].roadScale);
     auto = duProfil(speedProfile(piste, modelById('porsche991gt3r'), 'racing', .98));
     reprises = [...(brouillons[def.id] || def.freinagesIA || [])];
-    const b = piste.bounds;
-    const k = Math.min(960 / (b.maxX - b.minX), 460 / (b.maxY - b.minY));
-    points = Array.from(piste.xs, (x, i) => [500 + (x - (b.minX + b.maxX) / 2) * k,
-      250 + (piste.ys[i] - (b.minY + b.maxY) / 2) * k]);
+    points = Array.from(piste.xs, (x, i) => [x, piste.ys[i]]);
+    route = new Path2D();
+    for (const cote of [1, -1]) {
+      const largeurs = cote === 1 ? piste.hwL : piste.hwR;
+      points.forEach(([x, y], i) => {
+        const largeur = largeurs[i] * cote;
+        const gx = x + piste.nx[i] * largeur, gy = y + piste.ny[i] * largeur;
+        if (i === 0) route.moveTo(gx, gy);
+        else route.lineTo(gx, gy);
+      });
+      route.closePath();
+    }
+    axe = trace(0, points.length);
+    modePlacement(null);
+    cadrer();
     el('debut').max = el('fin').max = Math.ceil(piste.length) - 1;
     el('etat').textContent = '';
     actualiser();
@@ -53,23 +68,203 @@
     dessiner();
   }
 
-  function forme(nom, attrs) {
-    const node = document.createElementNS(ns, nom);
-    for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
-    el('carte').append(node);
+  function hauteurVisible() {
+    return mobile.matches ? el('panel').getBoundingClientRect().top - carte.getBoundingClientRect().top
+      : carte.clientHeight;
   }
+
+  function cadrer() {
+    const { minX, maxX, minY, maxY } = piste.bounds;
+    const h = Math.max(1, hauteurVisible());
+    vue.minimum = Math.min(carte.clientWidth / (maxX - minX), h / (maxY - minY)) * .88;
+    vue.zoom = vue.minimum;
+    vue.x = carte.clientWidth / 2 - (minX + maxX) / 2 * vue.zoom;
+    vue.y = h / 2 - (minY + maxY) / 2 * vue.zoom;
+  }
+
+  function tiroir(replie) {
+    const panel = el('panel');
+    const avant = hauteurVisible();
+    if (!panel.classList.toggle('replie', replie)) panel.scrollTop = 0;
+    el('poign').textContent = replie ? 'Réglages du freinage' : 'Masquer les réglages';
+    el('poign').setAttribute('aria-expanded', String(!replie));
+    vue.y += (hauteurVisible() - avant) / 2;
+    dessiner();
+  }
+
+  function redimensionner() {
+    const dpr = devicePixelRatio;
+    carte.width = Math.round(carte.clientWidth * dpr);
+    carte.height = Math.round(carte.clientHeight * dpr);
+    cadrer();
+    dessiner();
+  }
+
+  function trace(a, b) {
+    const chemin = new Path2D();
+    const [x, y] = points[a];
+    chemin.moveTo(x, y);
+    const fin = b < a ? b + points.length : b;
+    for (let i = a + 1; i <= fin; i++) chemin.lineTo(...points[i % points.length]);
+    return chemin;
+  }
+
+  function bornes(z) {
+    return ['debut', 'fin'].map(id => piste.idx(z === choisie() ? +el(id).value : z[id]));
+  }
+
   function dessiner() {
-    el('carte').replaceChildren();
-    forme('polyline', { points: [...points, points[0]].join(' '), stroke: '#697873', 'stroke-width': 5 });
-    for (const z of zones) {
-      const active = z === choisie();
-      const a = piste.idx(active ? +el('debut').value : z.debut);
-      const b = piste.idx(active ? +el('fin').value : z.fin);
-      const arc = a <= b ? points.slice(a,b+1) : [...points.slice(a), ...points.slice(0,b+1)];
-      forme('polyline', { points: arc.join(' '), stroke: z.desactive ? '#444' : active ? '#f65' : '#f5bc40', 'stroke-width': 6 });
-      if (active) for (const [i, fill] of [[a,'#56e389'],[b,'#ff453d']]) forme('circle', { cx: points[i][0], cy: points[i][1], r: 6, fill });
+    const dpr = devicePixelRatio;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, carte.width, carte.height);
+    ctx.setTransform(dpr * vue.zoom, 0, 0, dpr * vue.zoom, dpr * vue.x, dpr * vue.y);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.fillStyle = '#39413a';
+    ctx.fill(route, 'evenodd');
+    ctx.strokeStyle = '#777f78';
+    ctx.lineWidth = 1 / vue.zoom;
+    ctx.stroke(route);
+    ctx.strokeStyle = '#84958c';
+    ctx.lineWidth = 2 / vue.zoom;
+    ctx.stroke(axe);
+    const active = choisie();
+    for (const z of [...zones.filter(z => z !== active), active]) {
+      const [a, b] = bornes(z);
+      ctx.strokeStyle = z.desactive ? '#888' : z === active ? '#ff9759' : '#f5bc40';
+      ctx.lineWidth = (z === active ? 6 : 4) / vue.zoom;
+      ctx.stroke(trace(a, b));
     }
+    bornes(active).forEach((i, j) => {
+      ctx.beginPath();
+      ctx.arc(...points[i], 7 / vue.zoom, 0, 2 * Math.PI);
+      ctx.fillStyle = j === 0 ? '#56e389' : '#ff534d';
+      ctx.fill();
+      ctx.strokeStyle = '#101512';
+      ctx.lineWidth = 2 / vue.zoom;
+      ctx.stroke();
+    });
   }
+
+  function modePlacement(id) {
+    placement = id;
+    for (const borne of ['debut', 'fin']) {
+      el('placer-' + borne).setAttribute('aria-pressed', String(id === borne));
+    }
+    carte.style.cursor = id ? 'crosshair' : 'grab';
+  }
+
+  function position(ev) {
+    const r = carte.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  function surCarte(i) {
+    return { x: points[i][0] * vue.zoom + vue.x, y: points[i][1] * vue.zoom + vue.y };
+  }
+
+  function distance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function station(p) {
+    const x = (p.x - vue.x) / vue.zoom, y = (p.y - vue.y) / vue.zoom;
+    let i = 0, proche = Infinity;
+    points.forEach(([px, py], j) => {
+      const d = (x - px) ** 2 + (y - py) ** 2;
+      if (d < proche) { i = j; proche = d; }
+    });
+    return i;
+  }
+
+  function deplacer(id, i) {
+    const champ = el(id);
+    champ.value = Math.min(+champ.max, Math.round(i * piste.ds));
+    dessiner();
+  }
+
+  function zoomer(avant, apres, facteur) {
+    const zoom = Math.max(vue.minimum * .5, Math.min(vue.minimum * 80, vue.zoom * facteur));
+    vue.x = apres.x - (avant.x - vue.x) * zoom / vue.zoom;
+    vue.y = apres.y - (avant.y - vue.y) * zoom / vue.zoom;
+    vue.zoom = zoom;
+    dessiner();
+  }
+
+  function milieuPince() {
+    const [a, b] = doigts.values();
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, ecart: Math.max(1, distance(a, b)) };
+  }
+
+  carte.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    carte.setPointerCapture(ev.pointerId);
+    const p = position(ev);
+    doigts.set(ev.pointerId, p);
+    if (doigts.size > 1) {
+      geste = null;
+      pince = milieuPince();
+      return;
+    }
+    const [a, b] = bornes(choisie()).map(i => distance(surCarte(i), p));
+    const rayon = ev.pointerType === 'touch' ? 23 : 12;
+    const borne = !placement && Math.min(a, b) <= rayon ? (a <= b ? 'debut' : 'fin') : null;
+    geste = { origine: p, precedent: p, borne, rayon, bouge: false };
+  });
+
+  carte.addEventListener('pointermove', ev => {
+    if (!doigts.has(ev.pointerId)) return;
+    const p = position(ev);
+    doigts.set(ev.pointerId, p);
+    if (doigts.size > 1) {
+      const apres = milieuPince();
+      zoomer(pince, apres, apres.ecart / pince.ecart);
+      pince = apres;
+    } else if (geste) {
+      geste.bouge ||= distance(p, geste.origine) > 5;
+      if (!geste.bouge) return;
+      if (geste.borne) deplacer(geste.borne, station(p));
+      else {
+        vue.x += p.x - geste.precedent.x;
+        vue.y += p.y - geste.precedent.y;
+        dessiner();
+      }
+      geste.precedent = p;
+    }
+  });
+
+  function relacher(ev) {
+    doigts.delete(ev.pointerId);
+    pince = doigts.size > 1 ? milieuPince() : null;
+    if (ev.type === 'pointerup' && geste && !geste.bouge) {
+      const p = position(ev);
+      const i = station(p);
+      if (placement) {
+        deplacer(placement, i);
+        modePlacement(null);
+        tiroir(false);
+        el('etat').textContent = 'Borne placée. Enregistrez la zone pour conserver le réglage.';
+      } else if (distance(surCarte(i), p) <= geste.rayon) {
+        const k = zones.findIndex(z => {
+          const [a, b] = bornes(z);
+          return a <= b ? i >= a && i <= b : i >= a || i <= b;
+        });
+        if (geste.borne || k >= 0) {
+          if (!geste.borne && el('zone').selectedIndex !== k) {
+            el('zone').selectedIndex = k;
+            choisir();
+          }
+          tiroir(false);
+        }
+      }
+    }
+    geste = null;
+  }
+
+  carte.addEventListener('pointerup', relacher);
+  carte.addEventListener('pointercancel', relacher);
+  carte.addEventListener('wheel', ev => {
+    ev.preventDefault();
+    const p = position(ev);
+    zoomer(p, p, Math.exp(-ev.deltaY * .0015));
+  }, { passive: false });
 
   function garder(selection) {
     brouillons[def.id] = reprises;
@@ -80,17 +275,6 @@
     actualiser(selection);
   }
 
-  el('carte').onclick = ev => {
-    const p = new DOMPoint(ev.clientX,ev.clientY).matrixTransform(el('carte').getScreenCTM().inverse());
-    let station = 0, meilleur = Infinity;
-    points.forEach(([x,y], i) => {
-      const d = (x-p.x)**2 + (y-p.y)**2;
-      if (d < meilleur) { station = i; meilleur = d; }
-    });
-    const champ = el(document.querySelector('[name=borne]:checked').value);
-    champ.value = Math.min(+champ.max, Math.round(station * piste.ds));
-    dessiner();
-  };
   el('edition').onsubmit = ev => {
     ev.preventDefault();
     const z = choisie(), r = { debut: +el('debut').value, fin: +el('fin').value, vitesse: +el('vitesse').value };
@@ -138,10 +322,25 @@ freinagesIA: ${litteral(reprises, '')},
       telecharger('tracks.js', src, 'text/javascript');
     } catch (e) { el('etat').textContent = 'Export impossible · ' + e.message; }
   };
+  el('poign').onclick = () => { modePlacement(null); tiroir(!el('panel').classList.contains('replie')); };
+  el('cadrer').onclick = () => { cadrer(); dessiner(); };
+  for (const id of ['debut', 'fin']) {
+    el('placer-' + id).onclick = () => {
+      modePlacement(placement === id ? null : id);
+      if (placement) {
+        tiroir(true);
+        const message = id === 'debut' ? 'Touchez le début sur la piste' : 'Touchez la fin sur la piste';
+        el('poign').textContent = message;
+        el('etat').textContent = message;
+      }
+    };
+  }
+  window.addEventListener('resize', redimensionner);
   el('ajouter').onclick = () => actualiser(nouvelle());
   el('debut').oninput = el('fin').oninput = dessiner;
   el('zone').onchange = choisir;
   el('circuit').onchange = charger;
   el('circuit').replaceChildren(...TRACKS.map(t => new Option(t.name,t.id)));
   charger();
+  redimensionner();
 })();

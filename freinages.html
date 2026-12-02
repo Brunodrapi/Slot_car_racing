@@ -2,37 +2,74 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zones de freinage IA · GRIP recette</title>
+<link rel="icon" href="art/icone-32.png">
+<link rel="stylesheet" href="css/style.css?v=0.56.25">
+<link rel="stylesheet" href="css/editeur-carte.css?v=1">
 <style>
-*{box-sizing:border-box} body{margin:0;background:#171b19;color:#f4f0e2;font:16px system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:20px} header,section,fieldset{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-h1{font-size:1.55rem;margin:0 auto 0 0} a{color:#9fe2b3} button,input,select{font:inherit;background:#282f2a;color:inherit;border:1px solid #6e7971;padding:7px;border-radius:4px}
-button{cursor:pointer} button:disabled{opacity:.5} input{width:7em} input[type=radio]{width:auto} label{display:inline-flex;align-items:center;gap:6px}
-fieldset{border:0;padding:0;margin:12px 0} svg{width:100%;height:clamp(240px,48vh,540px);background:#101512;cursor:crosshair;margin:10px 0}
-polyline{fill:none;stroke-linecap:round;stroke-linejoin:round} #etat{min-height:1.5em;color:#a6e2b6} p{margin:10px 0}
+  #panel select { width: min(60%, 200px); }
+  #panel input[type="number"] { width: 90px; font-size: 16px; }
+  #edition { display: flex; flex-direction: column; gap: 8px; }
+  #edition .row2 button { min-width: 44px; }
+  #edition .valeurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #edition .valeurs label { flex-direction: column; align-items: stretch; gap: 4px; font-size: 13px; }
+  #panel .valeurs input { width: 100%; }
+  #edition button[aria-pressed="true"] { outline: 2px solid var(--accent); }
+  .barre-circuit, .barre-zone { display: flex; align-items: center; gap: 8px; }
+  .barre-circuit label, .barre-zone label { flex: 1; min-width: 0; }
+  #panel .barre-zone select { width: min(72%, 200px); }
+  #cadrer { min-width: 44px; font-size: 19px; }
+  @media (max-width: 860px) {
+    #panel select { font-size: 16px; }
+  }
 </style>
 </head>
-<body><main>
-<header><h1>Zones de freinage IA</h1><a href="lignes.html">Éditeur de lignes</a></header>
-<p>Les zones automatiques en jaune correspondent à la trajectoire de référence de la Porsche 911 GT3 R. Les zones exportées sont destinées aux IA du circuit.</p>
-<section><label>Circuit <select id="circuit"></select></label><label>Zone <select id="zone"></select></label><button id="ajouter">Nouvelle zone</button></section>
-<svg id="carte" viewBox="0 0 1000 500" role="img" aria-label="Circuit et zones de freinage"></svg>
-<fieldset><legend>Borne à placer sur la carte</legend>
-<label><input name="borne" type="radio" value="debut" checked>Début (vert)</label><label><input name="borne" type="radio" value="fin">Fin (rouge)</label></fieldset>
-<form id="edition"><section>
-<label>Début (m) <input id="debut" type="number" step="1" min="0" required></label>
-<label>Fin (m) <input id="fin" type="number" step="1" min="0" required></label>
-<label>Cible (km/h) <input id="vitesse" type="number" step="1" min="1" max="500" required></label>
-<button>Enregistrer la zone</button><button type="button" id="retirer">Désactiver</button>
-</section></form>
-<p id="etat" role="status"></p>
-<section>
-<button id="exporter-bloc">Télécharger le bloc du circuit</button>
-<button id="exporter">Télécharger tracks.js complet</button>
-</section>
-<p>Les brouillons restent dans ce navigateur. Transmettez le bloc du circuit sélectionné ou le fichier <code>tracks.js</code> complet pour intégrer les retouches à un prochain déploiement.</p>
-</main>
+<body>
+<div id="ed">
+  <canvas id="cv" aria-label="Carte du circuit et zones de freinage"></canvas>
+  <div id="panel" class="replie">
+    <div id="tete">
+      <button id="poign" aria-expanded="false">Réglages du freinage</button>
+      <h2>Zones de freinage IA</h2>
+      <div class="barre-circuit">
+        <label>Circuit <select id="circuit"></select></label>
+        <button id="cadrer" aria-label="Vue du circuit" title="Vue du circuit">⤢</button>
+      </div>
+    </div>
+    <div class="barre-zone">
+      <label>Zone <select id="zone"></select></label>
+      <button id="ajouter" aria-label="Ajouter une zone">Ajouter</button>
+    </div>
+    <form id="edition">
+      <div class="row2">
+        <button type="button" id="placer-debut" aria-pressed="false">🟢 Placer le début</button>
+        <button type="button" id="placer-fin" aria-pressed="false">🔴 Placer la fin</button>
+      </div>
+      <div class="valeurs">
+        <label>Début (m) <input id="debut" type="number" inputmode="numeric" step="1" min="0" required></label>
+        <label>Fin (m) <input id="fin" type="number" inputmode="numeric" step="1" min="0" required></label>
+        <label>Cible (km/h) <input id="vitesse" type="number" inputmode="numeric" step="1" min="1" max="500" required></label>
+      </div>
+      <div class="row2">
+        <button class="primary">Enregistrer la zone</button>
+        <button type="button" id="retirer">Désactiver</button>
+      </div>
+    </form>
+    <p id="etat" role="status"></p>
+    <h3>Exporter les retouches</h3>
+    <div class="row2">
+      <button id="exporter-bloc">Télécharger le bloc du circuit</button>
+      <button id="exporter">Télécharger tracks.js complet</button>
+    </div>
+    <p class="help">Enregistrez vos zones avant d’exporter. Les brouillons restent dans ce navigateur.</p>
+    <details>
+      <summary>Gestes sur la carte</summary>
+      <p class="help">Touchez une zone pour la choisir. Glissez ses bornes pour les déplacer. Pincez à deux doigts ou utilisez la molette pour zoomer.</p>
+    </details>
+    <a class="retour" href="lignes.html">← Lignes et panneaux</a>
+  </div>
+</div>
 <script src="js/util.js"></script>
 <script src="js/traces.js"></script>
 <script src="js/tracks.js"></script>
@@ -40,5 +77,5 @@ polyline{fill:none;stroke-linecap:round;stroke-linejoin:round} #etat{min-height:
 <script src="js/cars.js"></script>
 <script src="js/car.js"></script>
 <script src="js/fichier-tracks.js"></script>
-<script src="js/editeur-freinages.js?v=2"></script>
+<script src="js/editeur-freinages.js?v=3"></script>
 </body></html>
