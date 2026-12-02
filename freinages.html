@@ -15,9 +15,7 @@ polyline{fill:none;stroke-linecap:round;stroke-linejoin:round} #etat{min-height:
 </head>
 <body><main>
 <header><h1>Zones de freinage IA</h1><a href="lignes.html">Éditeur de lignes</a></header>
-<div id="acces"><p id="message" role="status">Connexion administrateur requise.</p>
-<button id="connexion">Se connecter avec Google</button></div>
-<template id="atelier"><p>Les zones automatiques en jaune correspondent à la trajectoire de référence de la Porsche 911 GT3 R. Les retouches s’appliquent aux IA du circuit.</p>
+<p>Les zones automatiques en jaune correspondent à la trajectoire de référence de la Porsche 911 GT3 R. Les zones exportées sont destinées aux IA du circuit.</p>
 <section><label>Circuit <select id="circuit"></select></label><label>Zone <select id="zone"></select></label><button id="ajouter">Nouvelle zone</button></section>
 <svg id="carte" viewBox="0 0 1000 500" role="img" aria-label="Circuit et zones de freinage"></svg>
 <fieldset><legend>Borne à placer sur la carte</legend>
@@ -30,37 +28,14 @@ polyline{fill:none;stroke-linecap:round;stroke-linejoin:round} #etat{min-height:
 </section></form>
 <p id="etat" role="status"></p>
 <button id="exporter">Télécharger tracks.js</button>
-<p>Enregistrer conserve le brouillon dans ce navigateur. Pour appliquer les retouches au jeu, intégrer le fichier téléchargé dans <code>js/</code>, puis régénérer les données des circuits Godot avant publication.</p>
-</template></main>
-<script src="js/util.js"></script><script src="js/traces.js"></script><script src="js/tracks.js"></script><script src="js/track.js"></script><script src="js/cars.js"></script><script src="js/car.js"></script><script src="js/fichier-tracks.js"></script><script src="js/mondial.js"></script>
-<script>
-(async () => {
-  const compte = new Mondial();
-  const message = document.getElementById('message');
-  document.getElementById('connexion').onclick = () => compte.entrer();
-  if (!compte.connecte()) return;
-  let url;
-  try {
-    const reponse = await fetch(MONDIAL_URL + '/functions/v1/editeur-freinages', {
-      headers: { apikey: MONDIAL_KEY, Authorization: 'Bearer ' + compte.session.token },
-      cache: 'no-store'
-    });
-    if (!reponse.ok) {
-      message.textContent = reponse.status === 403 ? 'Accès réservé aux administrateurs.' :
-        reponse.status === 401 ? 'Session expirée. Reconnectez-vous.' : 'Éditeur indisponible.';
-      return;
-    }
-    const modele = document.getElementById('atelier');
-    const panneau = document.createElement('div');
-    panneau.hidden = true;
-    panneau.append(modele.content.cloneNode(true));
-    modele.after(panneau);
-    url = URL.createObjectURL(await reponse.blob());
-    await import(url);
-    panneau.hidden = false;
-    document.getElementById('acces').remove();
-  } catch { message.textContent = 'Chargement impossible. Rechargez la page pour réessayer.'; }
-  finally { if (url) URL.revokeObjectURL(url); }
-})();
-</script>
+<p>Les brouillons restent dans ce navigateur. Téléchargez et transmettez le fichier <code>tracks.js</code> pour intégrer les retouches à un prochain déploiement.</p>
+</main>
+<script src="js/util.js"></script>
+<script src="js/traces.js"></script>
+<script src="js/tracks.js"></script>
+<script src="js/track.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/car.js"></script>
+<script src="js/fichier-tracks.js"></script>
+<script src="js/editeur-freinages.js"></script>
 </body></html>

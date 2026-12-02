@@ -1,4 +1,0 @@
-[functions.editeur-freinages]
-# La fonction valide le jeton via Auth et vérifie le rôle avant de servir le module.
-verify_jwt = false
-static_files = ["./functions/editeur-freinages/atelier.js"]
