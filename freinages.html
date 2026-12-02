@@ -27,8 +27,11 @@ polyline{fill:none;stroke-linecap:round;stroke-linejoin:round} #etat{min-height:
 <button>Enregistrer la zone</button><button type="button" id="retirer">Désactiver</button>
 </section></form>
 <p id="etat" role="status"></p>
-<button id="exporter">Télécharger tracks.js</button>
-<p>Les brouillons restent dans ce navigateur. Téléchargez et transmettez le fichier <code>tracks.js</code> pour intégrer les retouches à un prochain déploiement.</p>
+<section>
+<button id="exporter-bloc">Télécharger le bloc du circuit</button>
+<button id="exporter">Télécharger tracks.js complet</button>
+</section>
+<p>Les brouillons restent dans ce navigateur. Transmettez le bloc du circuit sélectionné ou le fichier <code>tracks.js</code> complet pour intégrer les retouches à un prochain déploiement.</p>
 </main>
 <script src="js/util.js"></script>
 <script src="js/traces.js"></script>
@@ -37,5 +40,5 @@ polyline{fill:none;stroke-linecap:round;stroke-linejoin:round} #etat{min-height:
 <script src="js/cars.js"></script>
 <script src="js/car.js"></script>
 <script src="js/fichier-tracks.js"></script>
-<script src="js/editeur-freinages.js"></script>
+<script src="js/editeur-freinages.js?v=2"></script>
 </body></html>

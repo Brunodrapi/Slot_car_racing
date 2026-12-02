@@ -113,16 +113,29 @@
       garder(auto.find(a => Math.abs(a.debut - z.origine) < piste.ds / 2));
     }
   };
+  function telecharger(nom, contenu, type) {
+    const lien = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([contenu], { type }));
+    lien.href = url;
+    lien.download = nom;
+    lien.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  el('exporter-bloc').onclick = () => {
+    const bloc = `// Circuit : ${def.id}
+freinagesIA: ${litteral(reprises, '')},
+`;
+    telecharger(`freinages-${def.id}.txt`, bloc, 'text/plain;charset=utf-8');
+  };
+
   el('exporter').onclick = async () => {
     try {
       const reponse = await fetch('js/tracks.js', { cache: 'no-store' });
       if (!reponse.ok) throw Error(reponse.status);
       let src = await reponse.text();
       for (const [id, liste] of Object.entries(brouillons)) src = poserValeurs(src, id, { freinagesIA: liste.length ? liste : null });
-      const lien = document.createElement('a');
-      lien.href = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
-      lien.download = 'tracks.js'; lien.click();
-      setTimeout(() => URL.revokeObjectURL(lien.href), 5000);
+      telecharger('tracks.js', src, 'text/javascript');
     } catch (e) { el('etat').textContent = 'Export impossible · ' + e.message; }
   };
   el('ajouter').onclick = () => actualiser(nouvelle());
