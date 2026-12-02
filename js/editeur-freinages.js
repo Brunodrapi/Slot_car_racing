@@ -171,6 +171,7 @@
   function reprendreChamps() {
     const z = choisie();
     const r = { debut: +el('debut').value, fin: +el('fin').value, vitesse: +el('vitesse').value };
+    if (z.desactive) r.desactive = true;
     if (auto.includes(z) || z.origine != null) {
       r.origine = z.origine ?? z.debut;
       r.finOrigine = z.finOrigine ?? z.fin;
@@ -179,15 +180,10 @@
   }
 
   function limiteEssai(s, liste) {
-    // Mêmes bornes et unités que ZonesFreinage.prepare dans Godot.
-    const station = piste.idx(s) * piste.ds;
-    const contient = (a, b) => piste.wrap(station - a) < piste.wrap(b - a);
-    let limite = -1;
+    let limite = Infinity;
     for (const z of liste) {
-      if (limite < 0 && z.origine != null && contient(z.origine, z.finOrigine)) limite = Infinity;
-      if (!z.desactive && contient(z.debut, z.fin)) {
-        const vitesse = z.vitesse / 3.6;
-        limite = limite < 0 ? vitesse : Math.min(limite, vitesse);
+      if (piste.wrap(s - z.debut) < piste.wrap(z.fin - z.debut)) {
+        limite = Math.min(limite, z.vitesse / 3.6);
       }
     }
     return limite;
@@ -209,11 +205,9 @@
     fermerEssai();
     modePlacement(null);
     const choisieAvant = choisie();
-    const zonesEssai = reprises.filter(r => r !== choisieAvant);
     const modifie = ['debut', 'fin', 'vitesse'].some(id => z[id] !== Math.round(choisieAvant[id]));
-    if (modifie || !auto.includes(choisieAvant)) {
-      zonesEssai.push(modifie ? z : choisieAvant);
-    }
+    const zonesEssai = zones.map(zone => zone === choisieAvant && modifie ? z : zone)
+      .filter(zone => !zone.desactive);
     const model = modelById(el('essai-voiture').value);
     const car = new Car(piste, model, {});
     car.aiDriven = true;
@@ -255,7 +249,9 @@
       c.steer([], pasSimulation, true);
       const gaz = aiThrottle(c, [], pasSimulation, s.options);
       s.temps += pasSimulation;
-      c.update(pasSimulation, gaz, s.temps);
+      // L'IA peut lever le pied en glisse. Seule une cible active commande la pédale de frein.
+      const limite = s.options.freinageManuel(c.s);
+      c.update(pasSimulation, gaz, s.temps, { brake: Number(c.v > limite), engineBrake: 0 });
       s.distance += piste.diff(avant, c.s);
       s.reste -= pasSimulation;
       if (s.distance >= s.avant && s.distance < s.avant + s.longueur) {
