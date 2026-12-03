@@ -213,7 +213,7 @@
     essai = {
       car, avant, longueur, fin: avant + longueur + apres,
       zonesEssai, options: { ...DIFFICULTY.hard, zonesEditees: true },
-      distance: 0, temps: 0, reste: 0, trace: [[car.x, car.y]], echantillon: 0,
+      relanceZone: false, distance: 0, temps: 0, reste: 0, trace: [[car.x, car.y]], echantillon: 0,
     };
     el('essai-hud').hidden = false;
     el('essai-rejouer').hidden = true;
@@ -242,8 +242,10 @@
       const gaz = aiThrottle(c, [], pasSimulation, s.options);
       s.temps += pasSimulation;
       const dansZone = s.zonesEssai.some(z => piste.wrap(c.s - z.debut) < piste.wrap(z.fin - z.debut));
-      c.update(pasSimulation, !dansZone && gaz, s.temps, dansZone ? null : { brake: 0, engineBrake: 0 });
-      if (!dansZone) c.offT = 0;
+      s.relanceZone = dansZone && (s.relanceZone || c.v <= 1);
+      const leveEnZone = dansZone && !s.relanceZone;
+      c.update(pasSimulation, !leveEnZone && gaz, s.temps, leveEnZone ? null : { brake: 0, engineBrake: 0 });
+      if (!leveEnZone) c.offT = 0;
       s.distance += piste.diff(avant, c.s);
       s.reste -= pasSimulation;
       if (s.distance >= s.avant && s.distance < s.avant + s.longueur) {
