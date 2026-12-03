@@ -600,9 +600,7 @@ static func aiThrottle(car: Voiture, cars_: Array, dt_: float, opts: Dictionary,
 		var allow: float = c.vmax * minf(1, (1.0 if paceBase == null else paceBase + car.skill * opts.paceSpread) + rubber)
 		var maxD := v * v / (2 * brake) + 40
 		var d := 0
-		var manuel := -1.0 if T.freinagesIA.is_empty() else float(T.freinagesIA[T.idx(car.s)])
-		if manuel >= 0: allow = minf(allow, manuel)
-		while manuel < 0 and d < maxD:
+		while T.freinagesIA.is_empty() and d < maxD:
 			var k := absf(T.curvAtLat(car.s + d, car.lat) if d < 6 else T.lineCurv(car.s + d, car.selS))
 			if k >= 1e-4:
 				var vc := car.cornerSpeed(k) * margin
@@ -772,11 +770,11 @@ func guide(car: Voiture = null) -> Dictionary:
 	if not track.freinagesIA.is_empty():
 		# Sur les circuits édités, tracer les bornes réellement utilisées par les voitures.
 		for q in N:
-			var cible: float = track.freinagesIA[track.idx(s0 + q * pas)]
-			G.etats[q] = GUIDE_GAZ if is_inf(cible) else GUIDE_LEVE
+			var active := track.freinagesIA[track.idx(s0 + q * pas)] != 0
+			G.etats[q] = GUIDE_LEVE if active else GUIDE_GAZ
 		G.s0 = s0
-		var ici: float = track.freinagesIA[track.idx(car.s)]
-		G.maintenant = GUIDE_GAZ if is_inf(ici) or car.v <= ici else GUIDE_LEVE
+		var ici := track.freinagesIA[track.idx(car.s)] != 0
+		G.maintenant = GUIDE_LEVE if ici else GUIDE_GAZ
 		G.zone = G.maintenant
 		return G
 	var cible: PackedFloat32Array = G.cibles

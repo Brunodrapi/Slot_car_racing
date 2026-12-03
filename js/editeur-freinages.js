@@ -11,6 +11,8 @@
   let geste, pince, placement, route, axe, essai;
   let brouillons = {};
   try { brouillons = JSON.parse(localStorage.getItem(cle)) || {}; } catch (_) {}
+  const sansCible = liste => liste.map(({ vitesse, ...zone }) => zone);
+  for (const id of Object.keys(brouillons)) brouillons[id] = sansCible(brouillons[id]);
   let def, piste, points, auto, reprises, zones;
 
   function duProfil(v) {
@@ -19,7 +21,7 @@
       if (v[(i + 1) % n] >= v[i] || v[i] < v[(i + n - 1) % n]) continue;
       let j = (i + 1) % n;
       while (v[(j + 1) % n] < v[j]) j = (j + 1) % n;
-      if (v[i] - v[j] >= 1) liste.push({ debut: i * piste.ds, fin: j * piste.ds, vitesse: Math.round(v[j] * 3.6) });
+      if (v[i] - v[j] >= 1) liste.push({ debut: i * piste.ds, fin: j * piste.ds });
     }
     return liste;
   }
@@ -29,7 +31,7 @@
     def = TRACKS.find(t => t.id === el('circuit').value);
     piste = new Track(def, CATEGORIES[0].roadScale);
     auto = duProfil(speedProfile(piste, modelById('porsche991gt3r'), 'racing', .98));
-    reprises = [...(brouillons[def.id] || def.freinagesIA || [])];
+    reprises = sansCible(brouillons[def.id] || def.freinagesIA || []);
     points = Array.from(piste.xs, (x, i) => [x, piste.ys[i]]);
     route = new Path2D();
     for (const cote of [1, -1]) {
@@ -61,12 +63,12 @@
     choisir();
   }
 
-  function nouvelle() { return { debut: 0, fin: 50, vitesse: 80 }; }
+  function nouvelle() { return { debut: 0, fin: 50 }; }
   function choisie() { return zones[el('zone').selectedIndex]; }
   function choisir() {
     fermerEssai();
     const z = choisie();
-    for (const id of ['debut', 'fin', 'vitesse']) el(id).value = Math.round(z[id]);
+    for (const id of ['debut', 'fin']) el(id).value = Math.round(z[id]);
     el('retirer').textContent = auto.includes(z) ? 'Désactiver' : z.origine != null ? 'Rétablir la zone auto' : 'Supprimer';
     dessiner();
   }
@@ -170,23 +172,13 @@
 
   function reprendreChamps() {
     const z = choisie();
-    const r = { debut: +el('debut').value, fin: +el('fin').value, vitesse: +el('vitesse').value };
+    const r = { debut: +el('debut').value, fin: +el('fin').value };
     if (z.desactive) r.desactive = true;
     if (auto.includes(z) || z.origine != null) {
       r.origine = z.origine ?? z.debut;
       r.finOrigine = z.finOrigine ?? z.fin;
     }
     return r;
-  }
-
-  function limiteEssai(s, liste) {
-    let limite = Infinity;
-    for (const z of liste) {
-      if (piste.wrap(s - z.debut) < piste.wrap(z.fin - z.debut)) {
-        limite = Math.min(limite, z.vitesse / 3.6);
-      }
-    }
-    return limite;
   }
 
   function fermerEssai() {
@@ -205,7 +197,7 @@
     fermerEssai();
     modePlacement(null);
     const choisieAvant = choisie();
-    const modifie = ['debut', 'fin', 'vitesse'].some(id => z[id] !== Math.round(choisieAvant[id]));
+    const modifie = ['debut', 'fin'].some(id => z[id] !== Math.round(choisieAvant[id]));
     const zonesEssai = zones.map(zone => zone === choisieAvant && modifie ? z : zone)
       .filter(zone => !zone.desactive);
     const model = modelById(el('essai-voiture').value);
@@ -220,7 +212,7 @@
     car.place(depart, piste.lineLat('racing', depart), profil[piste.idx(depart)]);
     essai = {
       car, avant, longueur, fin: avant + longueur + apres,
-      options: { ...DIFFICULTY.hard, freinageManuel: s => limiteEssai(s, zonesEssai) },
+      zonesEssai, options: { ...DIFFICULTY.hard, zonesEditees: true },
       distance: 0, temps: 0, reste: 0, trace: [[car.x, car.y]], echantillon: 0,
     };
     el('essai-hud').hidden = false;
@@ -249,9 +241,9 @@
       c.steer([], pasSimulation, true);
       const gaz = aiThrottle(c, [], pasSimulation, s.options);
       s.temps += pasSimulation;
-      // L'IA peut lever le pied en glisse. Seule une cible active commande la pédale de frein.
-      const limite = s.options.freinageManuel(c.s);
-      c.update(pasSimulation, gaz, s.temps, { brake: Number(c.v > limite), engineBrake: 0 });
+      const dansZone = s.zonesEssai.some(z => piste.wrap(c.s - z.debut) < piste.wrap(z.fin - z.debut));
+      c.update(pasSimulation, !dansZone && gaz, s.temps, dansZone ? null : { brake: 0, engineBrake: 0 });
+      if (!dansZone) c.offT = 0;
       s.distance += piste.diff(avant, c.s);
       s.reste -= pasSimulation;
       if (s.distance >= s.avant && s.distance < s.avant + s.longueur) {

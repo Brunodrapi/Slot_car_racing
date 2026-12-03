@@ -14,7 +14,7 @@ def tester(page):
         Car.prototype.update = function (...args) {
             const station = this.s;
             update.apply(this, args);
-            mesures.push({station, frein: this.braking});
+            mesures.push({station, frein: this.braking, gaz: this.throttle, leve: this.offT});
         };
     }""")
 
@@ -43,7 +43,15 @@ def tester(page):
     def dans_le_virage(mesure):
         return debut + 1 <= mesure["station"] < fin - 1
 
-    assert any(m["frein"] and dans_le_virage(m) for m in simuler())
+    passage = [m for m in simuler() if dans_le_virage(m)]
+    assert passage and all(m["gaz"] == 0 for m in passage)
+    assert any(m["frein"] and m["leve"] >= .1 for m in passage)
+    nouvelle_fin = debut + 20
+    page.fill("#fin", str(nouvelle_fin))
+    essai_court = simuler()
+    apres = [m for m in essai_court if nouvelle_fin + 1 <= m["station"] < fin - 1]
+    assert apres and not any(m["frein"] for m in apres)
+    page.fill("#fin", str(fin))
     for i, nom in enumerate(page.locator("#zone option").all_text_contents()):
         if nom.startswith("Auto"):
             page.select_option("#zone", index=i)
@@ -52,7 +60,8 @@ def tester(page):
     mesures = simuler()
     assert any(dans_le_virage(m) for m in mesures)
     assert not any(m["frein"] for m in mesures)
-    page.fill("#vitesse", "35")
+    assert page.locator("#vitesse").count() == 0
+    page.fill("#fin", str(fin - 5))
     assert not any(m["frein"] for m in simuler())
     page.locator("#edition .primary").click()
     assert page.locator("#zone option:checked").inner_text().startswith("Désactivée")
@@ -64,6 +73,6 @@ with sync_playwright() as pw:
     navigateur = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
     page = navigateur.new_page(**pw.devices["iPhone SE"])
     base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8237"
-    page.goto(base.rstrip("/") + "/freinages.html?v=5")
+    page.goto(base.rstrip("/") + "/freinages.html?v=6")
     tester(page)
     print("Castellet : freinage actif, désactivation, retouche et rétablissement vérifiés.")

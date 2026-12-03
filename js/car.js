@@ -1492,9 +1492,7 @@ function aiThrottle(car, cars, dt, opts) {
     const v = Math.max(0, car.v);
     let allow = c.vmax * Math.min(1, (opts.paceBase == null ? 1 : opts.paceBase + car.skill * opts.paceSpread) + (opts.rubber || 0));
     const maxD = v * v / (2 * brake) + 40;
-    const manuel = opts.freinageManuel?.(car.s) ?? -1;
-    if (manuel >= 0) allow = Math.min(allow, manuel);
-    for (let d = 0; manuel < 0 && d < maxD; d += 3) {
+    for (let d = 0; !opts.zonesEditees && d < maxD; d += 3) {
       const k = Math.abs(d < 6 ? T.curvAtLat(car.s + d, car.lat) : T.lineCurv(car.s + d, car.selS));
       if (k < 1e-4) continue;
       const vc = car.cornerSpeed(k) * margin;

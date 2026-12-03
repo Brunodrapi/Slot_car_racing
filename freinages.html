@@ -12,7 +12,7 @@
   #panel input[type="number"] { width: 90px; font-size: 16px; }
   #edition { display: flex; flex-direction: column; gap: 8px; }
   #edition .row2 button { min-width: 44px; }
-  #edition .valeurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #edition .valeurs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #edition .valeurs label { flex-direction: column; align-items: stretch; gap: 4px; font-size: 13px; }
   #panel .valeurs input { width: 100%; }
   #edition button[aria-pressed="true"] { outline: 2px solid var(--accent); }
@@ -61,13 +61,13 @@
       <div class="valeurs">
         <label>Début (m) <input id="debut" type="number" inputmode="numeric" step="1" min="0" required></label>
         <label>Fin (m) <input id="fin" type="number" inputmode="numeric" step="1" min="0" required></label>
-        <label>Cible (km/h) <input id="vitesse" type="number" inputmode="numeric" step="1" min="1" max="500" required></label>
       </div>
       <div class="row2">
         <button class="primary">Enregistrer la zone</button>
         <button type="button" id="retirer">Désactiver</button>
       </div>
     </form>
+    <p class="help">Au début de la zone, l’IA lâche les gaz. À la fin, elle peut accélérer à nouveau.</p>
     <label>Voiture d’essai <select id="essai-voiture"></select></label>
     <div class="row2"><button id="essayer">Simuler le virage</button></div>
     <p id="etat" role="status"></p>
@@ -89,8 +89,8 @@
 <script src="js/tracks.js"></script>
 <script src="js/track.js"></script>
 <script src="js/cars.js"></script>
-<script src="js/car.js?v=freinage"></script>
+<script src="js/car.js?v=zones6"></script>
 <script src="js/fichier-tracks.js"></script>
 <script src="js/race.js"></script>
-<script src="js/editeur-freinages.js?v=5"></script>
+<script src="js/editeur-freinages.js?v=6"></script>
 </body></html>

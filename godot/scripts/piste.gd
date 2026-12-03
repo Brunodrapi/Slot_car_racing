@@ -12,7 +12,7 @@ var nom: String
 var n: int
 var ds: float
 var length: float
-var freinagesIA := PackedFloat32Array()
+var freinagesIA := PackedByteArray()
 var halfWidth: float
 var barrierCell: float
 
