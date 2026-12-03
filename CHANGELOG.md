@@ -9,7 +9,7 @@ journal du jeu web (`tools/bump.js`, et le message des publications en prod, `to
 pour l'historique.
 
 ## 0.57.9
-- À Spa et au Mans, le fantôme et les adversaires peuvent repartir si le frein moteur les ralentit presque jusqu’à l’arrêt dans une zone de freinage.
+- À Spa et au Mans, les zones de freinage du fantôme et des adversaires utilisent à nouveau leur vitesse cible.
 
 ## 0.57.8
 - La prod passe sur la version Godot : grip-game.github.io et itch.io ouvrent le nouveau jeu ; le jeu web hors ligne laisse la place tout seul (son cache s'efface, la page se recharge sur la version Godot).

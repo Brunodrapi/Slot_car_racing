@@ -201,7 +201,6 @@ var lapSale := false
 var bestLap := -1.0
 var lapStart := 0.0
 var throttle := 0.0
-var relanceZone := false
 var offT := 0.0
 var braking := false
 
@@ -358,7 +357,6 @@ func place(s0: float, lat0: float, v0: float) -> void:
 	var T := track
 	var P := T.pos2(s0, lat0)
 	s = T.wrap_(s0); lat = lat0; x = P[0]; y = P[1]; th = T.headingAt(s0)
-	relanceZone = false
 	v = v0; vl = 0; w = 0; delta = 0; beta = 0; usage = 0; slide = 0; ressenti = 0; Ff = 0; Fr = 0
 	selS = sel; selV = 0; accroche = true; aimantF = 0; ecartAv = NAN
 	patine = 0; patineFx = 0; glisseArr = 0
@@ -554,16 +552,14 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 			pitState = "voie"
 			pitAsk = false
 			pitServi = true
-	var zonesEditees := aiDriven and not finished and not abandon and not inPit and not T.freinagesIA.is_empty()
-	var dansZone := zonesEditees and T.freinagesIA[T.idx(s)] != 0
-	# Une voiture presque arrêtée ne peut plus atteindre la borne de fin sur son élan.
-	relanceZone = dansZone and (relanceZone or v <= 1.0)
-	var leveEnZone := dansZone and not relanceZone
-	if engineStopped or leveEnZone: thr = 0
+	var cible := -1.0
+	if aiDriven and not finished and not abandon and not inPit and not T.freinagesIA.is_empty():
+		cible = T.freinagesIA[T.idx(s)]
+	if engineStopped or (cible >= 0 and v > cible): thr = 0
 	thr = Piste.clamp_(thr, 0, 1)
 	throttle = thr
-	offT = 0.0 if thr != 0.0 or (zonesEditees and not leveEnZone) else offT + dt
-	braking = v > 2 and thr == 0.0 and offT > 0.05
+	offT = 0.0 if thr != 0.0 else offT + dt
+	braking = v > 2 and (v > cible if cible >= 0 else thr == 0.0 and offT > 0.05)
 	var hwLs := T.hwLeftAt(s)
 	var hwRs := T.hwRightAt(s)
 	var kb := T.kerbAt(s)
@@ -636,6 +632,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var dmg := damageFactor()
 	var vmax := c.vmax * dmg * (1.05 if draft else 1.0)
 	var accDem := thr * c.accel * c.driveFactor(maxf(0, v)) * dmg * maxf(0, 1 - pow(maxf(0, v) / vmax, 2.5)) * (1.08 if draft else 1.0) if thr != 0.0 else 0.0
+	if cible >= 0: brakeFrac = 1.0 if braking else 0.0
 	var transfert: float = PHYS_liftOff * brakeFrac * Piste.clamp_(freinRatio if freinRatio != 0.0 else 1.0, FREIN_MIN, FREIN_MAX)
 	var gF := base * cliffF * (1 + transfert * TRANSFERT_AV)
 	var gArrBrut := base * c.rearBias * (1 - transfert)
