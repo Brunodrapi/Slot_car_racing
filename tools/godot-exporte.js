@@ -231,6 +231,7 @@ for (const { def, T, projecteurs } of circuits) {
     // les tunnels (track.tunnels) : premier point et nombre de points couverts — la nuit y tombe
     tunnels: (T.tunnels || []).map((t) => [t.from, t.n]),
     lumiereTunnel: def.lumiereTunnel,
+    freinagesIA: def.freinagesIA,
   }) + '\n');
   console.log(T.id.padEnd(12), T.name.padEnd(22), T.n, 'points,', T.barriers.length, 'protections,', T.crossings.length, 'croisement(s),', projecteurs.length, 'projecteurs,', T.laps, 'tours');
 }

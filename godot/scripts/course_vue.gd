@@ -180,7 +180,7 @@ func _depart() -> void:
 	var regler := reglageDemande and enLigne == null
 	var n := int(R.adversaires) if R.mode == "race" and not regler else 1
 	# Le moteur C++ quand il est là (ordinateur, téléphone) ; sinon Course, en GDScript (web).
-	var classe = CourseNative if programme.is_empty() and CourseNative.disponible() and App.reglages.get("natif", true) else Course
+	var classe = CourseNative if piste.freinagesIA.is_empty() and programme.is_empty() and CourseNative.disponible() and App.reglages.get("natif", true) else Course
 	if enLigne != null:
 		course = _courseEnLigne(modele, cat, h)
 	else: course = classe.new(piste, {

@@ -552,11 +552,14 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 			pitState = "voie"
 			pitAsk = false
 			pitServi = true
-	if engineStopped: thr = 0
+	var cible := -1.0
+	if aiDriven and not finished and not abandon and not inPit and not T.freinagesIA.is_empty():
+		cible = T.freinagesIA[T.idx(s)]
+	if engineStopped or (cible >= 0 and v > cible): thr = 0
 	thr = Piste.clamp_(thr, 0, 1)
 	throttle = thr
 	offT = 0.0 if thr != 0.0 else offT + dt
-	braking = thr == 0.0 and offT > 0.05 and v > 2
+	braking = v > 2 and (v > cible if cible >= 0 else thr == 0.0 and offT > 0.05)
 	var hwLs := T.hwLeftAt(s)
 	var hwRs := T.hwRightAt(s)
 	var kb := T.kerbAt(s)
@@ -629,6 +632,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var dmg := damageFactor()
 	var vmax := c.vmax * dmg * (1.05 if draft else 1.0)
 	var accDem := thr * c.accel * c.driveFactor(maxf(0, v)) * dmg * maxf(0, 1 - pow(maxf(0, v) / vmax, 2.5)) * (1.08 if draft else 1.0) if thr != 0.0 else 0.0
+	if cible >= 0: brakeFrac = 1.0 if braking else 0.0
 	var transfert: float = PHYS_liftOff * brakeFrac * Piste.clamp_(freinRatio if freinRatio != 0.0 else 1.0, FREIN_MIN, FREIN_MAX)
 	var gF := base * cliffF * (1 + transfert * TRANSFERT_AV)
 	var gArrBrut := base * c.rearBias * (1 - transfert)

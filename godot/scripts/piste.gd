@@ -12,6 +12,7 @@ var nom: String
 var n: int
 var ds: float
 var length: float
+var freinagesIA := PackedFloat32Array()
 var halfWidth: float
 var barrierCell: float
 
@@ -107,6 +108,7 @@ static func charge(chemin: String) -> Piste:
 		p.plaques.append({ gravier = pl[o] == 1, bbox = [pl[o + 2], pl[o + 3], pl[o + 4], pl[o + 5]], poly = pl.slice(o + 6, o + 6 + nb * 2) })
 		o += 6 + nb * 2
 	p._chargeBarrieres(lit.call("barrieres"), (meta.barriere.champs as Array).size())
+	p.freinagesIA = ZonesFreinage.prepare(p, meta.get("freinagesIA", []))
 	return p
 
 

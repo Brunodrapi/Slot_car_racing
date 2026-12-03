@@ -600,7 +600,9 @@ static func aiThrottle(car: Voiture, cars_: Array, dt_: float, opts: Dictionary,
 		var allow: float = c.vmax * minf(1, (1.0 if paceBase == null else paceBase + car.skill * opts.paceSpread) + rubber)
 		var maxD := v * v / (2 * brake) + 40
 		var d := 0
-		while d < maxD:
+		var manuel := -1.0 if T.freinagesIA.is_empty() else float(T.freinagesIA[T.idx(car.s)])
+		if manuel >= 0: allow = minf(allow, manuel)
+		while manuel < 0 and d < maxD:
 			var k := absf(T.curvAtLat(car.s + d, car.lat) if d < 6 else T.lineCurv(car.s + d, car.selS))
 			if k >= 1e-4:
 				var vc := car.cornerSpeed(k) * margin
