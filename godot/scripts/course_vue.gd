@@ -789,5 +789,5 @@ class GuideVue extends Node2D:
 		# La consigne qui s'affiche au tableau de bord, avec un quart de seconde de patience.
 		var t := Time.get_ticks_msec()
 		if G.zone != vu: vu = G.zone; depuis = t
-		if G.zone > etat or t - depuis > 250: etat = G.zone
+		if not T.freinagesIA.is_empty() or G.zone > etat or t - depuis > 250: etat = G.zone
 		jeu.hud.consigne = etat

@@ -760,7 +760,7 @@ func _limiteGuide(s: float, sel: float) -> float:
 func guide(car: Voiture = null) -> Dictionary:
 	if car == null: car = player
 	var c := car.cls
-	var pas: int = GUIDE.pas
+	var pas: int = GUIDE.pas if track.freinagesIA.is_empty() else 1
 	var N := roundi(GUIDE.portee / float(pas))
 	var b: float = c.brake * GUIDE.frein
 	if _guide.is_empty():
@@ -769,6 +769,16 @@ func guide(car: Voiture = null) -> Dictionary:
 		_guide = { pas = pas, n = N, s0 = 0.0, maintenant = GUIDE_GAZ, zone = GUIDE_GAZ, cibles = z, passages = z.duplicate(), etats = e, brut = e.duplicate() }
 	var G := _guide
 	var s0 := floorf(car.s / pas) * pas
+	if not track.freinagesIA.is_empty():
+		# Sur les circuits édités, tracer les bornes réellement utilisées par les voitures.
+		for q in N:
+			var cible: float = track.freinagesIA[track.idx(s0 + q * pas)]
+			G.etats[q] = GUIDE_GAZ if is_inf(cible) else GUIDE_LEVE
+		G.s0 = s0
+		var ici: float = track.freinagesIA[track.idx(car.s)]
+		G.maintenant = GUIDE_GAZ if is_inf(ici) or car.v <= ici else GUIDE_LEVE
+		G.zone = G.maintenant
+		return G
 	var cible: PackedFloat32Array = G.cibles
 	var vc: PackedFloat32Array = G.passages
 	var brut: PackedByteArray = G.brut
