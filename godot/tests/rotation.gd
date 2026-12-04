@@ -1,5 +1,6 @@
-## Le téléphone qu'on tourne : debout, l'écran du téléphone ; couché, celui de l'ordinateur ; remis debout, de
-## nouveau celui du téléphone (avant, on restait sur celui de l'ordinateur).
+## La tablette qu'on tourne : debout, l'écran du téléphone ; couché, celui de l'ordinateur ; remis debout, de
+## nouveau celui du téléphone (avant, on restait sur celui de l'ordinateur). Un téléphone, lui, reste debout
+## (GRIP_TELEPHONE=1, tests/debout.tscn).
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 390x844 tests/rotation.tscn
 extends Node
 

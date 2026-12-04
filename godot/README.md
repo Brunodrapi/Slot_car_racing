@@ -640,6 +640,18 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
 - **Le canal.** Les tables sont celles de la recette du jeu web (`grip/canal`). Une version vendue
   prendra « prod ».
 
+## Le téléphone reste debout
+
+Depuis la 0.57.10 (Bruno : « sur téléphone, je ne voudrais pas qu'on puisse passer en paysage, mais qu'on
+reste en portrait »), un téléphone — tactile, le petit côté de l'écran sous 600 points CSS — ne passe plus
+aux écrans de l'ordinateur quand on le couche : `scripts/ui/debout.gd` recouvre le jeu d'un écran « Remets
+ton téléphone debout », l'écran du jeu n'est pas refait, et en course la pause s'ouvre (elle reste ouverte
+une fois le téléphone redressé). Couché se lit sur l'orientation de l'écran (`screen.orientation`), pas
+sur la taille de la fenêtre, que le clavier rétrécit. Un navigateur ne laisse pas verrouiller
+l'orientation — Safari jamais ; Chrome sur Android en plein écran ou dans l'application installée, et le
+jeu le lui demande (`Debout.verrouille`). Les tablettes tournent toujours (`tests/rotation.tscn`).
+`tests/debout.tscn` (GRIP_TELEPHONE=1) vérifie l'accueil, le paddock, le salon et la course.
+
 ## La prod
 
 Depuis la 0.57.8 (« Passer la prod sur Godot », Bruno, 30 novembre 2026), grip-game.github.io est la
