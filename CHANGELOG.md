@@ -9,7 +9,7 @@ journal du jeu web (`tools/bump.js`, et le message des publications en prod, `to
 pour l'historique.
 
 ## 0.57.13
-- Monza : la zone de freinage de l'IA avant la variante (1 024–1 110 m) commence plus tôt et descend à 80 km/h ; plus aucune voiture ne se coince contre le mur après la Lesmo.
+- Monza : la zone de freinage de l'IA de 1 024 à 1 110 m commence plus tôt et descend à 80 km/h ; plus aucune voiture ne se coince contre le mur vers 1 350 m.
 
 ## 0.57.12
 - Au Mans et à Monza, les zones de freinage de l'IA reprises dans l'éditeur (freinages.html) : au Mans, des vitesses revues et trois nouvelles zones, dont une active ; à Monza, les premières zones, quatre actives et cinq désactivées.
