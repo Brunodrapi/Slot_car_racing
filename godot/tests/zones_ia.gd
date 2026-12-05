@@ -1,7 +1,7 @@
 ## Les zones de freinage de l'IA (js/tracks.js, freinagesIA, exportées dans donnees/circuits) : une course
 ## de GRIP_TOURS tours (2) sans rendu, huit voitures menées par l'IA (le joueur aussi, en difficulté
 ## difficile, comme l'essai de l'éditeur), sans dégâts. Pour chaque voiture : son meilleur tour, ses chocs,
-## ses sorties, et le temps passé à l'arrêt ; et, zone par zone, la vitesse d'entrée et le minimum atteint
+## ses sorties, le temps passé à l'arrêt et où elle tape le mur ; et, zone par zone, la vitesse d'entrée et le minimum atteint
 ## par la voiture du joueur.
 ##   GRIP_CIRCUIT=spa [GRIP_ZONES=autres.json] godot --headless --path godot --script res://tests/zones_ia.gd
 extends SceneTree
@@ -26,6 +26,8 @@ func _init() -> void:
 	var p := course.player
 	var dur := Catalogue.difficulte("hard")
 	var arret := {}
+	var ouChocs := {}             # où chaque voiture tape (mètres depuis la ligne, à 10 m près)
+	var chocsAvant := {}
 	var horsPiste := {}
 	var zones: Array = []          # [debut, fin, cible km/h] des zones actives, lues dans la piste
 	var dedans := -1
@@ -41,6 +43,12 @@ func _init() -> void:
 		var gaz := 1.0 if Course.aiThrottle(p, course.cars, course.dt, dur) else 0.0
 		course.step(gaz)
 		for car in course.cars:
+			if car.barrierHits != int(chocsAvant.get(car, 0)):
+				chocsAvant[car] = car.barrierHits
+				var m := roundi(car.s / 10.0) * 10
+				var l: Array = ouChocs.get(car, [])
+				if not l.has(m): l.append(m)
+				ouChocs[car] = l
 			if course.state == "racing" and not car.finished and car.v < 1.0: arret[car] = float(arret.get(car, 0.0)) + course.dt
 			if car.herbe: horsPiste[car] = float(horsPiste.get(car, 0.0)) + course.dt
 		# la voiture du joueur, zone par zone, au premier tour lancé (le deuxième)
@@ -57,6 +65,7 @@ func _init() -> void:
 	print("%s, %d tours, %d zones actives, difficulté %s, fin : %s à %.1f s" % [cid, tours, zones.size(), OS.get_environment("GRIP_DIFFICULTE") if OS.get_environment("GRIP_DIFFICULTE") != "" else "medium", course.state, course.time])
 	for car in course.cars:
 		print("  %-14s %-8s meilleur tour %7.2f s  tours %d  chocs %2d  sur l'herbe %5.1f s  à l'arrêt %5.1f s" % [
-			String(car.nom).substr(0, 14), "JOUEUR" if car.isPlayer else "IA", car.bestLap, car.lap, car.barrierHits, horsPiste.get(car, 0.0), arret.get(car, 0.0)])
+			String(car.nom).substr(0, 14), "JOUEUR" if car.isPlayer else "IA", car.bestLap, car.lap, car.barrierHits, horsPiste.get(car, 0.0), arret.get(car, 0.0)]
+			+ ("  chocs à %s m" % ", ".join(ouChocs[car].map(func(x): return str(x))) if ouChocs.has(car) else ""))
 	for z in zones:
 		print("  zone %5d–%5d m, cible %3d km/h : entrée %3d, minimum %3d" % [roundi(z[0]), roundi(z[1]), z[2], z[3], z[4]])
