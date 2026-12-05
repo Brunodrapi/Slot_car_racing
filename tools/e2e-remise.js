@@ -4,7 +4,7 @@
 // de poser, et rien ne le dirait : il reverrait simplement une liste vide à chaque ouverture. C'est
 // le genre de défaut qu'on ne voit pas en le relisant — ce fichier le met en évidence.
 const { chromium } = require('playwright');
-const PAGE = require('url').pathToFileURL(require('path').join(__dirname,'..','index.html')).href;
+const PAGE = 'file:///home/user/Slot_car_racing/index.html';
 const CLE = 'slotracer.save.v2';
 let fautes = 0;
 const dit = (ok, quoi) => { if (!ok) fautes++; console.log(`  ${ok ? 'ok  ' : 'FAUTE'}  ${quoi}`); };

@@ -8,7 +8,7 @@ const W = +process.argv[3] || 1280, H = +process.argv[4] || 800;
   const errors = [];
   page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('[console]', m.type(), m.text()); });
   page.on('pageerror', e => { errors.push(e.message); console.log('[pageerror]', e.message); });
-  await page.goto(require('url').pathToFileURL(require('path').join(__dirname,'..','index.html')).href);
+  await page.goto('file:///home/user/Slot_car_racing/index.html');
   /* Un joueur nommé. Le menu ne s'ouvre plus sans nom, et un essai doit faire ce que fait un
   joueur. On attend que `app` existe : `goto` rend la main au chargement, pas à l'initialisation. */
   await page.waitForFunction(() => typeof app !== 'undefined' && app.save);

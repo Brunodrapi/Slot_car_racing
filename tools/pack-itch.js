@@ -6,7 +6,7 @@ const ROOT=path.resolve(__dirname,'..'),OUT=path.resolve(process.argv[2]||path.j
 const version=/const APP_VERSION = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT,'js/version.js'),'utf8'))[1];
 const game=path.join(OUT,'game'),zip=path.join(OUT,`grip-itch-${version}.zip`);fs.mkdirSync(OUT,{recursive:true});
 execFileSync(process.execPath,[path.join(ROOT,'tools/build-dist.js'),'--sortie='+game,'--canal=prod','--distribution=itch'],{cwd:ROOT,stdio:'inherit'});
-execFileSync(process.platform==='win32'?'python':'python3',['-c',`
+execFileSync('python3',['-c',`
 import sys,zipfile,pathlib
 root=pathlib.Path(sys.argv[1]);out=pathlib.Path(sys.argv[2])
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:

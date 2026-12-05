@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch();
   const page = await b.newPage({ viewport: { width: 900, height: 1000 } });
   const errs = []; page.on('pageerror', (e) => errs.push(String(e.message)));
-  await page.goto(require('url').pathToFileURL(require('path').join(__dirname,'..','lignes.html')).href);
+  await page.goto('file:///home/user/Slot_car_racing/lignes.html');
   await page.waitForFunction(() => typeof S !== 'undefined' && S.track, null, { timeout: 60000 });
 
   let fautes = 0;
