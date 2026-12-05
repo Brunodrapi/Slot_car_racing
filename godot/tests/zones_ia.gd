@@ -3,7 +3,7 @@
 ## difficile, comme l'essai de l'éditeur), sans dégâts. Pour chaque voiture : son meilleur tour, ses chocs,
 ## ses sorties, le temps passé à l'arrêt et où elle tape le mur ; et, zone par zone, la vitesse d'entrée et le minimum atteint
 ## par la voiture du joueur.
-##   GRIP_CIRCUIT=spa [GRIP_ZONES=autres.json] godot --headless --path godot --script res://tests/zones_ia.gd
+##   GRIP_CIRCUIT=spa [GRIP_ZONES=autres.json] [GRIP_GRAINE=7] godot --headless --path godot --script res://tests/zones_ia.gd
 extends SceneTree
 
 
@@ -16,7 +16,8 @@ func _init() -> void:
 	# GRIP_ZONES : d'autres zones (un fichier JSON, la liste freinagesIA), pour comparer deux réglages
 	if OS.get_environment("GRIP_ZONES") != "":
 		piste.freinagesIA = ZonesFreinage.prepare(piste, JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("GRIP_ZONES"))))
-	var h := Hasard.new(7)
+	# GRIP_GRAINE : un autre tirage (la grille, les écarts de l'IA)
+	var h := Hasard.new(int(OS.get_environment("GRIP_GRAINE")) if OS.get_environment("GRIP_GRAINE") != "" else 7)
 	var mid := "porsche991gt3r"
 	var cat: String = Catalogue.voiture(mid).cat
 	var dif := Catalogue.difficulte(OS.get_environment("GRIP_DIFFICULTE") if OS.get_environment("GRIP_DIFFICULTE") != "" else "medium")

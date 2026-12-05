@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.13
+- Monza : la zone de freinage de l'IA avant la variante (1 024–1 110 m) commence plus tôt et descend à 80 km/h ; plus aucune voiture ne se coince contre le mur après la Lesmo.
+
 ## 0.57.12
 - Au Mans et à Monza, les zones de freinage de l'IA reprises dans l'éditeur (freinages.html) : au Mans, des vitesses revues et trois nouvelles zones, dont une active ; à Monza, les premières zones, quatre actives et cinq désactivées.
 

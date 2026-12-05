@@ -44,7 +44,6 @@ const TRACKS = [
     id: 'monza', name: 'Parco Reale', country: 'IT', difficulty: 1, flag: '🇮🇹', theme: 'park',
     freinagesIA: [
       { debut: 1127, fin: 1133, vitesse: 47, origine: 1127, finOrigine: 1133, desactive: true },
-      { debut: 1044, fin: 1110, vitesse: 90, origine: 1022, finOrigine: 1110 },
       { debut: 1887, fin: 2014, vitesse: 70, origine: 1887, finOrigine: 2014 },
       { debut: 2111, fin: 2116, vitesse: 86, origine: 2111, finOrigine: 2116, desactive: true },
       { debut: 2094, fin: 2107, vitesse: 120, origine: 2094, finOrigine: 2107 },
@@ -52,6 +51,7 @@ const TRACKS = [
       { debut: 708, fin: 717, vitesse: 131, desactive: true, origine: 708, finOrigine: 717 },
       { debut: 687, fin: 707, vitesse: 146, desactive: true, origine: 687, finOrigine: 707 },
       { debut: 828, fin: 852, vitesse: 117, desactive: true, origine: 828, finOrigine: 852 },
+      { debut: 1024, fin: 1110, vitesse: 80, origine: 1022, finOrigine: 1110 },
     ],
     pointe: { kmh: 292, voiture: 'xjr9' },
     architecture: 'pavillons',
