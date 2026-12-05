@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.12
+- Au Mans et à Monza, les zones de freinage de l'IA reprises dans l'éditeur (freinages.html) : au Mans, des vitesses revues et trois nouvelles zones, dont une active ; à Monza, les premières zones, quatre actives et cinq désactivées.
+
 ## 0.57.11
 - Stand de frites : les zones de freinage de l'IA reprises dans l'éditeur (freinages.html) — six zones plus franches (dont la première chicane, freinée plus tard), cinq désactivées.
 
