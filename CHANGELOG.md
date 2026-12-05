@@ -8,6 +8,12 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.11
+- Stand de frites : les zones de freinage de l'IA reprises dans l'éditeur (freinages.html) — six zones plus franches (dont la première chicane, freinée plus tard), cinq désactivées.
+
+## 0.57.10
+- Au téléphone, le jeu reste en portrait : couché, un écran demande de le remettre debout (en course, la pause s'ouvre), au lieu de passer aux écrans de l'ordinateur ; remis debout, on retrouve l'écran tel qu'il était. Chrome sur Android verrouille le portrait quand il le permet (plein écran, application installée). Les tablettes tournent toujours.
+
 ## 0.57.9
 - À Spa et au Mans, les zones de freinage du fantôme et des adversaires utilisent à nouveau leur vitesse cible.
 

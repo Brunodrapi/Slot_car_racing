@@ -16,6 +16,7 @@ var ecran: Node = null
 var ecranNom := ""                     # l'écran demandé à `aller`, et ses options : la rotation le refait
 var ecranOpts := {}
 var _telVu := false                    # l'écran a été fait pour le téléphone tenu debout (Tel.actif)
+var debout: Debout                     # un téléphone couché : « remets ton téléphone debout » (ui/debout.gd)
 var derniereCourse: Course = null      # pour l'écran des résultats
 var dernierTrophee := {}               # ce que la dernière course a rapporté au palmarès (Palmares.attribue)
 var programmeActif := false
@@ -36,6 +37,12 @@ func _ready() -> void:
 	_reprise()
 	Decor.nettoieWeb()
 	get_tree().root.size_changed.connect(_tourne)
+	# un téléphone reste debout (ui/debout.gd) : déjà couché au lancement, l'écran le dit tout de suite
+	debout = Debout.new()
+	add_child(debout)
+	if Debout.telephone():
+		Debout.verrouille()
+		debout.montre(Debout.couche())
 	Catalogue.charge()
 	if FileAccess.file_exists(FICHIER):
 		var lu = JSON.parse_string(FileAccess.get_file_as_string(FICHIER))
@@ -409,6 +416,15 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 ## Avant, seuls les écrans du téléphone le faisaient : couché puis remis debout, on restait sur ceux de
 ## l'ordinateur. La course, elle, se recadre seule ; le titre et l'écran du nom aussi.
 func _tourne() -> void:
+	# UN TÉLÉPHONE NE PASSE PAS EN PAYSAGE (ui/debout.gd) : couché, l'écran « remets ton téléphone debout »
+	# le recouvre, la pause s'ouvre en course, et l'écran du jeu n'est pas refait ; remis debout, on le
+	# retrouve tel qu'il était. Seules les tablettes passent aux écrans de l'ordinateur.
+	if Debout.telephone():
+		Debout.verrouille()
+		var c := Debout.couche()
+		if debout.montre(c) and ecran != null and ecran.has_method("basculePause") and not bool(ecran.get("enPause")):
+			ecran.basculePause()
+		if c: return
 	var t := Tel.actif()
 	if t == _telVu: return
 	_telVu = t
