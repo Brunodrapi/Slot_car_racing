@@ -6,7 +6,7 @@
    href soi-meme, depuis la page, et on lit le code et le type. */
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
-const R = '/home/user/Slot_car_racing';
+const R = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
   '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.webp': 'image/webp', '.json': 'application/json' };
 const srv = http.createServer((q, s) => {

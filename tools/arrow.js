@@ -11,7 +11,7 @@ const seul = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2] : nu
   const b = await chromium.launch();
   const page = await b.newPage({ viewport: { width: 900, height: 600 } });
   page.on('pageerror', e => console.log('[pageerror]', e.message));
-  await page.goto('file:///home/user/Slot_car_racing/index.html');
+  await page.goto(require('url').pathToFileURL(require('path').join(__dirname,'..','index.html')).href);
   const ids = seul ? [seul]
     : await page.evaluate(() => (typeof TRACKS !== 'undefined' ? TRACKS.map((t) => t.id) : ['monza']));
   let total = 0;

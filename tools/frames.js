@@ -5,7 +5,7 @@ const out = process.argv[2] || '/tmp';
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on('pageerror', e => console.log('[pageerror]', e.message));
-  await page.goto('file:///home/user/Slot_car_racing/index.html');
+  await page.goto(require('url').pathToFileURL(require('path').join(__dirname,'..','index.html')).href);
   // L'écran-titre s'interpose désormais entre le chargement et le menu : n'importe quelle touche
   // le passe, comme pour un joueur.
   await page.waitForTimeout(350);
