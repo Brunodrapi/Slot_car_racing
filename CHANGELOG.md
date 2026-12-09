@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.14
+- Chronos du circuit (ordinateur et téléphone) : le record du monde de chaque voiture est en lilas, comme le record du circuit, avec le nom de son pilote dessous, et non plus sous la voiture.
+
 ## 0.57.13
 - Monza : la zone de freinage de l'IA de 1 024 à 1 110 m commence plus tôt et descend à 80 km/h ; plus aucune voiture ne se coince contre le mur vers 1 350 m.
 

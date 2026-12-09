@@ -131,14 +131,23 @@ static func construit(c: VBoxContainer, e: EcranTel, cid: String) -> void:
 		nomV.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		nomV.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n.add_child(nomV)
-		var pilote := String(monde.get(l.v.id, {}).get("pilote", ""))
-		if pilote != "": n.add_child(Tel.texte(pilote, 12, Tel.ENCRE_DOUCE, false))
 		h.add_child(n)
-		for tps in [l.loc, l.mon]:
-			var val := Tel.titre(Style.temps(tps) if tps > 0 else "—", 15, Color("#8a4fd8") if tps == l.mon and tps > 0 else Tel.ENCRE)
-			val.custom_minimum_size.x = 76
+		# ton record, puis le record du monde en lilas comme celui du circuit, avec son pilote dessous
+		var pilote := String(monde.get(l.v.id, {}).get("pilote", ""))
+		for cel in [[l.loc, false], [l.mon, true]]:
+			var tps: float = cel[0]
+			var duMonde: bool = cel[1] and tps > 0
+			var col := Tel.boite(true, 0)
+			col.custom_minimum_size.x = 76
+			var val := Tel.titre(Style.temps(tps) if tps > 0 else "—", 15, Color("#8a4fd8") if duMonde else Tel.ENCRE)
 			val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-			h.add_child(val)
+			col.add_child(val)
+			if duMonde and pilote != "":
+				var detenteur := Tel.texte(pilote, 12, Tel.ENCRE_DOUCE, false)
+				detenteur.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				detenteur.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				col.add_child(detenteur)
+			h.add_child(col)
 		var moi := String(l.v.id) == String(r.voiture)
 		c.add_child(Tel.fond(Tel.marge(h, 6, 4, 8, 4), Tel.CARTE, Tel.ROUGE if moi else Tel.FILET, 2 if moi else 1))
 

@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const LILAS := Color("#9462cf")         # les records du monde : celui du circuit, et ceux des voitures
+
 var paddock: Paddock
 var page: ScrollContainer
 var chronos: ScrollContainer
@@ -320,7 +322,7 @@ func _informations(parent: Control, cid: String, info: Dictionary, y: int) -> vo
 		var cellule := _papier(stats, Paddock.PC_FEUILLE)
 		var lib := _libelle(cellule, Textes.t(item[0]), 13, Paddock.PC_MUET)
 		lib.custom_minimum_size.y = 22 if etroit else 17
-		_libelle(cellule, item[1], 19, Color("#9462cf") if item[0] == "circuitRecord" else Paddock.PC_ENCRE)
+		_libelle(cellule, item[1], 19, LILAS if item[0] == "circuitRecord" else Paddock.PC_ENCRE)
 		if item[0] == "circuitPeak" and not pointe.is_empty(): _libelle(cellule, Catalogue.voiture(pointe.voiture).nom, 13, Paddock.PC_MUET)
 		if item[0] == "circuitRecord" and not detenteur.is_empty(): _libelle(cellule, detenteur, 13, Paddock.PC_MUET)
 	_libelle(bloc, Textes.t("circuitTimes"), 20)
@@ -360,13 +362,21 @@ func _informations(parent: Control, cid: String, info: Dictionary, y: int) -> vo
 		modele.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ligne.add_child(modele)
 		_libelle(modele, str(l.voiture.nom), 15)
+		# ton record, puis le record du monde en lilas comme celui du circuit, avec son pilote dessous
 		var pilote := String(par.get(l.voiture.id, {}).get("pilote", ""))
-		if not pilote.is_empty(): _libelle(modele, pilote, 12, Paddock.PC_MUET)
-		for temps in [l.local, l.monde]:
-			var valeur := _libelle(ligne, Style.temps(temps) if temps > 0 else "—", 16)
-			valeur.custom_minimum_size.x = 83
-			valeur.size_flags_horizontal = Control.SIZE_SHRINK_END
+		for c in [[l.local, false], [l.monde, true]]:
+			var temps: float = c[0]
+			var colonne := _boite(true)
+			colonne.add_theme_constant_override("separation", 0)
+			colonne.custom_minimum_size.x = 83
+			colonne.size_flags_horizontal = Control.SIZE_SHRINK_END
+			ligne.add_child(colonne)
+			var monde: bool = c[1] and temps > 0
+			var valeur := _libelle(colonne, Style.temps(temps) if temps > 0 else "—", 16, LILAS if monde else Paddock.PC_ENCRE)
 			valeur.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			if monde and not pilote.is_empty():
+				var qui := _libelle(colonne, pilote, 12, Paddock.PC_MUET)
+				qui.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	chronos.set_deferred("scroll_vertical", y)
 
 
