@@ -72,6 +72,7 @@ const NET_FINISH_GRACE := 30.0
 var phase := "course"
 var dureeSession := 0.0
 var reglage := false
+var rallye := false          # GRIP RALLYE : toutes les voitures roulent sur la terre (Rallye)
 var frein := 1.0
 var freinBase := 0.0
 
@@ -103,6 +104,7 @@ func _init(piste: Piste, opts: Dictionary, h: Hasard) -> void:
 	spectator = opts.get("spectator", false)
 	degatsVisu = bool(opts.get("degats", false))
 	reglage = bool(opts.get("reglage", false))
+	rallye = bool(opts.get("rallye", false))
 	if degatsVisu and mode == "race" and dureeSession <= 0:
 		degats = Voiture.DEGATS.duplicate()
 		# l'abandon (la vie à zéro, un choc fatal) : en ligne aussi, décidé par l'écran qui pilote la voiture
@@ -176,6 +178,11 @@ func _buildGrid(opts: Dictionary) -> void:
 		player.gridLat = 0
 	if solo and entrainement:
 		_poseFantome()
+	# le rallye : la terre sous toutes les roues, et l'adhérence qui va avec (la vitesse de passage suit)
+	if rallye:
+		for k in cars:
+			k.terre = true
+			k.gripBoost *= Rallye.GRIP
 	sansFantome = cars.filter(func(k): return k != fantome)
 
 
@@ -594,7 +601,7 @@ static func aiThrottle(car: Voiture, cars_: Array, dt_: float, opts: Dictionary,
 		car.aiNoise = (car.hasard.random() - 0.5) * 0.03
 		var MAX: float = opts.get("maxMargin", 0.98)
 		var margin: float = minf(MAX, (opts.marginBase + car.skill * opts.marginSpread) + car.aiNoise + rubber)
-		var brake := c.brake * 0.88
+		var brake := c.brake * 0.88 * (Rallye.GRIP if car.terre else 1.0)
 		var v := maxf(0, car.v)
 		var paceBase = opts.get("paceBase", null)
 		var allow: float = c.vmax * minf(1, (1.0 if paceBase == null else paceBase + car.skill * opts.paceSpread) + rubber)

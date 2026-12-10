@@ -158,6 +158,7 @@ const AI_USAGE := 0.8
 var track: Piste
 var cls: Modele
 var gripBoost := 1.0
+var terre := false            # le rallye (Rallye) : la route est de terre
 var freinRatio := 1.0
 
 var s := 0.0
@@ -598,6 +599,8 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 			s = prc[0]; lat = prc[2]
 		return
 	var surface := 0.42 if loose else (KERB_ADHERENCE if surKerb else 1.0)
+	# sur la terre, la route entière (vibreurs recouverts) ; hors de la route, l'adhérence d'un circuit
+	if terre: surface = Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else 1.0
 	var L := c.length * 0.6
 	var a := L / 2
 	var b := L / 2
@@ -605,7 +608,9 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var enTravers: bool = GLISSADE_rattrapage and absf(beta) > GLISSADE_seuilTravers
 	var brakeFrac: float = 0.0 if thr != 0.0 else Piste.clamp_(offT / 0.1, 0, 1) * (GLISSADE_freinTravers if enTravers else 1.0)
 	var vv := maxf(3, absf(v))
-	var peak: float = c.slipPeak * PHYS_slip
+	var peak: float = c.slipPeak * PHYS_slip * (Rallye.PIC if terre else 1.0)
+	var motricite: float = PHYS_motricite * (Rallye.MOTRICITE if terre else 1.0)
+	var perte: float = Rallye.PERTE if terre else MOTRICITE_perte
 	var gTot := gripAt(absf(v)) * surface
 	var kDes := _desiredCurvature()
 	if GLISSADE_rattrapage and (absf(alphaR) > peak or absf(alphaF) > peak):
@@ -620,26 +625,27 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var aFdes := Piste.clamp_(aFff + PHYS_yawK * peak * (wDes - w), -peak * 1.3, peak * 1.3)
 	var ufront := (vl - a * w) / vv
 	var steerTarget := atan(tan(aFdes) - ufront * _dir())
-	var dMax := 0.5
+	var dMax := Rallye.BRAQUAGE if terre else 0.5
 	var rate: float = PHYS_steerRate
 	delta += Piste.clamp_(Piste.clamp_(steerTarget, -dMax, dMax) - delta, -rate * dt, rate * dt)
 	usage = v * v * absf(kDes) / maxf(1e-3, gTot)
 	var aF := atan((vl - a * w + v * tan(delta)) / vv)
 	var aR := atan((vl + b * w) / vv)
 	var base := gAxle
-	var cliffF: float = 1 - c.cliff * PHYS_cliff * smoothstep_(absf(aF), peak * 1.5, peak * 5)
-	var cliffR: float = 1 - c.cliff * PHYS_cliff * smoothstep_(absf(aR), peak * 1.5, peak * 5)
+	var chute: float = c.cliff * PHYS_cliff * (Rallye.CHUTE if terre else 1.0)
+	var cliffF: float = 1 - chute * smoothstep_(absf(aF), peak * 1.5, peak * 5)
+	var cliffR: float = 1 - chute * smoothstep_(absf(aR), peak * 1.5, peak * 5)
 	var dmg := damageFactor()
 	var vmax := c.vmax * dmg * (1.05 if draft else 1.0)
 	var accDem := thr * c.accel * c.driveFactor(maxf(0, v)) * dmg * maxf(0, 1 - pow(maxf(0, v) / vmax, 2.5)) * (1.08 if draft else 1.0) if thr != 0.0 else 0.0
 	if cible >= 0: brakeFrac = 1.0 if braking else 0.0
 	var transfert: float = PHYS_liftOff * brakeFrac * Piste.clamp_(freinRatio if freinRatio != 0.0 else 1.0, FREIN_MIN, FREIN_MAX)
 	var gF := base * cliffF * (1 + transfert * TRANSFERT_AV)
-	var gArrBrut := base * c.rearBias * (1 - transfert)
+	var gArrBrut := base * c.rearBias * (Rallye.ARRIERE if terre else 1.0) * (1 - transfert)
 	var latPris := minf(1, absf(aR) / peak)
-	var longDispo: float = gArrBrut * PHYS_motricite * sqrt(maxf(0, 1 - latPris * latPris))
+	var longDispo: float = gArrBrut * motricite * sqrt(maxf(0, 1 - latPris * latPris))
 	var qy := Piste.clamp_(aR / peak, -1, 1)
-	var qx: float = accDem / maxf(1e-3, gArrBrut * cliffR * PHYS_motricite)
+	var qx: float = accDem / maxf(1e-3, gArrBrut * cliffR * motricite)
 	var share := 1.0 if loose else 1 / maxf(1, Piste.hypot(qx, qy))
 	var sature: float = 0.0 if loose or accDem <= 0 else Piste.clamp_((1 - share) / MOTRICITE_seuil, 0, 1)
 	var tau: float = MOTRICITE_tauMontee if sature > glisseArr else MOTRICITE_tauRetour
@@ -652,7 +658,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var spinTau := 0.035 if spinFx > patineFx else 0.08
 	patineFx += (spinFx - patineFx) * (1 - exp(-dt / spinTau))
 	var gR: float = gArrBrut * cliffR * (1.0 if loose else 1 - priority + priority * share) \
-		* (1.0 if loose else 1 - MOTRICITE_perte * glisseArr)
+		* (1.0 if loose else 1 - perte * glisseArr)
 	var FfT := -gF * Piste.clamp_(aF / peak, -1, 1)
 	var FrT := -gR * Piste.clamp_(aR / peak, -1, 1)
 	var relax := minf(1, dt * vv / PHYS_relax)
@@ -689,7 +695,8 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	if thr != 0.0:
 		acc = accReel * (maxf(0.3, 1 - PHYS_circle * u * u) if loose else 1.0)
 	else:
-		acc = -(1.5 + c.brake * brakeFrac) * (1 - PHYS_circle * u * u) * (1.0 if v > 1 else maxf(0, v))
+		# sur la terre, le frein ne tient pas plus que le sol (Rallye.GRIP) : on glisse plus loin
+		acc = -(1.5 + c.brake * brakeFrac * (Rallye.GRIP if terre else 1.0)) * (1 - PHYS_circle * u * u) * (1.0 if v > 1 else maxf(0, v))
 	var latDrag := 0.0
 	if loose:
 		var sp := Piste.hypot(v, vl)
