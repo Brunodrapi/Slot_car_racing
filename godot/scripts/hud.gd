@@ -27,6 +27,12 @@ const VIF := [Color8(94, 196, 255), Color8(82, 230, 168), Color8(255, 214, 74), 
 const C_JAUNE := Color8(255, 212, 0)
 const C_BLEU := Color8(80, 200, 255)
 const C_IDEALE := Color8(245, 246, 250)
+# GRIP RALLYE : pas de levier (on reste sur la trajectoire idéale), et les notes du copilote — le
+# prochain virage, sa direction, sa note (1 : épingle … 6 : rapide), la distance qui reste, puis celui
+# d'après (Rallye.virages)
+var rallye := false
+var virages: Array = []
+const NOTE_COURBE := [170.0, 135.0, 105.0, 80.0, 55.0, 32.0]   # l'angle de la flèche, de la note 1 à 6
 
 
 func _ready() -> void:
@@ -49,6 +55,8 @@ func _cadre() -> void:
 
 func nouvelleCourse(c: Course) -> void:
 	course = c
+	rallye = c.rallye
+	virages = Rallye.virages(c.track) if rallye else []
 	homePouce.call_deferred()
 	go = -1.0
 	flash = ""
@@ -137,6 +145,7 @@ func toucheePause(p: Vector2) -> bool:
 
 
 func dansLevier(p: Vector2) -> bool:
+	if rallye: return false
 	return (p.x > size.x * 0.58 if _droite() else p.x < size.x * 0.42) and p.y > size.y * 0.35
 
 
@@ -387,8 +396,10 @@ func _draw() -> void:
 		if jeu.nuit and not jeu.nuit.voit(Vector2(c.x, c.y), Vector2(p.x, p.y)): continue
 		draw_circle(q, 6, Color("#fff8e6bf") if c.fantome else Color(Catalogue.donnees.livreries[c.livery].body))
 	draw_circle(mo + _mmPoint(p.x, p.y, taille), 9, Color("#7fd4ff"))
-	# Le levier, la vitesse
-	_levierDessin(p)
+	# Le levier (pas en rallye : les notes du copilote), la vitesse
+	# (sous les chronos, ou sous la boîte du tour quand elle y est descendue, comme le damier de l'arrivée)
+	if rallye: _notes(p, px, lapY + lapH + 8 if px + pw > xe - lapW - 4 else y0 + 2 * ph + 12, pw, mobile)
+	else: _levierDessin(p)
 	# la jauge de tôle, quand les dégâts coûtent (render.js, toleSeule)
 	if not course.degats.is_empty(): _jaugeTole(p)
 	# Au doigt, pas de tableau de bord du PC : la vitesse est au-dessus de la pastille du pouce.
@@ -409,7 +420,7 @@ func _draw() -> void:
 		# verte avec un V dans un rond quand on la tient. Au doigt, les consignes restent.
 		if tactile:
 			Style.texte(self, Textes.t("holdToGoTouch"), Vector2(0, ccy + 58), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W)
-			Style.texte(self, Textes.t("lineHintTouch"), Vector2(0, ccy + 84), 16, Color("#cfd3dc"), HORIZONTAL_ALIGNMENT_CENTER, W)
+			if not rallye: Style.texte(self, Textes.t("lineHintTouch"), Vector2(0, ccy + 84), 16, Color("#cfd3dc"), HORIZONTAL_ALIGNMENT_CENTER, W)
 		else:
 			_toucheEspace(Vector2(ccx, ccy + 58), Input.is_action_pressed("gaz"))
 	elif go > 0:
@@ -644,6 +655,59 @@ func _drapeau(type: String, p: Vector2, s: float) -> void:
 			for q in 4:
 				if (r + q) % 2 == 0: draw_rect(Rect2(p + Vector2(q * k, r * k), Vector2(k, k)), Color("#171a1d"))
 	draw_rect(Rect2(p, Vector2(s, s)), Color(1, 1, 1, .85), false, 1)
+
+
+## LES NOTES DU COPILOTE (le rallye) : sous les chronos, le prochain virage — sa flèche, sa note, la distance
+## jusqu'à son entrée (« maintenant » : on y est) — et, plus petit, celui d'après. Les notes 1 et 2 en jaune.
+func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
+	if virages.is_empty(): return
+	var T := course.track
+	var k := -1
+	for i in virages.size():
+		if T.diff(p.s, virages[i].fin) > 0 and (k < 0 or T.diff(p.s, virages[i].fin) < T.diff(p.s, virages[k].fin)): k = i
+	if k < 0: return
+	var v: Dictionary = virages[k]
+	var suivant: Dictionary = virages[(k + 1) % virages.size()]
+	var h := 62.0 if mobile else 76.0
+	Style.biseau(self, Rect2(x, y, w, h), Style.NUIT)
+	var dist := maxf(0, T.diff(p.s, v.debut))
+	var dedans := dist <= 0.5
+	var couleur := Style.LIGNE_JAUNE if int(v.note) <= 2 else Color("#fff0d4")
+	var f := h * 0.78
+	var cx := x + 14 + f * 0.5
+	_fleche(Vector2(cx, y + h * 0.52), f, int(v.sens), int(v.note), couleur)
+	var fN := roundi(h * 0.62)
+	Style.texte(self, str(v.note), Vector2(cx + f * 0.55, y + h * 0.5 + fN * 0.36), fN, couleur)
+	var fD := 15 if mobile else 18
+	var xd := cx + f * 0.55 + Style.largeur(str(v.note), fN) + 10
+	Style.texte(self, Textes.t("rallyNow") if dedans else "%d m" % (roundi(dist / 10.0) * 10), Vector2(xd, y + h * 0.5 + fD * 0.36), fD, Style.LIGNE_JAUNE if dedans else couleur.darkened(0.1))
+	# celui d'après, à droite, plus petit
+	var f2 := h * 0.42
+	var fS := roundi(f2 * 0.8)
+	var x2 := x + w - 14 - f2 * 0.5 - Style.largeur(str(suivant.note), fS) - 4
+	_fleche(Vector2(x2, y + h * 0.52), f2, int(suivant.sens), int(suivant.note), Color(1, 1, 1, 0.55))
+	Style.texte(self, str(suivant.note), Vector2(x2 + f2 * 0.55, y + h * 0.5 + f2 * 0.28), fS, Color(1, 1, 1, 0.55))
+
+
+## Une flèche de note : une tige qui monte puis tourne du côté du virage (sens : 1 à droite, -1 à gauche),
+## d'autant plus que la note est basse (NOTE_COURBE), et sa pointe.
+func _fleche(c: Vector2, taille: float, sens: int, note: int, couleur: Color) -> void:
+	var courbe := deg_to_rad(NOTE_COURBE[clampi(note, 1, 6) - 1])
+	var r := taille * 0.26
+	var pts := PackedVector2Array([c + Vector2(-sens * r * 0.5, taille * 0.42), c + Vector2(-sens * r * 0.5, 0)])
+	var centre := c + Vector2(sens * r * 0.5, 0)
+	var a0 := PI if sens > 0 else 0.0
+	for i in range(1, 17):
+		var a := a0 + sens * courbe * i / 16.0
+		pts.append(centre + Vector2(cos(a), sin(a)) * r)
+	var fin: Vector2 = pts[pts.size() - 1]
+	var dir := (fin - pts[pts.size() - 2]).normalized()
+	var ep := maxf(3, taille * 0.11)
+	draw_polyline(pts, Color(0, 0, 0, 0.45), ep + 3, true)
+	draw_polyline(pts, couleur, ep, true)
+	var pointe := taille * 0.2
+	var nrm := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([fin + dir * pointe, fin - nrm * pointe * 0.75, fin + nrm * pointe * 0.75]), couleur)
 
 
 func _levierDessin(p: Voiture) -> void:

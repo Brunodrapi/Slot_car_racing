@@ -428,7 +428,7 @@ func _advance(dss: float, raceTime: float) -> void:
 func _desiredCurvature() -> float:
 	var T := track
 	var sp := maxf(0, v)
-	var Ld := Piste.clamp_(PHYS_ldK * sp + 4, PHYS_ldMin, 45)
+	var Ld := Piste.clamp_(PHYS_ldK * sp + 4, PHYS_ldMin, 45) * (Rallye.VISEE if terre else 1.0)
 	var sAhead := s + Ld
 	var latT := gridLat if not is_nan(gridLat) else T.targetLat(sAhead, selS)
 	var P := T.pos2(sAhead, latT)
@@ -440,8 +440,9 @@ func _desiredCurvature() -> float:
 	if absf(alpha) > PI / 2:
 		return sgn(alpha) * 0.25
 	var kPursuit := 2 * sin(alpha) / dist
-	var ff: float = PHYS_ff
-	var kFF := T.lineCurv(s + Ld * 0.4, selS) if ff else 0.0
+	var ff: float = Rallye.FF if terre else PHYS_ff
+	# sur la terre, la courbure qui arrive dans Rallye.ANTICIP secondes : on tourne avant le virage
+	var kFF := T.lineCurv(s + Ld * 0.4 + (sp * Rallye.ANTICIP if terre else 0.0), selS) if ff else 0.0
 	return Piste.clamp_(kPursuit + ff * kFF, -0.25, 0.25)
 
 

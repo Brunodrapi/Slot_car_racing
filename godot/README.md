@@ -654,6 +654,18 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   tout est meuble, et sortir n'annule pas le tour. Réglé sans rendu (`tests/rallye.gd`, GRIP_TERRE pour
   essayer d'autres valeurs) : 106 à 108 s au tour contre 93 sur le bitume, 8° de dérive moyenne en
   virage (2,6 sur le bitume), 37 s par deux tours au-delà de 10°, sans tête-à-queue.
+- **Le pivot avant le virage** (Bruno : « comme on est en dérapage, il faut que la voiture commence à
+  tourner avant le virage ») : sur la terre, le braquage automatique vise plus loin (`Rallye.VISEE`) et
+  anticipe la courbure qui arrive dans `Rallye.ANTICIP` secondes, avec plus de poids (`Rallye.FF`) :
+  la voiture entre dans les virages tournée de 13° vers l'intérieur au lieu de 9°, des tours de 104 s
+  au lieu de 111, deux fois moins de chocs (`tests/rallye.gd`, « tournée à l'entrée »).
+- **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;
+  ni levier à l'écran, ni flèches du clavier, ni stick.
+- **Les notes du copilote** (« il faut les flèches pour savoir les virages qui arrivent ») : sous les
+  chronos, le prochain virage — une flèche qui tourne d'autant plus qu'il est serré, sa note de 1
+  (épingle) à 6 (rapide), la distance jusqu'à son entrée — et, plus petit, celui d'après. Les virages
+  sont repérés sur la trajectoire idéale (`Rallye.virages` : là où la courbure limite une voiture sur
+  la terre), la note vient de leur vitesse de passage (`Rallye.NOTES_KMH`).
 - **L'image** (`scripts/terre_vue.gd`) : par-dessus la route du décor, la terre (texture de bruit calée
   sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier ;
   les dégagements du circuit deviennent de l'herbe. `Effets.terre` : des traces brunes et la poussière,

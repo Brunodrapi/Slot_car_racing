@@ -356,7 +356,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if enPause: return
 	# au clavier on descend d'un cran de plus quand les stands sont ouverts (main.js, stepLine)
-	if e.is_action_pressed("ligne_haut"): _ligne(clampf((-2.0 if stand else roundf(ligne)) + 1, -2.0 if course.standOuvert() else -1.0, 1))
+	# le rallye n'a pas de levier : on reste sur la trajectoire idéale
+	if rallye() and (e.is_action_pressed("ligne_haut") or e.is_action_pressed("ligne_bas")): pass
+	elif e.is_action_pressed("ligne_haut"): _ligne(clampf((-2.0 if stand else roundf(ligne)) + 1, -2.0 if course.standOuvert() else -1.0, 1))
 	elif e.is_action_pressed("ligne_bas"): _ligne(clampf((-2.0 if stand else roundf(ligne)) - 1, -2.0 if course.standOuvert() else -1.0, 1))
 	elif e.is_action_pressed("vue"):
 		tourne = not tourne; camInit = false
@@ -457,7 +459,7 @@ func _commandes() -> void:
 	if gachette > 0.05: g = maxf(g, gachette)
 	gaz = g
 	var stick := -Input.get_joy_axis(0, JOY_AXIS_LEFT_Y)
-	if absf(stick) > 0.3: _ligne(clampf(stick, -1, 1))
+	if absf(stick) > 0.3 and not rallye(): _ligne(clampf(stick, -1, 1))
 
 
 func _physics_process(_delta: float) -> void:
