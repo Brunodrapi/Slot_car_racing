@@ -89,6 +89,7 @@ func _banc() -> void:
 			"reglagesPause": if App.ecran and App.ecran.has_method("ouvreReglages"): App.ecran.ouvreReglages()
 			"leave": net.leave()
 			"ecran": App.aller(String(o.get("nom", "accueil")), o.get("opts", {}))
+			"mode": App.reglages.mode = String(o.get("mode", "race"))     # « rally » : le rallye (Rallye)
 			"auto": autopilote = bool(o.get("on", true))
 			"natif": App.reglages.natif = bool(o.get("on", true))
 			"nom": App.reglages.nom = String(o.get("nom", "Godot")); App.reglages.langue = String(o.get("langue", App.reglages.langue))

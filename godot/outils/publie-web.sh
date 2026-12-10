@@ -52,6 +52,19 @@ SORTIE="$ICI/exports/web"
 ESSAI="$ICI/../essais/godot"
 DECORS="$ICI/../essais/godot/decors"
 CANAL=recette
+# UNE VERSION D'ESSAI (une branche) : `--essai <dossier>` l'exporte en canal recette dans <dossier>, à côté
+# de la recette (essais/<nom>), sans toucher à essais/godot. Elle prend les décors de la recette
+# (window.GRIP_DECORS = '../godot/', lu par Decor et web/hors-ligne.js) au lieu de les recopier, et son
+# service worker range ses fichiers sous un autre nom (GRIP-essai-…) : celui de la recette, à la même
+# adresse, efface en s'activant les caches qui portent son nom à lui.
+ESSAI_DECORS=""
+if [ "${1:-}" = "--essai" ]; then
+  ESSAI="${2:?usage : publie-web.sh --essai <dossier>}"
+  mkdir -p "$ESSAI"
+  ESSAI=$(cd "$ESSAI" && pwd)
+  ESSAI_DECORS="../godot/"
+  echo "essai → $ESSAI (décors : $ESSAI_DECORS)"
+fi
 if [ "${1:-}" = "--prod" ]; then
   CANAL=prod
   ESSAI="${2:?usage : publie-web.sh --prod <dossier>}"
@@ -75,9 +88,9 @@ print("version %s · %s" % (num.group(1), date.group(1)))
 PY
 rm -rf "$SORTIE" && mkdir -p "$SORTIE"
 godot --headless --path "$ICI" --export-release "Web" "$SORTIE/index.html" > "$SORTIE/../export-web.log" 2>&1
-python3 - "$SORTIE/index.service.worker.js" "$CANAL" <<'PY'
+python3 - "$SORTIE/index.service.worker.js" "$CANAL" "$ESSAI_DECORS" <<'PY'
 import sys
-p, canal = sys.argv[1], sys.argv[2]
+p, canal, essai = sys.argv[1], sys.argv[2], sys.argv[3]
 s = open(p).read()
 remplace = [
     ("cache.addAll(CACHED_FILES)", "cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'reload' }))).then(() => garderAccord(cache))"),
@@ -142,6 +155,8 @@ async function decor(req) {
     # ouverte par l'adresse du dossier (…/essais/godot/) ou avec ?v=, la page en cache sert quand même
     ("let cached = await cache.match(event.request);", "let cached = await cache.match(event.request, { ignoreSearch: true }) || (isNavigate ? await cache.match(CACHED_FILES[0]) : undefined);"),
 ]
+if essai:
+    remplace.append(("const CACHE_PREFIX = 'GRIP-sw-cache-';", "const CACHE_PREFIX = 'GRIP-essai-sw-cache-';"))
 if canal == "prod":
     # en prod, le jeu web vivait à la même adresse : son cache hors ligne (« slotless-pwa:… », et
     # « grip-0.… » pour les plus anciens) s'efface comme ceux des anciennes versions
@@ -204,9 +219,9 @@ if n != 1 or "<link rel=\"manifest\"" not in s:
 s = s.replace("<link rel=\"manifest\"", balises + "<link rel=\"manifest\"", 1)
 open(p, "w").write(s)
 PY
-python3 - "$SORTIE" "$DECORS" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" "$ICI/web/boite-noire.js" <<'PY'
+python3 - "$SORTIE" "$DECORS" "$ICI/web/hors-ligne.js" "$ICI/project.godot" "$ICI/web/pont-itch.js" "$ICI/web/boite-noire.js" "$ESSAI_DECORS" <<'PY'
 import json, os, re, sys
-d, decors, script, projet, pont, boite = sys.argv[1:7]
+d, decors, script, projet, pont, boite, essaiDecors = sys.argv[1:8]
 sw = open(os.path.join(d, "index.service.worker.js")).read()
 cache = re.search(r"const CACHE_PREFIX = '([^']*)'", sw).group(1) + re.search(r"const CACHE_VERSION = '([^']*)'", sw).group(1)
 legers = json.loads(re.search(r"const CACHED_FILES = (\[[^\]]*\]);", sw).group(1))
@@ -222,7 +237,7 @@ rev = re.search(r'^const REVISIONS := (\{[^}]*\})', open(os.path.join(os.path.di
 revisions = json.loads(rev.group(1)) if rev else {}
 donnees = {"version": version, "cache": cache, "moteur": moteur, "lourds": lourds, "decors": par, "revisions": revisions}
 # la boîte noire d'abord : elle doit lire la session d'avant avant que quoi que ce soit ne démarre
-bloc = "<script>\n%s</script>\n<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n<script>\n%s</script>\n" % (open(boite).read(), json.dumps(donnees, ensure_ascii=False), open(script).read(), open(pont).read())
+bloc = ("<script>window.GRIP_DECORS = %s;</script>\n" % json.dumps(essaiDecors) if essaiDecors else "") + "<script>\n%s</script>\n<script>window.GRIP_HORS_LIGNE = %s;</script>\n<script>\n%s</script>\n<script>\n%s</script>\n" % (open(boite).read(), json.dumps(donnees, ensure_ascii=False), open(script).read(), open(pont).read())
 p = os.path.join(d, "index.html")
 s = open(p).read()
 if s.count("</head>") != 1: sys.exit("index.html : </head> introuvable")

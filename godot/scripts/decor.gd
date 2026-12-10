@@ -108,7 +108,8 @@ static func telecharge(id: String, parent: Node, progres: Callable) -> bool:
 	# la même page de la recette (réglage grip/decors_url du projet).
 	var base := str(ProjectSettings.get_setting("grip/decors_url", "https://brunodrapi.github.io/Slot_car_racing/essais/godot/"))
 	if OS.has_feature("web"):
-		base = str(JavaScriptBridge.eval("window.location.href.replace(/[^/]*$/, '')"))
+		# window.GRIP_DECORS : une version d'essai (outils/publie-web.sh --essai) prend ceux de la recette
+		base = str(JavaScriptBridge.eval("window.GRIP_DECORS ? new URL(window.GRIP_DECORS, location.href).href : window.location.href.replace(/[^/]*$/, '')"))
 	var fichiers := ["%s-decor.json" % id, "%s-decor.png" % id, "%s-decor.bin" % id]
 	for i in fichiers.size():
 		var req := HTTPRequest.new()

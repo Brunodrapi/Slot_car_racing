@@ -19,7 +19,7 @@
   // les trois fichiers d'un décor, à l'adresse exacte que Godot demande (Decor.telecharge, ?v= d'une révision)
   function fichiersDecor(id) {
     var v = M.revisions && M.revisions[id] ? '?v=' + M.revisions[id] : '';
-    return ['json', 'png', 'bin'].map(function (x) { return new URL('decors/' + id + '-decor.' + x + v, location.href).href; });
+    return ['json', 'png', 'bin'].map(function (x) { return new URL('decors/' + id + '-decor.' + x + v, window.GRIP_DECORS ? new URL(window.GRIP_DECORS, location.href).href : location.href).href; });
   }
 
   // ce qui manque : du moteur dans le cache de cette version, des décors dans le leur

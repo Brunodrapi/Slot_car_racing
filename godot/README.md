@@ -640,6 +640,28 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
 - **Le canal.** Les tables sont celles de la recette du jeu web (`grip/canal`). Une version vendue
   prendra « prod ».
 
+## GRIP Rallye (branche claude/grip-rally)
+
+Un contre-la-montre sur la terre (Bruno : « en contre-la-montre ; il faut que le terrain glisse pour
+faire du drift comme en rally ; sur une piste seulement pour le moment »). La carte RALLYE du menu
+lance la spéciale — Stand de frites, la forêt des Ardennes (`Rallye.CIRCUIT`) — avec la voiture
+choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des records à part
+(`recordsRallye`), pas de tableau mondial, et le moteur GDScript (la terre n'est que dans Course).
+
+- **La physique** (`scripts/rallye.gd`, `Voiture.terre`) : moins d'adhérence, un pic de glissement plus
+  tardif, l'arrière qui perd de sa tenue quand il patine, une adhérence qui chute moins au-delà du pic,
+  plus de braquage pour contre-braquer, un frein qui ne tient pas plus que le sol ; hors de la route,
+  tout est meuble, et sortir n'annule pas le tour. Réglé sans rendu (`tests/rallye.gd`, GRIP_TERRE pour
+  essayer d'autres valeurs) : 106 à 108 s au tour contre 93 sur le bitume, 8° de dérive moyenne en
+  virage (2,6 sur le bitume), 37 s par deux tours au-delà de 10°, sans tête-à-queue.
+- **L'image** (`scripts/terre_vue.gd`) : par-dessus la route du décor, la terre (texture de bruit calée
+  sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier ;
+  les dégagements du circuit deviennent de l'herbe. `Effets.terre` : des traces brunes et la poussière,
+  qui grossit avec la vitesse et la dérive. `tests/rallye_photo.tscn` photographie le menu et la spéciale.
+- **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
+  recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
+  (`window.GRIP_DECORS`) et un cache de service worker à son nom.
+
 ## Le téléphone reste debout
 
 Depuis la 0.57.10 (Bruno : « sur téléphone, je ne voudrais pas qu'on puisse passer en paysage, mais qu'on

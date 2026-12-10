@@ -4,7 +4,7 @@
 ## Le long de la piste, du bord droit (lat < 0) au bord gauche (lat > 0) :
 ##   - les dégagements du circuit (bitume peint, bacs à gravier : asphaltW, bacW) deviennent de l'herbe ;
 ##   - les bas-côtés de gravier, qui débordent de BORD mètres et s'effacent vers l'extérieur ;
-##   - la terre, sur la route et ses vibreurs, d'une texture de bruit (la même tous les TUILE mètres) ;
+##   - la terre, sur la route et ses vibreurs, d'une texture de bruit calée sur le monde (TUILE mètres) ;
 ##   - deux ornières plus sombres, de part et d'autre de la trajectoire idéale (lines.racing).
 ## Puis la ligne de départ, en damier.
 class_name TerreVue
@@ -49,7 +49,7 @@ func _init(piste: Piste) -> void:
 			var s := i * piste.ds
 			for j in 3:
 				var q := Vector2(piste.xs[k] + piste.nx[k] * cote * pts[j], piste.ys[k] + piste.ny[k] * cote * pts[j])
-				herbe.set_color(Color(1, 1, 1, 0.0 if j == 2 else 1.0)); herbe.set_uv(Vector2(cote * pts[j] / TUILE, s / TUILE)); herbe.add_vertex(_v3(q))
+				herbe.set_color(Color(1, 1, 1, 0.0 if j == 2 else 1.0)); herbe.set_uv(q / TUILE); herbe.add_vertex(_v3(q))
 		for i in n:
 			var a := vh + i * 3
 			for q in [a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4]: herbe.add_index(q)
@@ -79,8 +79,10 @@ func _init(piste: Piste) -> void:
 		var d: float = piste.hwR[k] + piste.kerb[k]
 		var s := i * piste.ds
 		var b: Array = bords.call(k, -d, g)
-		terre.set_color(Color.WHITE); terre.set_uv(Vector2(g / TUILE, s / TUILE)); terre.add_vertex(_v3(b[0]))
-		terre.set_color(Color.WHITE); terre.set_uv(Vector2(-d / TUILE, s / TUILE)); terre.add_vertex(_v3(b[1]))
+		# la texture calée sur le monde, pas sur la piste : à l'intérieur d'une épingle, où la bande se
+		# replie sur elle-même, les triangles qui se recouvrent montrent la même terre (sans rayons)
+		terre.set_color(Color.WHITE); terre.set_uv(b[0] / TUILE); terre.add_vertex(_v3(b[0]))
+		terre.set_color(Color.WHITE); terre.set_uv(b[1] / TUILE); terre.add_vertex(_v3(b[1]))
 	for i in n:
 		var a := i * 2
 		for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: terre.add_index(q)
