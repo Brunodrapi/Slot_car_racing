@@ -89,3 +89,51 @@ static func virages(T: Piste) -> Array:
 		v.erase("somme")
 	return liste
 
+
+## LA FLÈCHE DE NOTE, celle des circuits (js/render.js, Renderer.paceArrow et ARROWS) : une tige qui monte,
+## un arc qui tourne du côté du virage d'autant plus que la note est basse, une queue, une pointe. Note 0 :
+## l'épingle, qui fait demi-tour. [tige, pli (°), rayon, queue], en unités de la flèche.
+const FLECHES := {
+	0: [0.9, 180.0, 0.62, 0.5],
+	1: [1.0, 135.0, 0.7, 0.3], 2: [1.2, 105.0, 0.8, 0.3], 3: [1.4, 80.0, 0.9, 0.3],
+	4: [1.6, 56.0, 1.0, 0.3], 5: [1.8, 36.0, 1.1, 0.3], 6: [2.0, 20.0, 1.2, 0.3],
+}
+const EPINGLE_KMH := 35.0      # plus lent : la flèche de l'épingle (le chiffre reste 1)
+
+## La flèche d'un virage (Rallye.virages) : celle de l'épingle s'il est assez lent.
+static func glyphe(v: Dictionary) -> int:
+	return 0 if float(v.kmh) < EPINGLE_KMH else int(v.note)
+
+
+## Dessine la flèche `glyphe` (sens : 1 à droite, -1 à gauche ; le haut est l'avant) dans la boîte
+## centrée en `centre`, de largeur `w` et de hauteur `h`, d'un trait `epais` ; `ombre` : un trait plus
+## large dessous (alpha 0 : sans).
+static func dessineFleche(ci: CanvasItem, centre: Vector2, w: float, h: float, glyphe: int, sens: int, couleur: Color, epais: float, ombre := Color(0, 0, 0, 0)) -> void:
+	var spec: Array = FLECHES[clampi(glyphe, 0, 6)]
+	var tige: float = spec[0]
+	var pli := deg_to_rad(spec[1])
+	var r: float = spec[2]
+	var a0 := PI if sens > 0 else 0.0
+	var pts := PackedVector2Array([Vector2.ZERO, Vector2(0, -tige)])
+	for i in range(1, 19):
+		var a := a0 + sens * pli * i / 18.0
+		pts.append(Vector2(sens * r + r * cos(a), -tige + r * sin(a)))
+	var cap := a0 + sens * pli + sens * PI / 2
+	var dir := Vector2(cos(cap), sin(cap))
+	pts.append(pts[pts.size() - 1] + dir * float(spec[3]))
+	# la pointe a une taille fixe à l'arrivée : on l'ajoute après la mise à l'échelle
+	var bb := Rect2(pts[0], Vector2.ZERO)
+	for q in pts: bb = bb.expand(q)
+	var tete := epais * 2.3
+	var sc := minf((w - tete) / maxf(0.01, bb.size.x + 0.3), (h - tete) / maxf(0.01, bb.size.y + 0.3))
+	var trace := PackedVector2Array()
+	for q in pts: trace.append(centre + (q - bb.get_center()) * sc)
+	var fin: Vector2 = trace[trace.size() - 1]
+	var nrm := Vector2(-dir.y, dir.x)
+	var pointe := PackedVector2Array([fin + dir * tete, fin - nrm * tete * 0.55, fin + nrm * tete * 0.55])
+	if ombre.a > 0:
+		ci.draw_polyline(trace, ombre, epais + maxf(2, epais * 0.5), true)
+		ci.draw_colored_polygon(PackedVector2Array([fin + dir * (tete + epais * 0.3), fin - nrm * (tete * 0.55 + epais * 0.3), fin + nrm * (tete * 0.55 + epais * 0.3)]), ombre)
+	ci.draw_polyline(trace, couleur, epais, true)
+	ci.draw_colored_polygon(pointe, couleur)
+

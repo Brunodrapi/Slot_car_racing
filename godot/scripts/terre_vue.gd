@@ -6,7 +6,7 @@
 ##   - les bas-côtés de gravier, qui débordent de BORD mètres et s'effacent vers l'extérieur ;
 ##   - la terre, sur la route et ses vibreurs, d'une texture de bruit calée sur le monde (TUILE mètres) ;
 ##   - deux ornières plus sombres, de part et d'autre de la trajectoire idéale (lines.racing).
-## Puis la ligne de départ, en damier.
+## Puis la ligne de départ, en damier, et les notes peintes au sol (Marquages).
 class_name TerreVue
 extends Node2D
 
@@ -127,6 +127,11 @@ func _init(piste: Piste) -> void:
 			for q in [v, v + 1, v + 2, v, v + 2, v + 3]: depart.add_index(q)
 			v += 4
 	_ajoute(depart.commit(), null)
+	# les notes peintes sur la terre, comme les marquages des circuits (js/render.js, _drawBoards)
+	var notes := Marquages.new()
+	notes.prepare(piste)
+	notes.light_mask = light_mask
+	add_child(notes)
 
 
 static func _v3(p: Vector2) -> Vector3:
@@ -166,3 +171,50 @@ static func _texture(sombre: Color, clair: Color, cailloux: float) -> Image:
 			img.set_pixel(x, y, c)
 	img.generate_mipmaps()
 	return img
+
+
+## LES NOTES PEINTES SUR LA TERRE (Bruno : « pour les indications de virage, c'est mieux sur le chemin
+## directement, comme avant dans les circuits ; avec en plus l'affichage en haut ») : pour chaque virage de
+## Rallye.virages — les mêmes que les notes du haut —, la flèche de sa note au milieu de la route, et la
+## distance qui reste jusqu'à son entrée : à 100 m s'il y a la place depuis le virage d'avant, sinon à 50,
+## sinon juste avant lui, sans chiffre (comme sur les circuits quand deux virages s'enchaînent). La même
+## grammaire que js/render.js : de la peinture claire, usée (82 %), étirée dans le sens de la marche, à
+## la mesure de la largeur de la piste.
+class Marquages extends Node2D:
+	const PEINTURE := Color(0.94, 0.925, 0.894, 0.82)
+	const FILET := Color(0.05, 0.04, 0.07, 0.55)
+	var liste: Array = []      # { pos, cap, w, l, glyphe, sens, chiffre }
+
+	func prepare(piste: Piste) -> void:
+		var v: Array = Rallye.virages(piste)
+		for k in v.size():
+			var prec: Dictionary = v[(k - 1 + v.size()) % v.size()]
+			var place := piste.diff(prec.fin, v[k].debut)
+			var recul := 100.0 if place >= 115 else (50.0 if place >= 62 else minf(20.0, maxf(0, place - 8)))
+			var s := piste.wrap_(float(v[k].debut) - recul)
+			var i := piste.idx(s)
+			var hw := (piste.hwL[i] + piste.hwR[i]) / 2
+			var w := hw * 1.25
+			liste.append({ pos = piste.pos(s, 0.0), cap = piste.headingAt(s), w = w, l = w * 1.7,
+				glyphe = Rallye.glyphe(v[k]), sens = int(v[k].sens), chiffre = int(recul) if recul >= 50 else 0 })
+		queue_redraw()
+
+	func _draw() -> void:
+		var police := Style.racing()
+		for m in liste:
+			var l: float = m.l
+			var w: float = m.w
+			var chiffre: bool = m.chiffre > 0
+			draw_set_transform(m.pos, m.cap + PI / 2, Vector2.ONE)
+			Rallye.dessineFleche(self, Vector2(0, l * (-0.28 if chiffre else -0.08)), w, l * (0.46 if chiffre else 0.58), m.glyphe, m.sens, PEINTURE, w * 0.12)
+			if chiffre:
+				# le chiffre, net au plus près : écrit 16 fois plus grand, puis réduit
+				var taille := roundi(w * 0.42 * 16)
+				var txt := str(m.chiffre)
+				var larg := police.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x
+				draw_set_transform(m.pos, m.cap + PI / 2, Vector2.ONE / 16.0)
+				var o := Vector2(-larg / 2, l * 0.14 * 16 + taille * 0.36)
+				draw_string_outline(police, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, roundi(taille * 0.17), FILET)
+				draw_string(police, o, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, PEINTURE)
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+

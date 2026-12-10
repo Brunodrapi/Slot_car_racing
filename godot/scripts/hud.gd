@@ -32,7 +32,6 @@ const C_IDEALE := Color8(245, 246, 250)
 # d'après (Rallye.virages)
 var rallye := false
 var virages: Array = []
-const NOTE_COURBE := [170.0, 135.0, 105.0, 80.0, 55.0, 32.0]   # l'angle de la flèche, de la note 1 à 6
 
 
 func _ready() -> void:
@@ -675,7 +674,7 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	var couleur := Style.LIGNE_JAUNE if int(v.note) <= 2 else Color("#fff0d4")
 	var f := h * 0.78
 	var cx := x + 14 + f * 0.5
-	_fleche(Vector2(cx, y + h * 0.52), f, int(v.sens), int(v.note), couleur)
+	_fleche(Vector2(cx, y + h * 0.52), f, v, couleur)
 	var fN := roundi(h * 0.62)
 	Style.texte(self, str(v.note), Vector2(cx + f * 0.55, y + h * 0.5 + fN * 0.36), fN, couleur)
 	var fD := 15 if mobile else 18
@@ -685,29 +684,13 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	var f2 := h * 0.42
 	var fS := roundi(f2 * 0.8)
 	var x2 := x + w - 14 - f2 * 0.5 - Style.largeur(str(suivant.note), fS) - 4
-	_fleche(Vector2(x2, y + h * 0.52), f2, int(suivant.sens), int(suivant.note), Color(1, 1, 1, 0.55))
+	_fleche(Vector2(x2, y + h * 0.52), f2, suivant, Color(1, 1, 1, 0.55))
 	Style.texte(self, str(suivant.note), Vector2(x2 + f2 * 0.55, y + h * 0.5 + f2 * 0.28), fS, Color(1, 1, 1, 0.55))
 
 
-## Une flèche de note : une tige qui monte puis tourne du côté du virage (sens : 1 à droite, -1 à gauche),
-## d'autant plus que la note est basse (NOTE_COURBE), et sa pointe.
-func _fleche(c: Vector2, taille: float, sens: int, note: int, couleur: Color) -> void:
-	var courbe := deg_to_rad(NOTE_COURBE[clampi(note, 1, 6) - 1])
-	var r := taille * 0.26
-	var pts := PackedVector2Array([c + Vector2(-sens * r * 0.5, taille * 0.42), c + Vector2(-sens * r * 0.5, 0)])
-	var centre := c + Vector2(sens * r * 0.5, 0)
-	var a0 := PI if sens > 0 else 0.0
-	for i in range(1, 17):
-		var a := a0 + sens * courbe * i / 16.0
-		pts.append(centre + Vector2(cos(a), sin(a)) * r)
-	var fin: Vector2 = pts[pts.size() - 1]
-	var dir := (fin - pts[pts.size() - 2]).normalized()
-	var ep := maxf(3, taille * 0.11)
-	draw_polyline(pts, Color(0, 0, 0, 0.45), ep + 3, true)
-	draw_polyline(pts, couleur, ep, true)
-	var pointe := taille * 0.2
-	var nrm := Vector2(-dir.y, dir.x)
-	draw_colored_polygon(PackedVector2Array([fin + dir * pointe, fin - nrm * pointe * 0.75, fin + nrm * pointe * 0.75]), couleur)
+## Une flèche de note, celle des marquages au sol (Rallye.dessineFleche), avec son ombre.
+func _fleche(c: Vector2, taille: float, v: Dictionary, couleur: Color) -> void:
+	Rallye.dessineFleche(self, c, taille * 0.72, taille, Rallye.glyphe(v), int(v.sens), couleur, maxf(3, taille * 0.11), Color(0, 0, 0, 0.45))
 
 
 func _levierDessin(p: Voiture) -> void:

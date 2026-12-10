@@ -665,7 +665,12 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   chronos, le prochain virage — une flèche qui tourne d'autant plus qu'il est serré, sa note de 1
   (épingle) à 6 (rapide), la distance jusqu'à son entrée — et, plus petit, celui d'après. Les virages
   sont repérés sur la trajectoire idéale (`Rallye.virages` : là où la courbure limite une voiture sur
-  la terre), la note vient de leur vitesse de passage (`Rallye.NOTES_KMH`).
+  la terre), la note vient de leur vitesse de passage (`Rallye.NOTES_KMH`). Et, comme sur les circuits
+  (« c'est mieux sur le chemin directement ; avec en plus l'affichage en haut, les deux »), les mêmes
+  notes sont peintes sur la terre (`TerreVue.Marquages`) : la flèche au milieu de la route, à 100 m de
+  l'entrée du virage s'il y a la place, sinon à 50, sinon juste avant lui sans chiffre. La flèche est
+  celle des circuits (`Rallye.dessineFleche`, d'après `Renderer.paceArrow` du jeu web), en haut comme
+  au sol ; sous 35 km/h, celle de l'épingle.
 - **L'image** (`scripts/terre_vue.gd`) : par-dessus la route du décor, la terre (texture de bruit calée
   sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier ;
   les dégagements du circuit deviennent de l'herbe. `Effets.terre` : des traces brunes et la poussière,
