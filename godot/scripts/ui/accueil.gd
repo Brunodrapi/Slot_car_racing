@@ -120,13 +120,15 @@ func _ready() -> void:
 	logo = load(Style.LOGO)
 	var defs := [[Textes.t("quickRace"), Color("#e33228"), Color("#fff5dd"), "wheel.webp", "race"],
 		[Textes.t("timeTrial"), Color("#f2c52c"), Color("#171b19"), "clock.webp", "timetrial"],
+		# GRIP RALLYE : le contre-la-montre sur la terre, sans paddock (Rallye, course_vue.rallye)
+		[Textes.t("rally"), Color("#a5622c"), Color("#fff5dd"), "rallye.svg", "rally"],
 		[Textes.t("training"), Color("#2f7fd6"), Color("#fff5dd"), "plaque-l.svg", "training"],
 		[Textes.t("multi"), Color("#12b974"), Color("#101b17"), "helmets.webp", "multi"]]
 	# au téléphone (la maquette) : le championnat devient un mode, et les symboles de Bruno — une manette
 	# pour la course rapide, la coupe, deux manettes pour le multijoueur
 	if Tel.actif():
 		defs[0][3] = "manette.webp"
-		defs[3][3] = "manettes.webp"
+		for d in defs: if d[4] == "multi": d[3] = "manettes.webp"
 		defs.insert(1, [Tel.t("championnat"), Color("#e2762a"), Color("#fff5dd"), "coupe.webp", "champ"])
 	for m in defs:
 		var b := _carte("mode", m[0], m[1], m[2])
@@ -135,6 +137,7 @@ func _ready() -> void:
 			b.pressed.connect(func(): App.aller("championnat"))
 			if ChampTel.enCours(): (b as Carte).sous = Tel.t("enCours", [ChampTel.numero(), ChampTel.nombre()])
 		elif m[4] == "multi": b.pressed.connect(func(): App.aller("salon"))
+		elif m[4] == "rally": b.pressed.connect(func(): App.reglages.mode = "rally"; App.sauve(); App.aller("course"))
 		else: b.pressed.connect(func(): App.reglages.mode = m[4]; App.sauve(); App.aller("paddock", { mode = m[4] }))
 		modes.append(b)
 	var comment := _carte("extra", Textes.t("howto"), Color("#fff0d2"), Color("#171b19"))

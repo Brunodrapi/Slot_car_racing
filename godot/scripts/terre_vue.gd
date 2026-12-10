@@ -1,0 +1,166 @@
+## GRIP RALLYE : la route de terre, posée par-dessus la route du décor (Decor, couche du sol), sous les
+## voitures et ce qui passe au-dessus d'elles.
+##
+## Le long de la piste, du bord droit (lat < 0) au bord gauche (lat > 0) :
+##   - les dégagements du circuit (bitume peint, bacs à gravier : asphaltW, bacW) deviennent de l'herbe ;
+##   - les bas-côtés de gravier, qui débordent de BORD mètres et s'effacent vers l'extérieur ;
+##   - la terre, sur la route et ses vibreurs, d'une texture de bruit (la même tous les TUILE mètres) ;
+##   - deux ornières plus sombres, de part et d'autre de la trajectoire idéale (lines.racing).
+## Puis la ligne de départ, en damier.
+class_name TerreVue
+extends Node2D
+
+const TUILE := 7.0                     # mètres couverts par la texture
+const BORD := 1.6                      # le gravier déborde de la route
+const TERRE := Color("#9b7a55")
+const TERRE_CLAIRE := Color("#b48f66")
+const TERRE_SOMBRE := Color("#7d5f40")
+const GRAVIER := Color("#c3a980")
+const ORNIERE := Color(0.32, 0.22, 0.13, 0.30)
+const HERBE_SOMBRE := Color("#537f48")  # l'herbe du thème « forest » de Stand de frites (js/render.js)
+const HERBE_CLAIRE := Color("#6a9a5c")
+const FONDU := 1.2                     # mètres où l'herbe des dégagements s'efface
+const ORNIERE_ECART := 0.8             # de chaque côté de la trajectoire
+const ORNIERE_LARGEUR := 0.55
+
+
+func _init(piste: Piste) -> void:
+	light_mask = 1 | Decor.LUMIERE_SOL
+	var tex := ImageTexture.create_from_image(_texture(TERRE_SOMBRE, TERRE_CLAIRE, 0.012))
+	var bords := func(i: int, dedans: float, dehors: float) -> Array:
+		return [Vector2(piste.xs[i] + piste.nx[i] * dehors, piste.ys[i] + piste.ny[i] * dehors),
+			Vector2(piste.xs[i] + piste.nx[i] * dedans, piste.ys[i] + piste.ny[i] * dedans)]
+	var n := piste.n
+	# les dégagements du circuit (bitume peint, bacs à gravier) deviennent de l'herbe, en fondu sur le
+	# dernier mètre (les protections, au-delà, restent visibles)
+	var herbe := SurfaceTool.new()
+	herbe.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vh := 0
+	for cote in [1.0, -1.0]:
+		var c := "L" if cote > 0 else "R"
+		var aw: PackedFloat64Array = piste.asphaltW.get(c, PackedFloat64Array())
+		var bw: PackedFloat64Array = piste.bacW.get(c, PackedFloat64Array())
+		for i in n + 1:
+			var k := i % n
+			var route: float = (piste.hwL[k] if cote > 0 else piste.hwR[k]) + piste.kerb[k]
+			var large := maxf(aw[k] if aw.size() == n else 0.0, bw[k] if bw.size() == n else 0.0)
+			var plein := maxf(0.0, large - FONDU)
+			var pts: Array = [route, route + plein, route + large]
+			var s := i * piste.ds
+			for j in 3:
+				var q := Vector2(piste.xs[k] + piste.nx[k] * cote * pts[j], piste.ys[k] + piste.ny[k] * cote * pts[j])
+				herbe.set_color(Color(1, 1, 1, 0.0 if j == 2 else 1.0)); herbe.set_uv(Vector2(cote * pts[j] / TUILE, s / TUILE)); herbe.add_vertex(_v3(q))
+		for i in n:
+			var a := vh + i * 3
+			for q in [a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4]: herbe.add_index(q)
+		vh += (n + 1) * 3
+	_ajoute(herbe.commit(), ImageTexture.create_from_image(_texture(HERBE_SOMBRE, HERBE_CLAIRE, 0.0)))
+	# les bas-côtés : de chaque côté, du bord de la route (opaque) jusqu'à BORD plus loin (transparent)
+	var gravier := SurfaceTool.new()
+	gravier.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for cote in [1.0, -1.0]:
+		for i in n + 1:
+			var k := i % n
+			var route: float = (piste.hwL[k] if cote > 0 else piste.hwR[k]) + piste.kerb[k]
+			var b: Array = bords.call(k, cote * route, cote * (route + BORD))
+			gravier.set_color(Color(GRAVIER, 0.0)); gravier.set_uv(Vector2(0, 0)); gravier.add_vertex(_v3(b[0]))
+			gravier.set_color(Color(GRAVIER, 0.85)); gravier.set_uv(Vector2(0, 0)); gravier.add_vertex(_v3(b[1]))
+		var o: int = 0 if cote > 0 else (n + 1) * 2
+		for i in n:
+			var a := o + i * 2
+			for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: gravier.add_index(q)
+	_ajoute(gravier.commit(), null)
+	# la terre : la route et ses vibreurs, la texture dans le sens de la piste
+	var terre := SurfaceTool.new()
+	terre.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in n + 1:
+		var k := i % n
+		var g: float = piste.hwL[k] + piste.kerb[k]
+		var d: float = piste.hwR[k] + piste.kerb[k]
+		var s := i * piste.ds
+		var b: Array = bords.call(k, -d, g)
+		terre.set_color(Color.WHITE); terre.set_uv(Vector2(g / TUILE, s / TUILE)); terre.add_vertex(_v3(b[0]))
+		terre.set_color(Color.WHITE); terre.set_uv(Vector2(-d / TUILE, s / TUILE)); terre.add_vertex(_v3(b[1]))
+	for i in n:
+		var a := i * 2
+		for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: terre.add_index(q)
+	_ajoute(terre.commit(), tex)
+	# les ornières, de part et d'autre de la trajectoire
+	var ornieres := SurfaceTool.new()
+	ornieres.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ligne: PackedFloat64Array = piste.lines.get("racing", PackedFloat64Array())
+	var m := 0
+	if ligne.size() == n:
+		for cote in [1.0, -1.0]:
+			for i in n + 1:
+				var k := i % n
+				var c: float = ligne[k] + cote * ORNIERE_ECART
+				var b: Array = bords.call(k, c - ORNIERE_LARGEUR / 2, c + ORNIERE_LARGEUR / 2)
+				for p in b:
+					ornieres.set_color(ORNIERE); ornieres.set_uv(Vector2.ZERO); ornieres.add_vertex(_v3(p))
+			var o := m
+			for i in n:
+				var a := o + i * 2
+				for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: ornieres.add_index(q)
+			m += (n + 1) * 2
+		_ajoute(ornieres.commit(), null)
+	# la ligne de départ : un damier de deux rangées sur toute la largeur
+	var depart := SurfaceTool.new()
+	depart.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var g0: float = piste.hwL[0]
+	var d0: float = piste.hwR[0]
+	var cases := 10
+	var t := Vector2(cos(piste.th[0]), sin(piste.th[0]))
+	var nn := Vector2(piste.nx[0], piste.ny[0])
+	var p0 := Vector2(piste.xs[0], piste.ys[0])
+	var cote_case := (g0 + d0) / cases
+	var v := 0
+	for r in 2:
+		for c in cases:
+			var lat := -d0 + c * cote_case
+			var coin := p0 + nn * lat + t * (r * cote_case - cote_case)
+			var col := Color("#f4f1ea") if (r + c) % 2 == 0 else Color("#1d1d1f")
+			for p in [coin, coin + nn * cote_case, coin + nn * cote_case + t * cote_case, coin + t * cote_case]:
+				depart.set_color(col); depart.set_uv(Vector2.ZERO); depart.add_vertex(_v3(p))
+			for q in [v, v + 1, v + 2, v, v + 2, v + 3]: depart.add_index(q)
+			v += 4
+	_ajoute(depart.commit(), null)
+
+
+static func _v3(p: Vector2) -> Vector3:
+	return Vector3(p.x, p.y, 0)
+
+
+func _ajoute(maille: ArrayMesh, tex: Texture2D) -> void:
+	var mi := MeshInstance2D.new()
+	mi.mesh = maille
+	if tex:
+		mi.texture = tex
+		mi.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		mi.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mi.light_mask = light_mask
+	add_child(mi)
+
+
+## La terre : deux bruits, un large pour les plaques plus claires ou plus sombres, un fin pour le grain,
+## et des cailloux clairs semés. La texture se raccorde à elle-même (get_seamless_image).
+static func _texture(sombre: Color, clair: Color, cailloux: float) -> Image:
+	var large := FastNoiseLite.new()
+	large.seed = 11; large.frequency = 0.012; large.fractal_octaves = 3
+	var fin := FastNoiseLite.new()
+	fin.seed = 5; fin.frequency = 0.09; fin.fractal_octaves = 2
+	var a := large.get_seamless_image(256, 256)
+	var b := fin.get_seamless_image(256, 256)
+	var img := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	var h := RandomNumberGenerator.new()
+	h.seed = 3
+	for y in 256:
+		for x in 256:
+			var la := a.get_pixel(x, y).r
+			var fi := b.get_pixel(x, y).r
+			var c := sombre.lerp(clair, clampf(la * 1.3 - 0.15, 0, 1))
+			c = c.lerp(sombre, clampf((0.45 - fi) * 1.2, 0, 0.35))
+			if h.randf() < cailloux: c = c.lerp(GRAVIER.lightened(0.15), 0.7)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	return img

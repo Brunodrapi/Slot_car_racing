@@ -351,6 +351,7 @@ func progress() -> float:
 ## son adhérence, et le son comme la fumée sont ceux de la route. Les effets et le son la
 ## demandaient ; elle manquait, et chaque sortie de piste les arrêtait sur une erreur.
 func runoffAsphalt() -> bool:
+	if terre: return false
 	return track.runoffAsphaltAt(s, lat)
 
 
@@ -448,6 +449,8 @@ func _leaveTrack() -> void:
 	if herbe:
 		return
 	herbe = true; grassT = 0; crashes += 1
+	# le rallye n'a pas de limites de piste : sortir de la route coûte déjà assez de temps
+	if terre: return
 	if not finished: fautes += 1
 	lapSale = true
 
@@ -568,7 +571,8 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	# dans la voie des stands on est hors de la piste sans être hors piste : ni gravier, ni faute
 	var horsRoute := not inPit and (lat > hwLs + marge or lat < -(hwRs + marge))
 	var off := not inPit and (lat > hwLs + kb + marge or lat < -(hwRs + kb + marge))
-	var loose := off and not T.runoffAsphaltAt(s, lat)
+	# sur la terre (le rallye), les dégagements sont de l'herbe : hors de la route, tout est meuble
+	var loose := off and (terre or not T.runoffAsphaltAt(s, lat))
 	surKerb = horsRoute and not off
 	if off: _leaveTrack()
 	if not off and not engineStopped: herbe = false

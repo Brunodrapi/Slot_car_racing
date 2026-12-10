@@ -128,7 +128,7 @@ func _draw() -> void:
 	Style.damier(self, Rect2(r.position.x + 4, r.position.y, 70, 64), 4, Style.CREME, Style.NUIT_PLEINE)
 	# le spectateur n'a pas de voiture : le titre est « Résultats », aucune ligne n'est la sienne
 	var p: Voiture = null if course.spectator else course.player
-	var titre := Textes.t("training" if course.entrainement else "timeTrial") if course.mode == "timetrial" else (Textes.t("resultsTitle") if p == null else Textes.t("finishPos", [course.positionOf(p), course.cars.size()]))
+	var titre := Textes.t("rally" if course.rallye else ("training" if course.entrainement else "timeTrial")) if course.mode == "timetrial" else (Textes.t("resultsTitle") if p == null else Textes.t("finishPos", [course.positionOf(p), course.cars.size()]))
 	Style.texte(self, titre, r.position + Vector2(90, 46), 38, Style.CREME)
 	# le logo du jeu au bout du bandeau, comme la barre du titre des menus ; le circuit à sa gauche
 	var logo := Style.tex(Style.LOGO)

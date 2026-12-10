@@ -4,9 +4,14 @@ class_name Effets
 extends Node2D
 
 const RUBBER := [0.13, 0.26, 0.42]       # l'opacité des trois bandes de gomme
-const MAX_FUMEE := 240
+const MAX_FUMEE := 320
 var gomme := {}                          # "x,y,bande" -> { noeud, segments }
 var fumee: Array = []                    # { x, y, vx, vy, r, grow, life, life0, col }
+# GRIP RALLYE (Rallye) : sur la terre, les roues laissent des traces brunes dès qu'elles roulent, et
+# soulèvent de la poussière, d'autant plus qu'on va vite et qu'on est en travers
+var terre := false
+const POUSSIERE := Color8(232, 214, 180)
+const TRACE_TERRE := Color("#4a3522")
 
 
 func vide() -> void:
@@ -30,11 +35,23 @@ func ajoute(course: Course, dt: float) -> void:
 		var spin: float = clampf(car.patineFx, 0, 1) if surRoute else 0.0
 		var slip: float = 1 - (1 - clampf(car.slide, 0, 1)) * (1 - spin * 0.85) if surRoute else 0.0
 		var v := absf(car.v)
-		if slip > 0.08 and v > 0.5:
+		if terre and roule and not car.herbe and v > 3:
+			# sur la terre : une trace légère à chaque passage, plus marquée en glisse
+			for w in [-1.0, 1.0]:
+				var b: Vector2 = roue.call(w)
+				_gomme(b, h, v * dt * 1.2 + 0.3, maxf(slip, 0.2))
+			var nuage: float = (v / 25.0 + slip * 2.0) * 10.0 * minf(dt, 0.1)
+			var np := int(floor(nuage)) + (1 if randf() < fmod(nuage, 1.0) else 0)
+			for i in np:
+				var b: Vector2 = roue.call(-1.0 if randf() < 0.5 else 1.0)
+				_bouffee(b.x - cs * 0.9 + (randf() - 0.5) * 0.8, b.y - sn * 0.9 + (randf() - 0.5) * 0.8,
+					-cs * (2 + v * 0.15) - cote * lx * car.slide * 3 + (randf() - 0.5) * 2, -sn * (2 + v * 0.15) - cote * ly * car.slide * 3 + (randf() - 0.5) * 2,
+					0.6 + slip * 0.6 + randf() * 0.5, 0.9 + slip * 0.6 + randf() * 0.4, POUSSIERE, 0.6)
+		elif slip > 0.08 and v > 0.5:
 			for w in [-1.0, 1.0]:
 				var b: Vector2 = roue.call(w)
 				_gomme(b, h, v * dt * 1.2 + 0.3, slip)
-		var attendu: float = 24 * slip * slip * minf(dt, 0.1) if slip > 0.15 else 0.0
+		var attendu: float = 24 * slip * slip * minf(dt, 0.1) if slip > 0.15 and not terre else 0.0
 		var n := int(floor(attendu)) + (1 if randf() < fmod(attendu, 1.0) else 0)
 		for i in n:
 			var b: Vector2 = roue.call(-1.0 if randf() < 0.5 else 1.0)
@@ -53,9 +70,9 @@ func ajoute(course: Course, dt: float) -> void:
 	queue_redraw()
 
 
-func _bouffee(x: float, y: float, vx: float, vy: float, r: float, vie: float, col: Color) -> void:
+func _bouffee(x: float, y: float, vx: float, vy: float, r: float, vie: float, col: Color, opacite := 0.42) -> void:
 	if fumee.size() > MAX_FUMEE: return
-	fumee.append({ x = x, y = y, vx = vx, vy = vy, r = r, grow = r * 1.1, life = vie, life0 = vie, col = col })
+	fumee.append({ x = x, y = y, vx = vx, vy = vy, r = r, grow = r * 1.1, life = vie, life0 = vie, col = col, a = opacite })
 
 
 func _gomme(p: Vector2, a: float, l: float, glisse: float) -> void:
@@ -63,7 +80,8 @@ func _gomme(p: Vector2, a: float, l: float, glisse: float) -> void:
 	var cle := "%d,%d,%d" % [int(floor(p.x / 40)), int(floor(p.y / 40)), bande]
 	if not gomme.has(cle):
 		var noeud := Gomme.new()
-		noeud.modulate = Color(1, 1, 1, RUBBER[bande])
+		if terre: noeud.couleur = TRACE_TERRE
+		noeud.modulate = Color(1, 1, 1, RUBBER[bande] * (0.8 if terre else 1.0))
 		add_child(noeud)
 		move_child(noeud, 0)
 		gomme[cle] = { noeud = noeud }
@@ -78,12 +96,13 @@ func _draw() -> void:
 	for p in fumee:
 		var t: float = maxf(0, p.life) / p.life0
 		var c: Color = p.col
-		c.a = minf(1, t * 2.5) * 0.42
+		c.a = minf(1, t * 2.5) * float(p.a)
 		draw_circle(Vector2(p.x, p.y), p.r, c)
 
 
 class Gomme extends Node2D:
 	var segments := PackedVector2Array()
+	var couleur := Color("#141414")
 	func _draw() -> void:
 		if segments.size() >= 2:
-			draw_multiline(segments, Color("#141414"), 0.35)
+			draw_multiline(segments, couleur, 0.35)

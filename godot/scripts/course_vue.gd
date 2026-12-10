@@ -70,10 +70,17 @@ func _choix() -> void:
 	var R: Dictionary = App.reglages
 	enLigne = App.enLigne
 	circuitId = Championnat.manche(App.championnatSolo).get("circuit", R.circuit)
+	# GRIP RALLYE : le contre-la-montre sur la terre, toujours sur la spéciale du rallye (Rallye)
+	if R.get("mode", "") == "rally": circuitId = Rallye.CIRCUIT
 	voitureId = R.voiture
 	if enLigne != null:
 		circuitId = String(enLigne.trackId)
 		voitureId = CourseEnLigne.voitureDe(enLigne, voitureId)
+
+
+## GRIP RALLYE : le contre-la-montre sur la terre (Rallye), pas en ligne.
+func rallye() -> bool:
+	return enLigne == null and String(App.reglages.get("mode", "")) == "rally"
 
 
 func _nuit() -> bool:
@@ -119,8 +126,11 @@ func _ready() -> void:
 	decor = Decor.new()
 	decor.charge(chemin)
 	add_child(decor)
+	# GRIP RALLYE : la route de terre par-dessus celle du décor, sous les voitures
+	if rallye(): add_child(TerreVue.new(piste))
 	Nuit.eclaireGalerie(piste, decor)
 	effets = Effets.new()
+	effets.terre = rallye()
 	add_child(effets)
 	degatsVue = DegatsVue.new()
 	degatsVue.jeu = self
@@ -180,13 +190,14 @@ func _depart() -> void:
 	var regler := reglageDemande and enLigne == null
 	var n := int(R.adversaires) if R.mode == "race" and not regler else 1
 	# Le moteur C++ quand il est là (ordinateur, téléphone) ; sinon Course, en GDScript (web).
-	var classe = CourseNative if piste.freinagesIA.is_empty() and programme.is_empty() and CourseNative.disponible() and App.reglages.get("natif", true) else Course
+	# (le rallye : la terre n'est que dans Course)
+	var classe = CourseNative if piste.freinagesIA.is_empty() and programme.is_empty() and not rallye() and CourseNative.disponible() and App.reglages.get("natif", true) else Course
 	if enLigne != null:
 		course = _courseEnLigne(modele, cat, h)
 	else: course = classe.new(piste, {
-		modele = modele, difficulte = Catalogue.difficulte(R.difficulte), mode = "timetrial" if R.mode == "training" or regler else R.mode, laps = int(manche.get("tours", R.tours)), phase = manche.get("phase", "course"), dureeSession = manche.get("duree", 0),
+		modele = modele, difficulte = Catalogue.difficulte(R.difficulte), mode = "timetrial" if R.mode in ["training", "rally"] or regler else R.mode, laps = int(manche.get("tours", R.tours)), phase = manche.get("phase", "course"), dureeSession = manche.get("duree", 0),
 		entrainement = R.mode == "training" and not regler, difficultes = Catalogue.donnees.difficultes,
-		degats = bool(R.get("degats", true)),
+		degats = bool(R.get("degats", true)), rallye = rallye(),
 		# le frein du couple circuit + voiture (la pastille FREINAGE), et le mode RÉGLER
 		frein = ReglageFrein.frein(circuitId, voitureId), reglage = reglageDemande,
 		nCars = n, roster = Catalogue.roster(maxi(n, 2), 0, cat, HasardGraine.new(int(programme.graine)) if not programme.is_empty() else h), livree = int(R.livree), nomJoueur = R.nom,
@@ -524,6 +535,15 @@ func _record() -> void:
 	if p.lapTimes.is_empty() or not p.lapOk[-1]: return
 	var t: float = p.lapTimes[-1]
 	var R: Dictionary = App.reglages
+	# le rallye garde ses temps à part (recordsRallye), et ne va pas au tableau mondial des circuits
+	if course.rallye:
+		if not R.has("recordsRallye"): R.recordsRallye = {}
+		var cr: String = Rallye.CIRCUIT + "/" + R.voiture
+		if not R.recordsRallye.has(cr) or t < float(R.recordsRallye[cr]):
+			R.recordsRallye[cr] = t
+			App.sauve()
+			hud.annonce(Textes.t("newRecord", Style.temps(t)), Style.LIGNE_JAUNE)
+		return
 	if not R.has("records"): R.records = {}
 	var cle: String = R.circuit + "/" + R.voiture
 	# le tableau mondial ne regarde que les tours nets : sans guide, hors entraînement (Mondial.tourNet)
