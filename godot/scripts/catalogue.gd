@@ -5,6 +5,7 @@ extends RefCounted
 
 static var donnees: Dictionary
 static var _modeles := {}       # id -> Voiture.Modele
+static var rallyes := {}
 static var _dessins: Dictionary
 
 
@@ -22,6 +23,27 @@ static func charge() -> void:
 		_modeles[v.id] = Voiture.Modele.depuis(d)
 	_dessins = JSON.parse_string(FileAccess.get_file_as_string("res://donnees/dessins.json"))
 
+	var profils: Array = JSON.parse_string(FileAccess.get_file_as_string("res://donnees/rallye-voitures.json"))
+	for v in profils:
+		v.merge({cat = "rally", df = 0.0007, slide = 0.6, laneK = 6, rearBias = 1, zoom = 1.15, livrees = [{}]})
+		rallyes[v.id] = v
+		_modeles[v.id] = Voiture.Modele.depuis(v)
+		var feux := {avant = [], arriere = [], freinSeul = false}
+		for cote in [-1, 1]:
+			var y := float(v.width) * 0.34 * float(cote)
+			feux.avant.append({x = v.length * 0.43, y = y, angle = 0.4 * cote, verre = []})
+			feux.arriere.append({x = -v.length * 0.46, y = y})
+		_dessins.dessins[v.id + "/0"] = {
+			w = v.length, h = v.width, dessus = false, avant = [], arriere = [],
+			feux = feux, vignette = v.id + "-0.png"
+		}
+
+
+static func rallyeChoisi(reglages: Dictionary) -> String:
+	charge()
+	var id := String(reglages.get("voitureRallye", ""))
+	return id if rallyes.has(id) else String(rallyes.keys()[0])
+
 
 static func modele(id: String) -> Voiture.Modele:
 	charge()
@@ -30,6 +52,7 @@ static func modele(id: String) -> Voiture.Modele:
 
 static func voiture(id: String) -> Dictionary:
 	charge()
+	if rallyes.has(id): return rallyes[id]
 	for v in donnees.voitures:
 		if v.id == id: return v
 	return {}
@@ -37,6 +60,7 @@ static func voiture(id: String) -> Dictionary:
 
 static func voituresDe(cat: String) -> Array:
 	charge()
+	if cat == "rally": return rallyes.values()
 	return donnees.voitures.filter(func(v): return v.cat == cat)
 
 

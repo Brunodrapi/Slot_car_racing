@@ -10,6 +10,7 @@ extends Control
 const FOND := Color("#1b201c")
 const COULEURS := { "foret": [Color("#2f4a2c"), Color("#f6eacf")], "montagne": [Color("#3f4a56"), Color("#f6eacf")], "neige": [Color("#dfe9f1"), Color("#14202c")] }
 const SOL_COULEUR := { Rallye.TERRE: Color("#b8875a"), Rallye.ASPHALTE: Color("#3b3d41"), Rallye.NEIGE: Color("#ffffff"), Rallye.GLACE: Color("#7cc8ff") }
+var selecteur := OptionButton.new()
 var pistes: Array[Piste] = []
 var cartes: Array[Rect2] = []
 var retour := Rect2()
@@ -25,6 +26,19 @@ func _ready() -> void:
 	for id in Rallye.SPECIALES:
 		pistes.append(Piste.charge("res://donnees/circuits/" + id))
 	choix = maxi(0, Rallye.SPECIALES.find(Rallye.speciale(App.reglages)))
+	var id := Catalogue.rallyeChoisi(App.reglages)
+	for v in Catalogue.voituresDe("rally"):
+		var i := selecteur.item_count
+		selecteur.add_icon_item(load("res://images/vignettes/%s-0.png" % v.id), v.nom)
+		selecteur.set_item_metadata(i, v.id)
+		if v.id == id: selecteur.select(i)
+	selecteur.add_theme_constant_override("icon_max_width", 58)
+	selecteur.get_popup().add_theme_constant_override("icon_max_width", 58)
+	selecteur.item_selected.connect(func(i):
+		App.reglages.voitureRallye = selecteur.get_item_metadata(i)
+		App.sauve()
+		queue_redraw())
+	add_child(selecteur)
 	resized.connect(queue_redraw)
 	grab_focus.call_deferred()
 
@@ -48,6 +62,9 @@ func _draw() -> void:
 	var lw := minf(W - 2 * marge, 820.0)
 	var x0 := (W - lw) / 2
 	var y := hb + marge
+	selecteur.position = Vector2(x0, y) * k
+	selecteur.size = Vector2(lw, 42) * k
+	y += 50
 	var hc := clampf((H - y - marge - (pistes.size() - 1) * 12) / pistes.size(), 120.0, 190.0)
 	cartes.clear()
 	for i in pistes.size():
@@ -111,7 +128,7 @@ func _carte(i: int, r: Rect2) -> void:
 		Style.texte(self, t[0], Vector2(xp + 8, yy + hp * 0.5 + fP * 0.36), fP, t[2])
 		xp += wp + 6
 	# le record de cette spéciale avec ta voiture
-	var cle := "%s/%s/pointe" % [id, String(App.reglages.get("voiture", ""))]
+	var cle := "%s/%s/pointe" % [id, Catalogue.rallyeChoisi(App.reglages)]
 	var rec := float(App.reglages.get("recordsRallye", {}).get(cle, -1.0))
 	var fR := 14 if tel else 18
 	var txt := Textes.t("stageRecord", Style.temps(rec)) if rec > 0 else Textes.t("stageNoRecord")

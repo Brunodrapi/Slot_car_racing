@@ -73,7 +73,7 @@ func _choix() -> void:
 	# GRIP RALLYE : le contre-la-montre. « rally » sur la spéciale point à point choisie (Rallye.speciale),
 	# « rallyold », l'ancienne conduite gardée pour comparer, sur Stand de frites (Rallye.CIRCUIT)
 	if String(R.get("mode", "")) in RALLYES: circuitId = Rallye.speciale(R) if String(R.mode) == "rally" else Rallye.CIRCUIT
-	voitureId = R.voiture
+	voitureId = Catalogue.rallyeChoisi(R) if pointe() else String(R.voiture)
 	if enLigne != null:
 		circuitId = String(enLigne.trackId)
 		voitureId = CourseEnLigne.voitureDe(enLigne, voitureId)
@@ -214,7 +214,7 @@ func _depart() -> void:
 		degats = bool(R.get("degats", true)), rallye = rallye(), pointe = pointe(),
 		# le frein du couple circuit + voiture (la pastille FREINAGE), et le mode RÉGLER
 		frein = ReglageFrein.frein(circuitId, voitureId), reglage = reglageDemande,
-		nCars = n, roster = Catalogue.roster(maxi(n, 2), 0, cat, HasardGraine.new(int(programme.graine)) if not programme.is_empty() else h), livree = int(R.livree), nomJoueur = R.nom,
+		nCars = n, roster = Catalogue.roster(maxi(n, 2), 0, cat, HasardGraine.new(int(programme.graine)) if not programme.is_empty() else h), livree = 0 if pointe() else int(R.livree), nomJoueur = R.nom,
 		modeleDe = func(id, i): return Catalogue.modele(id) if id != "" else Catalogue.modele(Catalogue.voituresDe(cat)[i % Catalogue.voituresDe(cat).size()].id),
 	}, h)
 	if enLigne == null and not programme.is_empty(): Championnat.grille(course, programme)
@@ -574,7 +574,7 @@ func _sons(evts: Array) -> void:
 
 ## La clé des records du rallye : le circuit (ou la spéciale), la voiture, la conduite.
 func _cleRallye() -> String:
-	return circuitId + "/" + String(App.reglages.voiture) + ("/pointe" if course.player.pointe else "")
+	return circuitId + "/" + voitureId + ("/pointe" if course.player.pointe else "")
 
 
 ## Le meilleur tour propre de l'appareil, par circuit et par voiture.

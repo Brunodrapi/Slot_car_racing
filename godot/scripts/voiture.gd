@@ -19,6 +19,7 @@ class Modele:
 	var df: float
 	var slide: float
 	var laneK: float
+	var frontDrive := 0.0  # fraction de la poussée aux roues avant
 	var rearBias: float
 	var cliff: float
 	var slipPeak: float
@@ -39,6 +40,7 @@ class Modele:
 			m.set(cle, d[cle])
 		m.id = d.id
 		m.nom = d.nom
+		m.frontDrive = float(d.get("frontDrive", 0.0))
 		if d.has("drivers"): m.drivers = int(d.drivers)
 		if d.has("cat"): m.cat = d.cat
 		if d.has("dcFrom") and (d.dcFrom != 0 or d.dcTo != 0):
@@ -977,11 +979,14 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	# partagent leur adhérence (l'ellipse) ; au-delà, elles patinent ou bloquent et tiennent encore moins
 	var cxR := gR * Rallye.TRACTION
 	var dem := 0.0                               # ce qu'on leur demande en long
-	if accDem > 0: dem = accDem
+	var demandeAvant := accDem * c.frontDrive
+	var forceAvant := minf(demandeAvant, gF * Rallye.TRACTION)
+	if accDem > 0: dem = accDem - demandeAvant
 	elif frR > 0: dem = -frR * Piste.clamp_(u, -1, 1)
 	var trop := Piste.clamp_(1 - cxR / absf(dem), 0, 1) if absf(dem) > 1e-3 else 0.0
 	if loose: trop = 0.0                         # dans l'herbe, les roues mordent : elle en ressort
-	patine = trop if accDem > 0 else 0.0
+	var patinageAvant := 1.0 - forceAvant / demandeAvant if demandeAvant > 0.0 else 0.0
+	patine = maxf(patinageAvant, trop) if accDem > 0 else 0.0
 	var spinFx := patine if accDem > 0 else 0.0
 	patineFx += (spinFx - patineFx) * (1 - exp(-dt / (0.035 if spinFx > patineFx else 0.08)))
 	var gRlat := gR * (1 - Rallye.MOTEUR * trop)
@@ -1023,7 +1028,10 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 		var glisse_ := gR * Rallye.FM_GLISSE
 		FxR = -glisse_ * u / vR
 		FyR = -glisse_ * vRy / vR
-	var Fx := FxR
+	# La traction utilise une part du grip avant : à fond, la Mini élargit sa ligne.
+	var partAvant := forceAvant / maxf(0.001, gF * Rallye.TRACTION)
+	gF *= sqrt(maxf(0.0, 1.0 - partAvant * partAvant))
+	var Fx := FxR + forceAvant
 	var Fy := FyR
 	var tau := -b * FyR
 	var aF := 0.0
