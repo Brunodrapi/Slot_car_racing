@@ -22,7 +22,7 @@ func _init() -> void:
 	var h := Hasard.new(3)
 	var cat: String = Catalogue.voiture(mid).cat
 	var course := Course.new(piste, { modele = Catalogue.modele(mid), difficulte = Catalogue.difficulte("medium"), mode = "timetrial", laps = tours,
-		difficultes = Catalogue.donnees.difficultes, nCars = 1, roster = Catalogue.roster(2, 0, cat, h), rallye = true, pointe = true,
+		difficultes = Catalogue.donnees.difficultes, nCars = 1, roster = Catalogue.roster(2, 0, cat, h), rallye = true, pointe = true, degats = OS.get_environment("GRIP_DEGATS") != "0",
 		modeleDe = func(id, i): return Catalogue.modele(id) }, h)
 	var p := course.player
 	var c := p.cls
@@ -50,6 +50,7 @@ func _init() -> void:
 	var sorties: Array = []
 	var n := 0
 	var dAvant := 0
+	var oAvant := 0
 	var etat := ""
 	for k in 120 * 60 * 8:
 		var gaz := 1.0 if pilote(p, vise) else 0.0
@@ -59,6 +60,9 @@ func _init() -> void:
 		if p.decroches > dAvant and trace:
 			print("  DÉCROCHE à s %.0f — avant : %s" % [p.s, etat])
 		dAvant = p.decroches
+		if p.objetsTouches > oAvant and OS.get_environment("GRIP_OBJETS") != "":
+			print("  OBJET à s %.0f lat %+.1f : %.0f km/h, dégâts %.0f %%%s" % [p.s, p.lat, p.lastImpact * 3.6, p.damage * 100, " (calé)" if p.engineStopped else ""])
+		oAvant = p.objetsTouches
 		etat = "v %.1f gaz %d dérive %+.1f° charge %.2f k %+.4f w %+.2f" % [p.v, gaz, rad_to_deg(p.derive), p.usage, piste.lineCurv(p.s, 0), p.w]
 		if gaz == 0.0: leve += course.dt
 		if p.freinMain: fm += course.dt
@@ -94,6 +98,11 @@ func _init() -> void:
 		sAvant = p.s
 		if p.lap >= tours: break
 	if OS.get_environment("GRIP_SORTIES") != "": print("sorties dans l'herbe (s:durée) ", " ".join(sorties))
+	var O := piste.objets
+	if O != null:
+		var nb := [0, 0, 0, 0, 0]
+		for so in O.sorte: nb[so] += 1
+		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d) · percutés %d · dégâts %.0f %% · abandon %s" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non"])
 	var tps := ", ".join(p.lapTimes.map(func(t): return "%.2f" % t))
 	var e := 0.0
 	for x in entree: e += x

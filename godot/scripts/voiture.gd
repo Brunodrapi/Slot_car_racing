@@ -283,6 +283,11 @@ var glisseAvant := false     # la pointe glissait au pas d'avant (la ligne visé
 var manoeuvre := false       # décrochée en travers ou à l'envers : le pilote la remet dans l'axe, sur place
 var manoeuvreSens := 0.0     # … en marche arrière (-1) ou avant (1) ; il change de sens s'il touche un mur
 var bloqueT := 0.0           # coincée, gaz ouverts, depuis tant de secondes
+var objetsTouches := 0       # les arbres, rochers, troncs percutés (ObjetsRallye)
+var reculT := 0.0            # le nez contre un obstacle : il recule encore tant de secondes…
+var manoeuvreCap := NAN      # … et repartira dans cette direction (de biais, l'obstacle à côté)
+var chocNx := 0.0            # la normale du dernier choc (vers la voiture)
+var chocNy := 0.0
 
 
 func _init(piste: Piste, modele: Modele, s0: float, lat0: float, h: Hasard = null) -> void:
@@ -487,11 +492,38 @@ func _barrierContact(fx: float, fy: float, fth: float, raceTime: float) -> bool:
 	var b := int(hit[4])
 	var vx := v * cos(th) + vl * sin(th)
 	var vy := v * sin(th) - vl * cos(th)
-	var impact := maxf(0, -vx * hnx - vy * hny)
 	var pneus := T.b_pneus[b] == 1
 	x = fx + (x - fx) * hit[0] + hnx * (hit[3] + .035)
 	y = fy + (y - fy) * hit[0] + hny * (hit[3] + .035)
 	th = wrapAngle(fth + wrapAngle(th - fth) * hit[0])
+	_choc(hnx, hny, vx, vy, pneus, "tyres" if pneus else "rail", raceTime)
+	return true
+
+
+## GRIP RALLYE : un arbre, un rocher, un tronc au bord de la spéciale (ObjetsRallye) se percute comme une
+## protection : la voiture sortie de l'objet, le rebond, le moteur calé, les bosses, l'abandon.
+func _objetContact(raceTime: float) -> bool:
+	var O := track.objets
+	if O == null: return false
+	var hit := O.contact(x, y, th, cls.length, cls.width)
+	if hit.is_empty(): return false
+	var hnx := hit[0]
+	var hny := hit[1]
+	var vx := v * cos(th) + vl * sin(th)
+	var vy := v * sin(th) - vl * cos(th)
+	x += hnx * (hit[2] + .035)
+	y += hny * (hit[2] + .035)
+	if not engineStopped and -vx * hnx - vy * hny > 1.0: objetsTouches += 1
+	_choc(hnx, hny, vx, vy, false, O.matiere(int(hit[3])), raceTime)
+	return true
+
+
+## Le choc contre ce qui ne bouge pas (une protection, un objet) : (hnx, hny) la normale vers la voiture,
+## (vx, vy) sa vitesse avant le choc.
+func _choc(hnx: float, hny: float, vx: float, vy: float, pneus: bool, sorte: String, raceTime: float) -> void:
+	var T := track
+	chocNx = hnx; chocNy = hny
+	var impact := maxf(0, -vx * hnx - vy * hny)
 	var tx := -hny
 	var ty := hnx
 	var vt := vx * tx + vy * ty
@@ -521,7 +553,7 @@ func _barrierContact(fx: float, fy: float, fth: float, raceTime: float) -> bool:
 			if degats.get("abandon", false) and not abandon and not netRemote and impact * (ABANDON_PNEUS if pneus else 1.0) >= ABANDON_VITESSE:
 				_abandonne()
 			fatal = abandon and not etait
-	_marque(hnx, hny, impact * (.55 if pneus else 1.0), absf(vt), "tyres" if pneus else "rail", fatal)
+	_marque(hnx, hny, impact * (.55 if pneus else 1.0), absf(vt), sorte, fatal)
 	var pr := T.project(x, y, s, 30)
 	var dss := T.diff(s, pr[0])
 	if raceTime >= 0 and dss > 0 and dss < 6:
@@ -529,7 +561,6 @@ func _barrierContact(fx: float, fy: float, fth: float, raceTime: float) -> bool:
 	else:
 		s = pr[0]
 	lat = pr[2]
-	return true
 
 
 ## Un pas de physique. `raceTime` négatif : hors course (pas de comptage des tours).
@@ -622,7 +653,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 		var ath0 := th
 		x += (v * cs0 + vl * sn0) * dt
 		y += (v * sn0 - vl * cs0) * dt
-		if T.nBarrieres and _barrierContact(ax0, ay0, ath0, raceTime):
+		if (T.nBarrieres and _barrierContact(ax0, ay0, ath0, raceTime)) or (T.objets != null and _objetContact(raceTime)):
 			return
 		var prc := T.project(x, y, s, 30)
 		if absf(T.diff(s, prc[0])) < 6:
@@ -764,7 +795,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var sn := sin(th)
 	x += (v * cs + vl * sn) * dt
 	y += (v * sn - vl * cs) * dt
-	if T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime):
+	if (T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime)) or (T.objets != null and _objetContact(raceTime)):
 		return
 	var pr := T.project(x, y, s)
 	var dss := T.diff(s, pr[0])
@@ -1043,11 +1074,20 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	beta = atan2(vl, maxf(1, absf(v)))
 	alphaF = aF; alphaR = aR; Ff = FyF; Fr = FyR; glisseArr = 0
 	slide = Piste.clamp_((absf(aR) - peak * 0.8) / (peak * 2.5), 0, 1)
-	if T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime):
+	if (T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime)) or (T.objets != null and _objetContact(raceTime)):
 		# un choc franc fait sauter la pointe (le moteur calé aussi) ; frotter le mur au pas, non
 		if sp > Rallye.CHOC_V or engineStopped:
 			if not libre: decroches += 1
 			decroche = maxf(decroche, 1e-3)
+		elif gaz > 0 and chocNx * cs + chocNy * sn < -0.5:
+			# le nez contre un arbre, un rocher, un mur, au pas : il recule en braquant vers la route, puis repart
+			decroche = maxf(decroche, 1e-3)
+			manoeuvre = true; manoeuvreSens = -1.0; reculT = Rallye.RECUL
+			# il repartira de biais : à l'opposé de l'obstacle s'il est d'un côté du nez, vers la route s'il
+			# est droit devant (tourner à droite fait croître le cap ; lat > 0 : à gauche de la route)
+			var aGauche := -(chocNx * sn - chocNy * cs)
+			var tourne := sgn(aGauche) if absf(aGauche) > 0.25 else (sgn(lat) if lat != 0.0 else 1.0)
+			manoeuvreCap = wrapAngle(th + tourne * Rallye.RECUL_CAP)
 		return
 	_suitPiste(dt, raceTime)
 	# la pointe décroche : trop loin de la ligne, ou la voiture en tête-à-queue
@@ -1075,7 +1115,7 @@ func _reprendPointe() -> void:
 	var L1 := T.pos2(prN[0], 1)
 	var vNx := v * cs + vl * sn - w * dn * sn
 	var vNy := v * sn - vl * cs + w * dn * cs
-	decroche = 0; glissePointe = 0; glisseAvant = false; manoeuvre = false; manoeuvreSens = 0
+	decroche = 0; glissePointe = 0; glisseAvant = false; manoeuvre = false; manoeuvreSens = 0; reculT = 0; manoeuvreCap = NAN
 	latPointe = prN[2]
 	ecartPointe = latPointe - _latLigne(prN[0])
 	ecartV = vNx * (L1[0] - L0[0]) + vNy * (L1[1] - L0[1])
@@ -1085,8 +1125,13 @@ func _reprendPointe() -> void:
 ## en braquant à fond, en marche arrière si l'avant regarde hors de la route (ou vers un mur), en avant sinon.
 func _manoeuvre(dt: float, raceTime: float) -> void:
 	var T := track
-	var err := wrapAngle(T.headingAt(s) - th)
-	if absf(err) < 0.2:
+	# l'axe de la route ; hors de la route, le nez tourné vers elle
+	var bord := T.hwLeftAt(s) if lat > 0 else T.hwRightAt(s)
+	var cap := T.headingAt(s) + (sgn(lat) * Rallye.MANOEUVRE_ROUTE if absf(lat) > bord else 0.0)
+	var err := wrapAngle((manoeuvreCap if not is_nan(manoeuvreCap) else cap) - th)
+	if reculT > 0:
+		reculT -= dt
+	elif absf(err) < 0.2:
 		v = maxf(0, v)                       # dans l'axe : il repart en avant
 		_reprendPointe()
 		return
@@ -1100,7 +1145,7 @@ func _manoeuvre(dt: float, raceTime: float) -> void:
 		var recule := lat * versLat > 0 if absf(lat) > T.hwLeftAt(s) * 0.3 else absf(err) > PI / 2
 		manoeuvreSens = -1.0 if recule else 1.0
 	var sens := manoeuvreSens
-	var vV := sens * 2.5 * Piste.clamp_(absf(err) / 0.6, 0, 1) if not engineStopped else 0.0
+	var vV := sens * 2.5 * (1.0 if reculT > 0 else Piste.clamp_(absf(err) / 0.6, 0, 1)) if not engineStopped else 0.0
 	v += Piste.clamp_(vV - v, -6 * dt, 6 * dt)
 	vl *= exp(-dt / 0.2)
 	# en marche arrière, braquer d'un côté fait tourner l'avant de l'autre : il tourne vers la route
@@ -1115,9 +1160,10 @@ func _manoeuvre(dt: float, raceTime: float) -> void:
 	cs = cos(th); sn = sin(th)
 	x += (v * cs + vl * sn) * dt
 	y += (v * sn - vl * cs) * dt
-	if T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime):
+	if (T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime)) or (T.objets != null and _objetContact(raceTime)):
 		# un mur : il repart du côté où le mur le renvoie (dans l'autre sens s'il ne le renvoie pas)
 		manoeuvreSens = sgn(v) if absf(v) > 0.05 else -sens
+		if manoeuvreSens != sens: reculT = 0.0
 		return
 	_suitPiste(dt, raceTime)
 

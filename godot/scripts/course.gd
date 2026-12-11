@@ -110,8 +110,15 @@ func _init(piste: Piste, opts: Dictionary, h: Hasard) -> void:
 		# l'abandon (la vie à zéro, un choc fatal) : en ligne aussi, décidé par l'écran qui pilote la voiture
 		# et dit aux autres par le réseau (NetDrive.driveMeta : « ab », et les bosses « enf »)
 		degats.abandon = true
-	# les stands, et pas sur un circuit sans voie : la coche n'y mènerait nulle part
-	stands = not degats.is_empty() and not track.pit.is_empty()
+	# GRIP RALLYE : les arbres, les rochers, les troncs du bord de la route ; les percuter coûte, même en
+	# contre-la-montre (Bruno : « il doit y avoir de la collision avec. (Et donc ajouter les dégâts) »)
+	if rallye:
+		ObjetsRallye.de(track)
+		if degatsVisu and degats.is_empty():
+			degats = Voiture.DEGATS.duplicate()
+			degats.abandon = true
+	# les stands, et pas sur un circuit sans voie : la coche n'y mènerait nulle part (ni sur une spéciale)
+	stands = not degats.is_empty() and not track.pit.is_empty() and not rallye
 	profilRacing = Course.speedProfile(track, cls, "racing", 0.98)
 	_buildGrid(opts)
 

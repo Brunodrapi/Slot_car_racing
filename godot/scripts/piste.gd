@@ -67,6 +67,7 @@ var drapeau := ""
 var theme := ""
 # Les plaques posées à la main (track.pads) : surface (0 bitume, 1 gravier), boîte, polygone.
 var plaques: Array = []
+var objets: ObjetsRallye = null   # GRIP RALLYE : les arbres, rochers, troncs du bord de la spéciale (posés à la demande)
 
 
 static func charge(chemin: String) -> Piste:

@@ -116,8 +116,8 @@ func maj(course: Course, vues: Array, dt: float) -> void:
 					vue.cabosse(px, py, e.nx, e.ny, force, e.epave, car.pitsDone)
 					if e.epave: _eclate(X, Y, vx, vy, ox, oy, 18, couleur, true)
 					elif force > DEBRIS: _eclate(X, Y, vx, vy, ox, oy, mini(8, 1 + roundi(force * 0.4)), couleur)
-				# contre des pneus, pas d'étincelles : du caoutchouc ne crache rien
-				if e.sorte != "tyres" and gerbes < 24 and (e.v > ETINCELLES or e.frotte > FROTTE):
+				# contre des pneus, pas d'étincelles : du caoutchouc ne crache rien (ni le bois d'un arbre, d'un tronc)
+				if e.sorte != "tyres" and e.sorte != "bois" and gerbes < 24 and (e.v > ETINCELLES or e.frotte > FROTTE):
 					var n: int = mini(12, roundi(1 + maxf(0, e.v - ETINCELLES) * 0.9 + maxf(0, e.frotte - FROTTE) * 0.08))
 					_gerbe(X, Y, vx, vy, ox, oy, n)
 					gerbes += n

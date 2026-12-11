@@ -712,6 +712,19 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   17°, 51° ; le meilleur (1,7) : 89 s, 19°, 58°, toujours sans décrochage ; trop osé (2,0), trois
   décrochages et 90 s. Pareil avec une F1, une GT des années 60 ou 70, un proto : aucun décrochage à une
   allure raisonnable. L'ancienne conduite, pour comparer : 104 s, 7° de dérive moyenne.
+- **Les objets du bord de la route** (Bruno : « Il faut qu'il y ait des objets sur les bords de route, arbre,
+  tronc, rocher etc, et il doit y avoir de la collision avec. (Et donc ajouter les dégâts) ») : 765 arbres,
+  sapins, rochers, troncs couchés et souches (`scripts/objets_rallye.gd`), posés dans l'herbe entre la route et
+  les protections — jamais sur une portion de route, à 1,3 m au moins du bord, plutôt près de la route —, tirés
+  d'une graine : toujours les mêmes, les records restent comparables. Vus d'en haut (`scripts/objets_vue.gd`) :
+  rochers, troncs et souches au sol, sous les voitures ; la cime des arbres par-dessus tout, comme la couche du
+  dessus du décor. On les percute comme une protection (`Voiture._objetContact`, la même réponse `_choc`) : le
+  rebond, le moteur calé, les bosses, l'abandon au-delà de 100 km/h ; le bois ne fait pas d'étincelles, la
+  pierre si. Les dégâts comptent désormais en rallye, en contre-la-montre (la jauge de tôle, la voiture qui
+  perd de sa vitesse, l'abandon), sans stands sur une spéciale. Le nez contre un arbre au pas, le pilote
+  recule en braquant (`RECUL`, `RECUL_CAP`) et repart de biais, l'obstacle à côté. Mesuré : à une allure
+  raisonnable (jusqu'à 2 fois l'adhérence), aucun objet touché ; à 2,2 à 2,8 fois, 2 à 6 chocs par tour et
+  28 à 90 % de dégâts ; à 3 fois, un arbre pris à plus de 100 km/h : l'abandon.
 - **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
   comparer : la physique de la terre ci-dessus, avec ses propres records (ceux de la pointe sont à part).
 - **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;

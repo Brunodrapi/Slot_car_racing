@@ -133,7 +133,10 @@ func _ready() -> void:
 	decor.charge(chemin)
 	add_child(decor)
 	# GRIP RALLYE : la route de terre par-dessus celle du décor, sous les voitures
-	if rallye(): add_child(TerreVue.new(piste))
+	if rallye():
+		add_child(TerreVue.new(piste))
+		# les arbres, rochers, troncs du bord de la route (leurs cimes passent par-dessus tout)
+		add_child(ObjetsVue.new(piste))
 	Nuit.eclaireGalerie(piste, decor)
 	effets = Effets.new()
 	effets.terre = rallye()
