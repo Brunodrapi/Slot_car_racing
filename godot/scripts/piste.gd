@@ -68,6 +68,15 @@ var theme := ""
 # Les plaques posées à la main (track.pads) : surface (0 bitume, 1 gravier), boîte, polygone.
 var plaques: Array = []
 var objets: ObjetsRallye = null   # GRIP RALLYE : les arbres, rochers, troncs du bord de la spéciale (posés à la demande)
+# GRIP RALLYE, UNE SPÉCIALE POINT À POINT (outils/speciale.py) : la route ne se referme pas — le dernier point
+# ne mène pas au premier, s reste entre 0 et (n - 1)·ds. On part de `depart`, on s'arrête après `arrivee`,
+# les `intermediaires` donnent les temps en route. `foret` : la lisière de la forêt de chaque côté
+# (E_L, E_R : sa distance au centre de la route ; G_L, G_R : jusqu'où elle s'étend).
+var ouverte := false
+var depart := 0.0
+var arrivee := 0.0
+var intermediaires := PackedFloat64Array()
+var foret := {}
 
 
 static func charge(chemin: String) -> Piste:
@@ -110,6 +119,12 @@ static func charge(chemin: String) -> Piste:
 		o += 6 + nb * 2
 	p._chargeBarrieres(lit.call("barrieres"), (meta.barriere.champs as Array).size())
 	p.freinagesIA = ZonesFreinage.prepare(p, meta.get("freinagesIA", []))
+	if meta.get("ouverte", false):
+		p.ouverte = true
+		p.depart = float(meta.depart); p.arrivee = float(meta.arrivee)
+		p.intermediaires = PackedFloat64Array(meta.get("intermediaires", []))
+		for c in ["E_L", "G_L", "E_R", "G_R"]:
+			if (meta.index as Dictionary).has("foret_" + c): p.foret[c] = lit.call("foret_" + c)
 	return p
 
 
@@ -174,6 +189,8 @@ static func hypot(a: float, b: float) -> float:
 
 # ---------- les lectures de track.js ----------
 func wrap_(s: float) -> float:
+	# une spéciale ne boucle pas : on reste sur la route, entre ses deux bouts
+	if ouverte: return clampf(s, 0.0, (n - 1) * ds)
 	s = fmod(s, length)
 	return s + length if s < 0.0 else s
 
@@ -287,6 +304,7 @@ func project(x: float, y: float, nearS: float, window: int = 8) -> PackedFloat64
 	var bd := INF
 	for d in range(-W, W + 1):
 		var i := ((i0 + d) % N + N) % N
+		if ouverte and (i0 + d < 0 or i0 + d >= N): continue
 		var dx := x - xs[i]
 		var dy := y - ys[i]
 		var dd := dx * dx + dy * dy
@@ -295,6 +313,8 @@ func project(x: float, y: float, nearS: float, window: int = 8) -> PackedFloat64
 	var i := best
 	var j := (i + 1) % N
 	var h := (i - 1 + N) % N
+	if ouverte:
+		j = mini(i + 1, N - 1); h = maxi(i - 1, 0)
 	var bi := i
 	var t := 0.0
 	for k in 2:
@@ -337,6 +357,7 @@ func pos2(s: float, lat: float) -> PackedFloat64Array:
 
 func diff(a: float, b: float) -> float:
 	var d := wrap_(b) - wrap_(a)
+	if ouverte: return d
 	var L := length
 	if d > L / 2: d -= L
 	if d <= -L / 2: d += L

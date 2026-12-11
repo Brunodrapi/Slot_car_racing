@@ -5,7 +5,7 @@ extends RefCounted
 
 const FR := {
 	applySeries = "APPLIQUER", communityLaps = "TOURS TOTAUX", myTrackLaps = "MES TOURS", circuitPeak = "VITESSE MAX", carWeight = "POIDS",
-	quickRace = "COURSE RAPIDE", timeTrial = "CONTRE-LA-MONTRE", training = "ENTRAÎNEMENT", statistiques = "Statistiques publiques", crTitre = "CRÉDITS", crGodotTitre = "COMPOSANTS DE GODOT", rally = "RALLYE", rallyOld = "ANCIEN RALLYE", rallyNow = "MAINTENANT", debout = "REMETS TON TÉLÉPHONE DEBOUT", deboutTexte = "GRIP se joue téléphone debout.",
+	quickRace = "COURSE RAPIDE", timeTrial = "CONTRE-LA-MONTRE", training = "ENTRAÎNEMENT", statistiques = "Statistiques publiques", crTitre = "CRÉDITS", crGodotTitre = "COMPOSANTS DE GODOT", rally = "RALLYE", rallyOld = "ANCIEN RALLYE", rallyNow = "MAINTENANT", stage = "SPÉCIALE", stageSplit = "INTER", stageSplitDone = "INTERMÉDIAIRE %d · %s", stageDone = "ARRIVÉE · %s", debout = "REMETS TON TÉLÉPHONE DEBOUT", deboutTexte = "GRIP se joue téléphone debout.",
 	crComposants = "Godot, le moteur du jeu, embarque %d bibliothèques, chacune sous sa licence :",
 	installGame = "INSTALLER LE JEU", installIOS = "Dans Safari, ouvre Partager, puis Sur l’écran d’accueil et Ajouter.",
 	installBrowser = "Dans le menu du navigateur, choisis Installer l’application ou Ajouter à l’écran d’accueil.",
@@ -170,7 +170,7 @@ const FR := {
 }
 const EN := {
 	applySeries = "APPLY", communityLaps = "TOTAL LAPS", myTrackLaps = "MY LAPS", circuitPeak = "TOP SPEED", carWeight = "WEIGHT",
-	quickRace = "QUICK RACE", timeTrial = "TIME TRIAL", training = "PRACTICE", statistiques = "Public statistics", crTitre = "CREDITS", crGodotTitre = "GODOT COMPONENTS", rally = "RALLY", rallyOld = "OLD RALLY", rallyNow = "NOW", debout = "TURN YOUR PHONE UPRIGHT", deboutTexte = "GRIP is played with your phone upright.",
+	quickRace = "QUICK RACE", timeTrial = "TIME TRIAL", training = "PRACTICE", statistiques = "Public statistics", crTitre = "CREDITS", crGodotTitre = "GODOT COMPONENTS", rally = "RALLY", rallyOld = "OLD RALLY", rallyNow = "NOW", stage = "STAGE", stageSplit = "SPLIT", stageSplitDone = "SPLIT %d · %s", stageDone = "FINISH · %s", debout = "TURN YOUR PHONE UPRIGHT", deboutTexte = "GRIP is played with your phone upright.",
 	crComposants = "Godot, the game engine, ships %d libraries, each under its own license:",
 	installGame = "INSTALL GAME", installIOS = "In Safari, open Share, then Add to Home Screen and Add.",
 	installBrowser = "Open the browser menu and choose Install app or Add to Home screen.",

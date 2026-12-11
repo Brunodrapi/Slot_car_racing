@@ -21,6 +21,9 @@ class_name Rallye
 extends RefCounted
 
 const CIRCUIT := "spa"
+# LA SPÉCIALE (Bruno : « Exemple d'un tracé voir PJ ») : une route point à point tirée de son croquis
+# (outils/speciale.py, outils/speciales/croquis.json), le mode « rally » du menu
+const SPECIALE := "croquis"
 static var GRIP := 0.70
 static var PIC := 2.0
 static var MOTRICITE := 1.8
@@ -130,8 +133,9 @@ static func virages(T: Piste) -> Array:
 	var dedans := []
 	for i in T.n:
 		dedans.append(Voiture.cornerSpeedFor(m, absf(lk[i]), GRIP) * 3.6 < VIRAGE_KMH)
-	# on part d'un point hors virage, pour ne pas couper en deux celui qui passe la ligne
-	var depart := dedans.find(false)
+	# on part d'un point hors virage, pour ne pas couper en deux celui qui passe la ligne (une spéciale
+	# ne boucle pas : on part de son début)
+	var depart := 0 if T.ouverte else dedans.find(false)
 	if depart < 0: return []
 	var liste := []
 	var cur := {}

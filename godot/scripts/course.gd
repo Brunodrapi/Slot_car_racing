@@ -63,6 +63,7 @@ var degats := {}
 var stands := false
 var _evenementsEnAttente: Array = []
 const NET_FINISH_GRACE := 30.0
+const ARRIVEE_SPECIALE := 4.0       # GRIP RALLYE : après la ligne d'arrivée d'une spéciale, le temps de s'arrêter avant les résultats
 
 
 ## `opts` : modele (Modele), difficulte (Dictionary du catalogue), mode, laps, nCars, roster
@@ -179,7 +180,12 @@ func _buildGrid(opts: Dictionary) -> void:
 	player.cls = player.cls.copie()
 	freinBase = player.cls.brake
 	poseFrein(float(opts.get("frein", 1.0)))
-	if solo:
+	if solo and T.ouverte:
+		# la spéciale : la voiture attend juste derrière la ligne de départ
+		player.place(T.depart - c.length * 0.6, 0, 0)
+		player.laneTarget = 0
+		player.gridLat = 0
+	elif solo:
 		player.place(T.length - 40, 0, 0)
 		player.laneTarget = 0
 		player.gridLat = 0
@@ -280,7 +286,8 @@ func step(gaz: float) -> void:
 		else: finishTimer -= dt
 		var concurrents := cars.filter(func(k): return k.human >= 0) if humans != null else cars
 		var echu: bool = finishTimer <= 0 and (netDrive == null or netDrive.canFinalize())
-		if echu or concurrents.all(func(k): return k.finished or k.abandon):
+		# (la spéciale : on laisse la voiture s'arrêter après la ligne, le temps de voir le chrono)
+		if echu or (not track.ouverte and concurrents.all(func(k): return k.finished or k.abandon)):
 			_finish()
 
 
@@ -335,7 +342,8 @@ func _simulate(gaz: float) -> void:
 		if stands and car.aiDriven and not car.finished and not car.abandon: _decidePit(car)
 		var thr: float
 		if car.isPlayer:
-			thr = (1.0 if car.v < 15 else 0.0) if car.finished else gaz
+			# après l'arrivée d'une spéciale, on lève le pied : la voiture s'arrête au bout de la route
+			thr = (0.0 if T.ouverte else (1.0 if car.v < 15 else 0.0)) if car.finished else gaz
 		elif car.human >= 0:
 			# la voiture d'une autre personne n'est simulée que chez elle (NetDrive)
 			thr = 0.0
@@ -349,7 +357,10 @@ func _simulate(gaz: float) -> void:
 		var wasOff := car.herbe
 		var hitsBefore := car.barrierHits
 		var lapBefore := car.lap
+		var intersAvant := car.inters.size()
 		car.update(dt, thr, time)
+		if car.inters.size() != intersAvant:
+			evenements.append({ type = "inter", car = car, n = car.inters.size(), temps = car.inters[-1] })
 		if car.barrierHits > hitsBefore or (not wasOff and car.herbe):
 			# frotter un mur au pas (la voiture qu'on remet dans l'axe) n'est pas un choc : ni bruit, ni secousse
 			evenements.append({ type = "crash", car = car, doux = car.barrierHits > hitsBefore and car.lastImpact < 1.0 })
@@ -357,6 +368,13 @@ func _simulate(gaz: float) -> void:
 		_flagsInspect(car, ic)
 		if car.lap != lapBefore:
 			evenements.append({ type = "lap", car = car })
+			# la spéciale : la ligne d'arrivée passée, c'est fini ; l'écran des résultats vient après ARRIVEE_SPECIALE
+			if T.ouverte and not car.finished:
+				car.finished = true
+				car.finishTime = car.lapTimes[-1]
+				evenements.append({ type = "finish", car = car })
+				if state == "racing":
+					state = "finishing"; finishTimer = ARRIVEE_SPECIALE; finishDeadline = time + finishTimer
 			if mode == "race" and dureeSession <= 0 and car.lap >= laps and not car.finished:
 				car.finished = true
 				car.finishTime = time
@@ -478,7 +496,7 @@ func _roueLibre() -> void:
 	for car in cars:
 		if car.fantome or (netDrive != null and not netDrive.owns(car)): continue
 		car.steer(sansFantome, dt, true)
-		car.update(dt, 0.0 if car.abandon else (1.0 if car.v < 15 else 0.0), time)
+		car.update(dt, 0.0 if car.abandon or track.ouverte else (1.0 if car.v < 15 else 0.0), time)
 	if netDrive == null and mode == "race" and not noContact: Course.resolveCollisions(cars, track)
 
 

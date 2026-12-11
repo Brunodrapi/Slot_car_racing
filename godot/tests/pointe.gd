@@ -7,6 +7,7 @@
 ## plus fort, les décrochages, les chocs.
 ##   godot --headless --path godot --script res://tests/pointe.gd
 ##   GRIP_POINTE="0.6,2,0.5,0.3,0.25,12,0.42,2.5" … : d'autres réglages (Rallye.reglePointe)
+##   GRIP_CIRCUIT : un autre circuit, ou la spéciale (croquis : un seul passage, du départ à l'arrivée)
 ##   GRIP_VOITURE : une autre voiture ; GRIP_TRACE=1 : chaque décrochage, =2 : une ligne tous les GRIP_PAS pas
 extends SceneTree
 
@@ -18,7 +19,8 @@ func _init() -> void:
 	var tours := int(OS.get_environment("GRIP_TOURS")) if OS.get_environment("GRIP_TOURS") != "" else 2
 	var vise := float(OS.get_environment("GRIP_VISE")) if OS.get_environment("GRIP_VISE") != "" else 1.2
 	var mid := OS.get_environment("GRIP_VOITURE") if OS.get_environment("GRIP_VOITURE") != "" else "porsche991gt3r"
-	var piste := Piste.charge("res://donnees/circuits/" + Rallye.CIRCUIT)
+	var piste := Piste.charge("res://donnees/circuits/" + (OS.get_environment("GRIP_CIRCUIT") if OS.get_environment("GRIP_CIRCUIT") != "" else Rallye.CIRCUIT))
+	if piste.ouverte: tours = 1
 	var h := Hasard.new(3)
 	var cat: String = Catalogue.voiture(mid).cat
 	var course := Course.new(piste, { modele = Catalogue.modele(mid), difficulte = Catalogue.difficulte("medium"), mode = "timetrial", laps = tours,
@@ -55,6 +57,7 @@ func _init() -> void:
 	for k in 120 * 60 * 8:
 		var gaz := 1.0 if pilote(p, vise) else 0.0
 		course.step(gaz)
+		if course.state == "finished": break
 		if course.state != "racing": continue
 		n += 1
 		if p.decroches > dAvant and trace:

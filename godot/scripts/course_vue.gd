@@ -70,8 +70,9 @@ func _choix() -> void:
 	var R: Dictionary = App.reglages
 	enLigne = App.enLigne
 	circuitId = Championnat.manche(App.championnatSolo).get("circuit", R.circuit)
-	# GRIP RALLYE : le contre-la-montre sur la terre, toujours sur la spéciale du rallye (Rallye)
-	if String(R.get("mode", "")) in RALLYES: circuitId = Rallye.CIRCUIT
+	# GRIP RALLYE : le contre-la-montre sur la terre. « rally » sur la spéciale point à point (Rallye.SPECIALE),
+	# « rallyold », l'ancienne conduite gardée pour comparer, sur Stand de frites (Rallye.CIRCUIT)
+	if String(R.get("mode", "")) in RALLYES: circuitId = Rallye.SPECIALE if String(R.mode) == "rally" else Rallye.CIRCUIT
 	voitureId = R.voiture
 	if enLigne != null:
 		circuitId = String(enLigne.trackId)
@@ -102,8 +103,9 @@ func _ready() -> void:
 	_actions()
 	_choix()
 	piste = Piste.charge("res://donnees/circuits/" + circuitId)
-	var chemin := Decor.cheminDe(circuitId)
-	if chemin == "":
+	# une spéciale n'a pas de décor capté du jeu web : Godot dessine son sol et sa forêt (ForetVue)
+	var chemin := "" if piste.ouverte else Decor.cheminDe(circuitId)
+	if chemin == "" and not piste.ouverte:
 		# La version web ne porte pas les décors : celui du circuit se télécharge une fois.
 		var couche0 := CanvasLayer.new()
 		add_child(couche0)
@@ -130,7 +132,10 @@ func _ready() -> void:
 		couche0.queue_free()
 		chemin = Decor.cheminDe(circuitId)
 	decor = Decor.new()
-	decor.charge(chemin)
+	if piste.ouverte:
+		decor.fond = ForetVue.PRAIRIE
+		decor.add_child(ForetVue.new(piste))
+	else: decor.charge(chemin)
 	add_child(decor)
 	# GRIP RALLYE : la route de terre par-dessus celle du décor, sous les voitures
 	if rallye():
@@ -535,8 +540,25 @@ func _sons(evts: Array) -> void:
 			var lt: float = p.lapTimes[-1]
 			var meilleur := p.bestLap == lt and p.lapTimes.size() > 1
 			son.joue("record" if meilleur else "tour")
-			hud.annonce(Textes.t("lapDone", [p.lap, Style.temps(lt)]), Color("#b48cff") if meilleur else Color.WHITE)
+			if piste.ouverte: hud.annonce(Textes.t("stageDone", Style.temps(lt)), Color.WHITE)
+			else: hud.annonce(Textes.t("lapDone", [p.lap, Style.temps(lt)]), Color("#b48cff") if meilleur else Color.WHITE)
+		elif e.type == "inter" and e.car == course.player:
+			# l'intermédiaire de la spéciale, et l'écart au record de la voiture (vert : en avance)
+			son.joue("tour")
+			var texte := Textes.t("stageSplitDone", [int(e.n), Style.temps(float(e.temps))])
+			var couleur := Color.WHITE
+			var ref: Array = App.reglages.get("intersRallye", {}).get(_cleRallye(), [])
+			if ref.size() >= int(e.n):
+				var ecart := float(e.temps) - float(ref[int(e.n) - 1])
+				texte += "  %s%.2f" % ["+" if ecart >= 0 else "−", absf(ecart)]
+				couleur = Color("#9be38a") if ecart < 0 else Color("#ffb4a2")
+			hud.annonce(texte, couleur)
 		elif e.type == "finish" and e.car == course.player: son.joue("arrivee")
+
+
+## La clé des records du rallye : le circuit (ou la spéciale), la voiture, la conduite.
+func _cleRallye() -> String:
+	return circuitId + "/" + String(App.reglages.voiture) + ("/pointe" if course.player.pointe else "")
 
 
 ## Le meilleur tour propre de l'appareil, par circuit et par voiture.
@@ -551,9 +573,13 @@ func _record() -> void:
 	if course.rallye:
 		if not R.has("recordsRallye"): R.recordsRallye = {}
 		# la pointe aimantée a ses propres temps ; l'ancienne conduite garde les premiers
-		var cr: String = Rallye.CIRCUIT + "/" + R.voiture + ("/pointe" if course.player.pointe else "")
+		var cr := _cleRallye()
 		if not R.recordsRallye.has(cr) or t < float(R.recordsRallye[cr]):
 			R.recordsRallye[cr] = t
+			# la spéciale : les intermédiaires du record, pour l'écart affiché à chaque intermédiaire
+			if piste.ouverte:
+				if not R.has("intersRallye"): R.intersRallye = {}
+				R.intersRallye[cr] = Array(p.inters)
 			App.sauve()
 			hud.annonce(Textes.t("newRecord", Style.temps(t)), Style.LIGNE_JAUNE)
 		return

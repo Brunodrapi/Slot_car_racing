@@ -201,6 +201,7 @@ var lapTimes: Array[float] = []
 var lapSale := false
 var bestLap := -1.0
 var lapStart := 0.0
+var inters := PackedFloat64Array()   # GRIP RALLYE, la spéciale : les temps aux intermédiaires (Piste.intermediaires)
 var throttle := 0.0
 var offT := 0.0
 var braking := false
@@ -425,6 +426,24 @@ func _advance(dss: float, raceTime: float) -> void:
 	var before := T.wrap_(s)
 	var after := before + dss
 	if finished:
+		s = T.wrap_(after)
+		return
+	# GRIP RALLYE, LA SPÉCIALE (Piste.ouverte) : pas de tour. Le chrono part sur la ligne de départ, note
+	# chaque intermédiaire, s'arrête sur la ligne d'arrivée — c'est le seul « tour », celui de la spéciale.
+	if T.ouverte:
+		if not started:
+			if before < T.depart and after >= T.depart:
+				started = true; lapSale = false; lapStart = raceTime
+		elif lap == 0:
+			for si in T.intermediaires:
+				if before < si and after >= si and inters.size() < T.intermediaires.size(): inters.append(raceTime - lapStart)
+			if before < T.arrivee and after >= T.arrivee:
+				var lt := raceTime - lapStart
+				lapTimes.append(lt)
+				lapOk.append(not lapSale)
+				if not lapSale and (bestLap < 0 or lt < bestLap): bestLap = lt
+				if bestLapBrut < 0 or lt < bestLapBrut: bestLapBrut = lt
+				lap += 1
 		s = T.wrap_(after)
 		return
 	if before < T.length / 2 and after >= T.length / 2:

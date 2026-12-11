@@ -31,6 +31,8 @@ func _init(piste: Piste) -> void:
 		return [Vector2(piste.xs[i] + piste.nx[i] * dehors, piste.ys[i] + piste.ny[i] * dehors),
 			Vector2(piste.xs[i] + piste.nx[i] * dedans, piste.ys[i] + piste.ny[i] * dedans)]
 	var n := piste.n
+	# une spéciale (Piste.ouverte) ne se referme pas : pas de bande du dernier point au premier
+	var nq := n - 1 if piste.ouverte else n
 	# les dégagements du circuit (bitume peint, bacs à gravier) deviennent de l'herbe, en fondu sur le
 	# dernier mètre (les protections, au-delà, restent visibles)
 	var herbe := SurfaceTool.new()
@@ -40,7 +42,7 @@ func _init(piste: Piste) -> void:
 		var c := "L" if cote > 0 else "R"
 		var aw: PackedFloat64Array = piste.asphaltW.get(c, PackedFloat64Array())
 		var bw: PackedFloat64Array = piste.bacW.get(c, PackedFloat64Array())
-		for i in n + 1:
+		for i in nq + 1:
 			var k := i % n
 			var route: float = (piste.hwL[k] if cote > 0 else piste.hwR[k]) + piste.kerb[k]
 			var large := maxf(aw[k] if aw.size() == n else 0.0, bw[k] if bw.size() == n else 0.0)
@@ -50,30 +52,30 @@ func _init(piste: Piste) -> void:
 			for j in 3:
 				var q := Vector2(piste.xs[k] + piste.nx[k] * cote * pts[j], piste.ys[k] + piste.ny[k] * cote * pts[j])
 				herbe.set_color(Color(1, 1, 1, 0.0 if j == 2 else 1.0)); herbe.set_uv(q / TUILE); herbe.add_vertex(_v3(q))
-		for i in n:
+		for i in nq:
 			var a := vh + i * 3
 			for q in [a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4]: herbe.add_index(q)
-		vh += (n + 1) * 3
+		vh += (nq + 1) * 3
 	_ajoute(herbe.commit(), ImageTexture.create_from_image(_texture(HERBE_SOMBRE, HERBE_CLAIRE, 0.0)))
 	# les bas-côtés : de chaque côté, du bord de la route (opaque) jusqu'à BORD plus loin (transparent)
 	var gravier := SurfaceTool.new()
 	gravier.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for cote in [1.0, -1.0]:
-		for i in n + 1:
+		for i in nq + 1:
 			var k := i % n
 			var route: float = (piste.hwL[k] if cote > 0 else piste.hwR[k]) + piste.kerb[k]
 			var b: Array = bords.call(k, cote * route, cote * (route + BORD))
 			gravier.set_color(Color(GRAVIER, 0.0)); gravier.set_uv(Vector2(0, 0)); gravier.add_vertex(_v3(b[0]))
 			gravier.set_color(Color(GRAVIER, 0.85)); gravier.set_uv(Vector2(0, 0)); gravier.add_vertex(_v3(b[1]))
-		var o: int = 0 if cote > 0 else (n + 1) * 2
-		for i in n:
+		var o: int = 0 if cote > 0 else (nq + 1) * 2
+		for i in nq:
 			var a := o + i * 2
 			for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: gravier.add_index(q)
 	_ajoute(gravier.commit(), null)
 	# la terre : la route et ses vibreurs, la texture dans le sens de la piste
 	var terre := SurfaceTool.new()
 	terre.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in n + 1:
+	for i in nq + 1:
 		var k := i % n
 		var g: float = piste.hwL[k] + piste.kerb[k]
 		var d: float = piste.hwR[k] + piste.kerb[k]
@@ -83,7 +85,7 @@ func _init(piste: Piste) -> void:
 		# replie sur elle-même, les triangles qui se recouvrent montrent la même terre (sans rayons)
 		terre.set_color(Color.WHITE); terre.set_uv(b[0] / TUILE); terre.add_vertex(_v3(b[0]))
 		terre.set_color(Color.WHITE); terre.set_uv(b[1] / TUILE); terre.add_vertex(_v3(b[1]))
-	for i in n:
+	for i in nq:
 		var a := i * 2
 		for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: terre.add_index(q)
 	_ajoute(terre.commit(), tex)
@@ -94,38 +96,41 @@ func _init(piste: Piste) -> void:
 	var m := 0
 	if ligne.size() == n:
 		for cote in [1.0, -1.0]:
-			for i in n + 1:
+			for i in nq + 1:
 				var k := i % n
 				var c: float = ligne[k] + cote * ORNIERE_ECART
 				var b: Array = bords.call(k, c - ORNIERE_LARGEUR / 2, c + ORNIERE_LARGEUR / 2)
 				for p in b:
 					ornieres.set_color(ORNIERE); ornieres.set_uv(Vector2.ZERO); ornieres.add_vertex(_v3(p))
 			var o := m
-			for i in n:
+			for i in nq:
 				var a := o + i * 2
 				for q in [a, a + 1, a + 2, a + 1, a + 3, a + 2]: ornieres.add_index(q)
-			m += (n + 1) * 2
+			m += (nq + 1) * 2
 		_ajoute(ornieres.commit(), null)
-	# la ligne de départ : un damier de deux rangées sur toute la largeur
+	# la ligne de départ : un damier de deux rangées sur toute la largeur (une spéciale : au départ, et
+	# l'arrivée de même)
 	var depart := SurfaceTool.new()
 	depart.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var g0: float = piste.hwL[0]
-	var d0: float = piste.hwR[0]
-	var cases := 10
-	var t := Vector2(cos(piste.th[0]), sin(piste.th[0]))
-	var nn := Vector2(piste.nx[0], piste.ny[0])
-	var p0 := Vector2(piste.xs[0], piste.ys[0])
-	var cote_case := (g0 + d0) / cases
 	var v := 0
-	for r in 2:
-		for c in cases:
-			var lat := -d0 + c * cote_case
-			var coin := p0 + nn * lat + t * (r * cote_case - cote_case)
-			var col := Color("#f4f1ea") if (r + c) % 2 == 0 else Color("#1d1d1f")
-			for p in [coin, coin + nn * cote_case, coin + nn * cote_case + t * cote_case, coin + t * cote_case]:
-				depart.set_color(col); depart.set_uv(Vector2.ZERO); depart.add_vertex(_v3(p))
-			for q in [v, v + 1, v + 2, v, v + 2, v + 3]: depart.add_index(q)
-			v += 4
+	for ligne_s in ([piste.depart, piste.arrivee] if piste.ouverte else [0.0]):
+		var i0 := piste.idx(ligne_s)
+		var g0: float = piste.hwL[i0]
+		var d0: float = piste.hwR[i0]
+		var cases := 10
+		var t := Vector2(cos(piste.th[i0]), sin(piste.th[i0]))
+		var nn := Vector2(piste.nx[i0], piste.ny[i0])
+		var p0 := Vector2(piste.xs[i0], piste.ys[i0])
+		var cote_case := (g0 + d0) / cases
+		for r in 2:
+			for c in cases:
+				var lat := -d0 + c * cote_case
+				var coin := p0 + nn * lat + t * (r * cote_case - cote_case)
+				var col := Color("#f4f1ea") if (r + c) % 2 == 0 else Color("#1d1d1f")
+				for p in [coin, coin + nn * cote_case, coin + nn * cote_case + t * cote_case, coin + t * cote_case]:
+					depart.set_color(col); depart.set_uv(Vector2.ZERO); depart.add_vertex(_v3(p))
+				for q in [v, v + 1, v + 2, v, v + 2, v + 3]: depart.add_index(q)
+				v += 4
 	_ajoute(depart.commit(), null)
 	# les notes peintes sur la terre, comme les marquages des circuits (js/render.js, _drawBoards)
 	var notes := Marquages.new()
@@ -190,6 +195,8 @@ class Marquages extends Node2D:
 		for k in v.size():
 			var prec: Dictionary = v[(k - 1 + v.size()) % v.size()]
 			var place := piste.diff(prec.fin, v[k].debut)
+			# le premier virage d'une spéciale : la place depuis le début de la route
+			if piste.ouverte and k == 0: place = float(v[k].debut)
 			var recul := 100.0 if place >= 115 else (50.0 if place >= 62 else minf(20.0, maxf(0, place - 8)))
 			var s := piste.wrap_(float(v[k].debut) - recul)
 			var i := piste.idx(s)

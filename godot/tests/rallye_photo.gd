@@ -2,6 +2,7 @@
 ## la vitesse des virages ; une photo au départ, puis chaque fois que la voiture passe en travers
 ## (au-delà de 12°, 30° avec la pointe aimantée), espacées d'au moins GRIP_ECART s (4), jusqu'à GRIP_PHOTOS (6).
 ## GRIP_MODE=rallyold : l'ancienne conduite (la pointe aimantée sinon).
+## GRIP_ARRIVEE=1 (la spéciale) : le départ, l'arrivée (sur la ligne, 2 et 4,5 s après), puis l'écran des résultats.
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -17,6 +18,7 @@ const Pilote := preload("res://tests/pointe.gd")
 var film := []
 var images := 0
 var filmT := 0.0
+var etapes := 0
 
 
 func _ready() -> void:
@@ -44,6 +46,12 @@ func _photo(nom: String) -> void:
 
 func _process(dt: float) -> void:
 	var jeu = App.ecran
+	if etapes == 4 and not (jeu is Node2D):
+		etapes = 5
+		await get_tree().create_timer(1.5).timeout
+		await _photo("resultats")
+		get_tree().quit()
+		return
 	if not (jeu is Node2D) or not ("course" in jeu) or jeu.course == null: return
 	var c: Course = jeu.course
 	var p: Voiture = c.player
@@ -55,6 +63,15 @@ func _process(dt: float) -> void:
 		gaz = p.v < p.aiAllow - 0.3
 	if gaz: Input.action_press("gaz")
 	else: Input.action_release("gaz")
+	if OS.get_environment("GRIP_ARRIVEE") != "":
+		if etapes == 0 and c.state == "countdown" and t > 1.5: etapes = 1; _photo("depart")
+		elif etapes == 1 and p.finished: etapes = 2; derniere = t; _photo("arrivee-1")
+		elif etapes == 2 and t - derniere > 2.0: etapes = 3; _photo("arrivee-2")
+		elif etapes == 3 and t - derniere > 4.5:
+			etapes = 4
+			print("  arrêtée à s %.0f (arrivée %.0f, fin de la route %.0f), %.0f km/h" % [p.s, c.track.arrivee, c.track.length, p.v * 3.6])
+			_photo("arrivee-3")
+		return
 	if c.state != "racing": return
 	if film.size() == 2:
 		if p.lap == 0 and p.s >= film[0] and p.s <= film[1] and t - filmT >= 0.1:

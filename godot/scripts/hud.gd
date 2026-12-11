@@ -303,8 +303,15 @@ func _draw() -> void:
 		elif course.zones.size(): drapeaux.append("yellow")
 		if course.chequered: drapeaux.append("chequered")
 	var enTour := 0.0 if course.state == "countdown" else course.time - p.lapStart
-	_chrono(px, y0, pw, ph, Textes.t(course.phase) if course.dureeSession > 0 else (Textes.t("lapVoid") if nul else Textes.t("lap")), Style.temps(maxf(0, course.dureeSession - course.time)) if course.dureeSession > 0 else Style.temps(enTour), true, drapeaux, nul, mobile)
-	_chrono(px, y0 + ph + 4, pw, ph, Textes.t("best"), Style.temps(p.bestLap), false, [], false, mobile)
+	# GRIP RALLYE, la spéciale : le chrono part sur la ligne et s'arrête à l'arrivée ; dessous, le record
+	# de la spéciale avec cette voiture
+	var speciale := course.track.ouverte
+	var meilleur := p.bestLap
+	if speciale:
+		enTour = p.lapTimes[-1] if p.finished and p.lapTimes.size() else (course.time - p.lapStart if p.started else 0.0)
+		meilleur = float(App.reglages.get("recordsRallye", {}).get(jeu._cleRallye(), -1.0))
+	_chrono(px, y0, pw, ph, Textes.t(course.phase) if course.dureeSession > 0 else (Textes.t("stage") if speciale else (Textes.t("lapVoid") if nul else Textes.t("lap"))), Style.temps(maxf(0, course.dureeSession - course.time)) if course.dureeSession > 0 else Style.temps(enTour), true, drapeaux, nul, mobile)
+	_chrono(px, y0 + ph + 4, pw, ph, Textes.t("best"), Style.temps(meilleur), false, [], false, mobile)
 	# Le bouton de pause
 	draw_rect(pb, Style.NUIT)
 	var bh := roundf(pb.size.y * 0.46)
@@ -320,15 +327,21 @@ func _draw() -> void:
 	Style.biseau(self, Rect2(xe - lapW, lapY, lapW, lapH), Style.PAPIER)
 	var num := str(p.lap + 1 if tt or course.dureeSession > 0 else mini(course.laps, p.lap + 1))
 	var tot := "" if tt or course.dureeSession > 0 else "/%d" % course.laps
+	var etiquette := Textes.t("lap")
+	# la spéciale : les intermédiaires passés, au lieu du tour
+	if speciale:
+		etiquette = Textes.t("stageSplit")
+		num = str(p.inters.size())
+		tot = "/%d" % course.track.intermediaires.size()
 	var fGrand := 30 if mobile else 40
 	var fMoyen := 19 if mobile else 25
 	var fPetit := 15 if mobile else 19
-	var wl := Style.largeur(Textes.t("lap"), fPetit)
+	var wl := Style.largeur(etiquette, fPetit)
 	var wn := Style.largeur(num, fGrand)
 	var wt := Style.largeur(tot, fMoyen)
 	var x := xe - lapW + maxf(8, (lapW - (wl + 6 + wn + 2 + wt)) / 2)
 	var base := lapY + lapH * 0.82
-	Style.texte(self, Textes.t("lap"), Vector2(x, base), fPetit, Style.ENCRE); x += wl + 6
+	Style.texte(self, etiquette, Vector2(x, base), fPetit, Style.ENCRE); x += wl + 6
 	Style.texte(self, num, Vector2(x, base + (1 if mobile else 2)), fGrand, Style.ENCRE); x += wn + 2
 	if tot != "": Style.texte(self, tot, Vector2(x, base), fMoyen, Style.ENCRE)
 	# le premier est arrivé : le damier et les secondes qui restent aux autres (rouge, qui bat, sur les dix
@@ -384,10 +397,19 @@ func _draw() -> void:
 		_mmTrace = PackedVector2Array()
 		var T := course.track
 		for i in range(0, T.n, 6): _mmTrace.append(mo + _mmPoint(T.xs[i], T.ys[i], taille))
-		_mmTrace.append(_mmTrace[0])
+		# une spéciale ne se referme pas : son dernier point, pas le premier
+		if T.ouverte: _mmTrace.append(mo + _mmPoint(T.xs[T.n - 1], T.ys[T.n - 1], taille))
+		else: _mmTrace.append(_mmTrace[0])
 	var pts := _mmTrace
 	draw_polyline(pts, Color(0, 0, 0, 0.55), 7, true)
 	draw_polyline(pts, Color("#fff8e6"), 3.5, true)
+	# la spéciale : le départ en vert, l'arrivée en rouge (les couleurs du croquis)
+	if course.track.ouverte:
+		var T := course.track
+		for m in [[T.depart, Color("#3cc84b")], [T.arrivee, Color("#e0342c")]]:
+			var q := T.pos(m[0], 0.0)
+			draw_circle(mo + _mmPoint(q.x, q.y, taille), 6, Color(0, 0, 0, 0.6))
+			draw_circle(mo + _mmPoint(q.x, q.y, taille), 4.5, m[1])
 	for c in course.cars:
 		var q := mo + _mmPoint(c.x, c.y, taille)
 		if c == p: continue
@@ -430,7 +452,9 @@ func _draw() -> void:
 		Style.texte(self, Textes.t("offTrack"), Vector2(0, H * 0.3 + 30), 36, Color("#ff6b6b"), HORIZONTAL_ALIGNMENT_CENTER, W)
 		if p.engineStopped: Style.texte(self, Textes.t("engineCut"), Vector2(0, H * 0.3 + 60), 24, Color("#ffcf5c"), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if p.finished and course.state != "finished":
-		Style.texte(self, Textes.t("finished", pos), Vector2(0, H * 0.3 + 40), 52, Color("#ffd400"), HORIZONTAL_ALIGNMENT_CENTER, W)
+		# la spéciale, seul sur la route : l'arrivée et le temps, pas de place
+		var fin := Textes.t("stageDone", Style.temps(p.lapTimes[-1])) if course.track.ouverte and p.lapTimes.size() else Textes.t("finished", pos)
+		Style.texte(self, fin, Vector2(0, H * 0.3 + 40), 52, Color("#ffd400"), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if flash != "" and Time.get_ticks_msec() / 1000.0 < flashJusqua:
 		Style.texte(self, flash, Vector2(0, maxf(H * 0.12, 120) + 30), 32, flashCouleur, HORIZONTAL_ALIGNMENT_CENTER, W)
 	# La mesure de fluidité, sous la minicarte : seulement sur demande (GRIP_MESURE=1, pour les bancs
@@ -666,7 +690,8 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 		if T.diff(p.s, virages[i].fin) > 0 and (k < 0 or T.diff(p.s, virages[i].fin) < T.diff(p.s, virages[k].fin)): k = i
 	if k < 0: return
 	var v: Dictionary = virages[k]
-	var suivant: Dictionary = virages[(k + 1) % virages.size()]
+	# (au dernier virage d'une spéciale, il n'y en a pas d'autre)
+	var suivant: Dictionary = {} if T.ouverte and k + 1 >= virages.size() else virages[(k + 1) % virages.size()]
 	var h := 62.0 if mobile else 76.0
 	Style.biseau(self, Rect2(x, y, w, h), Style.NUIT)
 	var dist := maxf(0, T.diff(p.s, v.debut))
@@ -681,6 +706,7 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	var xd := cx + f * 0.55 + Style.largeur(str(v.note), fN) + 10
 	Style.texte(self, Textes.t("rallyNow") if dedans else "%d m" % (roundi(dist / 10.0) * 10), Vector2(xd, y + h * 0.5 + fD * 0.36), fD, Style.LIGNE_JAUNE if dedans else couleur.darkened(0.1))
 	# celui d'après, à droite, plus petit
+	if suivant.is_empty(): return
 	var f2 := h * 0.42
 	var fS := roundi(f2 * 0.8)
 	var x2 := x + w - 14 - f2 * 0.5 - Style.largeur(str(suivant.note), fS) - 4

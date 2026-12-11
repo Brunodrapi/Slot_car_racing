@@ -644,8 +644,9 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
 
 Un contre-la-montre sur la terre (Bruno : « en contre-la-montre ; il faut que le terrain glisse pour
 faire du drift comme en rally ; sur une piste seulement pour le moment »). La carte RALLYE du menu
-lance la spéciale — Stand de frites, la forêt des Ardennes (`Rallye.CIRCUIT`) — avec la voiture
-choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des records à part
+lance la spéciale du croquis de Bruno, une route point à point dans la forêt (`Rallye.SPECIALE`, plus
+bas) ; ANCIEN RALLYE roule toujours sur Stand de frites, la forêt des Ardennes (`Rallye.CIRCUIT`). Avec la
+voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des records à part
 (`recordsRallye`), pas de tableau mondial, et le moteur GDScript (la terre n'est que dans Course).
 
 - **La physique de la terre** (`scripts/rallye.gd`, `Voiture.terre` ; la carte ANCIEN RALLYE) : moins d'adhérence, un pic de glissement plus
@@ -725,8 +726,27 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   recule en braquant (`RECUL`, `RECUL_CAP`) et repart de biais, l'obstacle à côté. Mesuré : à une allure
   raisonnable (jusqu'à 2 fois l'adhérence), aucun objet touché ; à 2,2 à 2,8 fois, 2 à 6 chocs par tour et
   28 à 90 % de dégâts ; à 3 fois, un arbre pris à plus de 100 km/h : l'abandon.
+- **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
+  au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
+  spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les
+  intermédiaires. Le trait du croquis a été suivi pixel par pixel (`outils/speciales/croquis.json`, 3,6 m
+  par pixel) ; `outils/speciale.py` le lisse (une main tremble), borne ses virages (13,7 m de rayon au plus
+  serré), pose dessus une route de terre de 8 m qui varie un peu, la trajectoire idéale (courbure minimale,
+  comme `js/track.js`), et écrit `donnees/circuits/croquis.json/.bin` au format des circuits. 3194 m du
+  départ à l'arrivée, sept épingles, 160 m après la ligne pour s'arrêter. La route ne se referme pas
+  (`Piste.ouverte`) : pas de tour — le chrono part sur la ligne de départ, chaque intermédiaire s'annonce avec
+  l'écart à son record (vert en avance, rouge en retard), il s'arrête sur l'arrivée ; la voiture lève le pied
+  et s'arrête, puis les résultats. Le tableau de bord dit SPÉCIALE et INTER 1/3 au lieu du tour, le record de
+  la spéciale dessous ; la minicarte montre le départ en vert et l'arrivée en rouge. Pas de décor du jeu web :
+  Godot dessine le sol (`scripts/foret_vue.gd`) — une prairie, et de chaque côté la forêt d'automne de Stand
+  de frites, de sa lisière (7 à 15 m du bord, plus loin dans quelques clairières) jusqu'au terrain d'un autre
+  bout de la route ; la lisière est une rangée d'arbres serrés qu'on percute (2500 de plus, 3294 objets en
+  tout), et les deux bouts de la route sont fermés par un tronc et deux rochers. Mesuré
+  (`GRIP_CIRCUIT=croquis tests/pointe.gd`) : 92,7 s à une allure prudente (1,2), 89,2 s à 1,4, 85,3 s à 1,7,
+  sans décrochage ni choc ; trop osé (2,0), une sortie à 88 km/h dans la lisière : l'abandon.
 - **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
-  comparer : la physique de la terre ci-dessus, avec ses propres records (ceux de la pointe sont à part).
+  comparer, sur Stand de frites : la physique de la terre ci-dessus, avec ses propres records (ceux de la
+  pointe sont à part).
 - **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;
   ni levier à l'écran, ni flèches du clavier, ni stick.
 - **Les notes du copilote** (« il faut les flèches pour savoir les virages qui arrivent ») : sous les
@@ -742,7 +762,8 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
 - **L'image** (`scripts/terre_vue.gd`) : par-dessus la route du décor, la terre (texture de bruit calée
   sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier ;
   les dégagements du circuit deviennent de l'herbe. `Effets.terre` : des traces brunes et la poussière,
-  qui grossit avec la vitesse et la dérive. `tests/rallye_photo.tscn` photographie le menu et la spéciale.
+  qui grossit avec la vitesse et la dérive. `tests/rallye_photo.tscn` photographie le menu et la spéciale
+  (GRIP_ARRIVEE=1 : le départ, l'arrivée, l'arrêt et les résultats).
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
   (`window.GRIP_DECORS`) et un cache de service worker à son nom.
