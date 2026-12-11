@@ -123,6 +123,9 @@ func _arrivee(b: VBoxContainer) -> void:
 	var sous := circuit
 	if unChamp and estCourse: sous = Tel.t("simulee", [circuit, mot, numero, n])
 	elif unChamp: sous = "%s · %s" % [circuit, Textes.t(course.phase)]
+	# le rallye : le nom de la spéciale (Monte-Carlo, la neige…), « rallye »
+	elif clm and not enLigne and App.reglages.mode == "rally":
+		sous = "%s · %s" % [Textes.t("stage_" + Rallye.speciale(App.reglages)), Textes.t("rally")]
 	elif clm and not enLigne: sous = "%s · %s" % [circuit, Textes.t("training" if course.entrainement else "timeTrial")]
 	elif not seance and p != null: sous = "%s · %s" % [circuit, Textes.t("finishPos", [course.positionOf(p), course.cars.size()])]
 	b.add_child(Tel.texte(sous, 15, Tel.ENCRE_DOUCE))
@@ -174,7 +177,8 @@ func _arrivee(b: VBoxContainer) -> void:
 	else:
 		_trophee(b)
 		b.add_child(Tel.gros(Tel.t("recommencer"), func(): App.demarre(); App.aller("course")))
-		b.add_child(_puce(Tel.t("paddock"), _paddock))
+		# (le rallye n'a pas de paddock : on revient au choix des spéciales)
+		b.add_child(_puce(Textes.t("stagesTitle") if App.reglages.mode == "rally" else Tel.t("paddock"), _paddock))
 
 
 func _puce(t: String, action: Callable) -> ToucheTel:

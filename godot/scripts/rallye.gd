@@ -24,6 +24,76 @@ const CIRCUIT := "spa"
 # LA SPÉCIALE (Bruno : « Exemple d'un tracé voir PJ ») : une route point à point tirée de son croquis
 # (outils/speciale.py, outils/speciales/croquis.json), le mode « rally » du menu
 const SPECIALE := "croquis"
+# PLUSIEURS SPÉCIALES, PLUSIEURS ENVIRONNEMENTS (Bruno : « créer plusieurs spéciales avec plusieurs
+# environnement notamment monte Carlo avec la spécial qui finie [sur] la glace avec moins d'adhérence.
+# Pareil des spéciales dans la neige très glissantes ») : on la choisit au menu (ChoixSpeciale), elle est
+# gardée dans App.reglages.speciale. Chacune a son décor (Piste.decor) et ses surfaces (Piste.sol).
+const SPECIALES := ["croquis", "montecarlo", "neige"]
+
+## La spéciale choisie au menu (App.reglages ; la première si rien, ou si elle n'existe plus).
+static func speciale(reglages: Dictionary) -> String:
+	var id := String(reglages.get("speciale", SPECIALE))
+	return id if id in SPECIALES else SPECIALE
+
+# LES SURFACES (Piste.sol) et leur adhérence, sur celle de la terre (celle que la voiture a déjà : GRIP) :
+# l'asphalte tient 1/GRIP fois plus (celle d'un circuit), la neige tassée bien moins, la glace presque rien.
+# Elle compte partout où compte le sol : la tenue en virage, le frein, les notes du copilote (Rallye.virages).
+# D'une surface à l'autre, la route change en douceur sur FONDU_SOL mètres.
+enum { TERRE, ASPHALTE, NEIGE, GLACE }
+const SOLS := [TERRE, ASPHALTE, NEIGE, GLACE]
+const ADHERENCES := { TERRE: 1.0, ASPHALTE: 1.43, NEIGE: 0.62, GLACE: 0.42 }
+const FONDU_SOL := 24.0
+# L'ARRIVÉE LANCÉE ET LE STOP : on passe l'arrivée à fond, puis on s'arrête au STOP, tant de mètres plus loin
+# (les panneaux : TerreVue.Panneaux)
+const STOP_APRES := 150.0
+
+## Où s'arrêter après l'arrivée d'une spéciale (le panneau STOP), là où la route le permet : plus loin
+## sur la neige et la glace, où l'on freine moins (STOP_APRES divisé par l'adhérence de l'arrivée).
+static func stop(T: Piste) -> float:
+	return minf(T.arrivee + STOP_APRES / minf(1.0, T.adherenceAt(T.arrivee)), (T.n - 1) * T.ds - 20.0)
+
+
+const ARRIVEE_ANNONCE := 100.0    # l'arrivée annoncée (le panneau jaune au damier) tant de mètres avant
+const STOP_ANNONCE := 90.0        # le STOP annoncé (le panneau jaune) tant de mètres avant
+const PANNEAU_RECUL := 2.2        # les panneaux, à tant du bord de la route
+const TENTE_RECUL := 6.0          # les tentes (le départ, le STOP), à tant
+
+
+## LA SIGNALISATION D'UNE SPÉCIALE (TerreVue.Panneaux la dessine, ObjetsRallye n'y pose rien) :
+##   panneaux : { pos, cap, sorte, texte } (sorte : depart, inter, annonce, arrivee, stopAnnonce, stop),
+##   lignes : { a, b, t, tirets } (en travers de la route : le départ, les intermédiaires, l'arrivée),
+##   tentes : { pos, cap, couleur } (0 : celle du départ, 1 : celle du STOP).
+static func signalisation(T: Piste) -> Dictionary:
+	var panneaux := []
+	var lignes := []
+	var tentes := []
+	var paire := func(s: float, sorte: String, texte := "") -> void:
+		var i := T.idx(s)
+		for cote in [1.0, -1.0]:
+			var bord: float = T.hwL[i] if cote > 0 else T.hwR[i]
+			panneaux.append({ pos = T.pos(s, cote * (bord + PANNEAU_RECUL)), cap = T.headingAt(s), sorte = sorte, texte = texte })
+	var ligne := func(s: float, tirets: bool) -> void:
+		var i := T.idx(s)
+		lignes.append({ a = T.pos(s, T.hwL[i]), b = T.pos(s, -T.hwR[i]), t = Vector2(cos(T.headingAt(s)), sin(T.headingAt(s))), tirets = tirets })
+	# le départ
+	ligne.call(T.depart, false)
+	paire.call(T.depart, "depart")
+	var i0 := T.idx(T.depart)
+	tentes.append({ pos = T.pos(T.depart - 3.0, -(T.hwR[i0] + TENTE_RECUL)), cap = T.headingAt(T.depart), couleur = 0 })
+	# les intermédiaires
+	for k in T.intermediaires.size():
+		ligne.call(T.intermediaires[k], true)
+		paire.call(T.intermediaires[k], "inter", str(k + 1))
+	# l'arrivée, puis le STOP (là où la route le permet)
+	paire.call(T.arrivee - ARRIVEE_ANNONCE, "annonce")
+	ligne.call(T.arrivee, false)
+	paire.call(T.arrivee, "arrivee")
+	var st := stop(T)
+	paire.call(st - STOP_ANNONCE, "stopAnnonce", "STOP")
+	paire.call(st, "stop", "STOP")
+	var iS := T.idx(st)
+	tentes.append({ pos = T.pos(st + 4.0, T.hwL[iS] + TENTE_RECUL), cap = T.headingAt(st), couleur = 1 })
+	return { panneaux = panneaux, lignes = lignes, tentes = tentes }
 static var GRIP := 0.70
 static var PIC := 2.0
 static var MOTRICITE := 1.8
@@ -120,8 +190,10 @@ static func reglePointe(valeurs: String) -> void:
 
 
 ## LES NOTES DU COPILOTE : les virages de la spéciale, sur la trajectoire idéale, dans l'ordre de la piste.
-## Chacun : { debut, fin (m), sens (1 : à droite, -1 : à gauche), note (1 : épingle … 6 : rapide), kmh }.
-## Un virage, c'est là où la courbure limite la voiture (une Porsche 911 GT3 R sur la terre, sous
+## Chacun : { debut, fin (m), sens (1 : à droite, -1 : à gauche), note (1 : épingle … 6 : rapide), kmh,
+## angle (°, ce qu'il fait tourner), plus (le point le plus lent, m), adh (l'adhérence du sol là, sur la
+## terre), sol (la surface là) }.
+## Un virage, c'est là où la courbure limite la voiture (une Porsche 911 GT3 R sur ce sol, sous
 ## VIRAGE_KMH) ; deux morceaux à moins de FUSION mètres n'en font qu'un.
 const VIRAGE_KMH := 185.0
 const FUSION := 25.0
@@ -130,9 +202,11 @@ const NOTES_KMH := [40.0, 60.0, 80.0, 105.0, 135.0]      # en dessous : 1, 2, 3,
 static func virages(T: Piste) -> Array:
 	var m := Catalogue.modele("porsche991gt3r")
 	var lk: PackedFloat64Array = T.lineK["racing"]
+	var adh := T.adherence
+	var tenue := func(i: int) -> float: return GRIP * (adh[i] if adh.size() == T.n else 1.0)
 	var dedans := []
 	for i in T.n:
-		dedans.append(Voiture.cornerSpeedFor(m, absf(lk[i]), GRIP) * 3.6 < VIRAGE_KMH)
+		dedans.append(Voiture.cornerSpeedFor(m, absf(lk[i]), tenue.call(i)) * 3.6 < VIRAGE_KMH)
 	# on part d'un point hors virage, pour ne pas couper en deux celui qui passe la ligne (une spéciale
 	# ne boucle pas : on part de son début)
 	var depart := 0 if T.ouverte else dedans.find(false)
@@ -143,23 +217,51 @@ static func virages(T: Piste) -> Array:
 		var i := (depart + q) % T.n
 		if not dedans[i]: continue
 		var s := i * T.ds
-		var vc := Voiture.cornerSpeedFor(m, absf(lk[i]), GRIP) * 3.6
+		var vc := Voiture.cornerSpeedFor(m, absf(lk[i]), tenue.call(i)) * 3.6
 		if not cur.is_empty() and T.diff(cur.fin, s) <= FUSION:
-			cur.fin = s; cur.somme += lk[i]; cur.kmh = minf(cur.kmh, vc)
+			cur.fin = s; cur.somme += lk[i]
+			if vc < cur.kmh:
+				cur.kmh = vc; cur.plus = s
 		else:
 			if not cur.is_empty(): liste.append(cur)
-			cur = { debut = s, fin = s, somme = lk[i], kmh = vc }
+			cur = { debut = s, fin = s, somme = lk[i], kmh = vc, plus = s }
 	if not cur.is_empty(): liste.append(cur)
 	for v in liste:
 		v.sens = 1 if v.somme > 0 else -1
+		v.angle = rad_to_deg(absf(v.somme) * T.ds)
 		var note := 6
 		for k in NOTES_KMH.size():
 			if v.kmh < NOTES_KMH[k]:
 				note = k + 1
 				break
 		v.note = note
+		v.adh = T.adherenceAt(v.plus)
+		v.sol = T.solAt(v.plus)
 		v.erase("somme")
 	return liste
+
+
+## CE QUE DIT LE COPILOTE d'un virage (Bruno : « l'affichage des prochains virage n'est pas suffisamment
+## éclairant ») : sa note en mots, comme on la lit en rallye — « GAUCHE 3 », « ÉPINGLE DROITE » —, et ce
+## qui la précise : LONG (il dure), SE FERME (le plus lent est au bout), S'OUVRE (il est au début).
+## Rend [le sens et la note, les précisions (Array de mots)].
+static func annonce(v: Dictionary) -> Array:
+	var sens := Textes.t("noteRight" if int(v.sens) > 0 else "noteLeft")
+	var titre := Textes.t("noteHairpin", sens) if glyphe(v) == 0 else "%s %d" % [sens, int(v.note)]
+	var plus: Array = []
+	var l := float(v.fin) - float(v.debut)
+	if float(v.angle) > 110.0 and l > 55.0 or l > 90.0: plus.append(Textes.t("noteLong"))
+	if l > 30.0:
+		var r := (float(v.plus) - float(v.debut)) / l
+		if r > 0.7: plus.append(Textes.t("noteTightens"))
+		elif r < 0.25 and glyphe(v) != 0: plus.append(Textes.t("noteOpens"))
+	return [titre, plus]
+
+
+## La couleur d'une note, du plus lent (rouge) au plus rapide (vert) : on la lit d'un coup d'œil.
+const COULEURS_NOTE := ["#ff4d3d", "#ff4d3d", "#ff8a2a", "#ffd23a", "#c8e04a", "#7fd65a", "#5fc3e8"]
+static func couleurNote(v: Dictionary) -> Color:
+	return Color(COULEURS_NOTE[clampi(glyphe(v), 0, 6)])
 
 
 ## LA FLÈCHE DE NOTE, celle des circuits (js/render.js, Renderer.paceArrow et ARROWS) : une tige qui monte,
@@ -170,11 +272,15 @@ const FLECHES := {
 	1: [1.0, 135.0, 0.7, 0.3], 2: [1.2, 105.0, 0.8, 0.3], 3: [1.4, 80.0, 0.9, 0.3],
 	4: [1.6, 56.0, 1.0, 0.3], 5: [1.8, 36.0, 1.1, 0.3], 6: [2.0, 20.0, 1.2, 0.3],
 }
-const EPINGLE_KMH := 35.0      # plus lent : la flèche de l'épingle (le chiffre reste 1)
+const EPINGLE_KMH := 35.0      # plus lent (sur la terre) : la flèche de l'épingle (le chiffre reste 1)…
+const EPINGLE_ANGLE := 140.0   # … ou un virage lent qui fait demi-tour
 
-## La flèche d'un virage (Rallye.virages) : celle de l'épingle s'il est assez lent.
+## La flèche d'un virage (Rallye.virages) : celle de l'épingle s'il est assez lent pour son sol (sur la
+## glace, tout est lent : la vitesse se compare à celle de la terre) ou s'il fait demi-tour en note 1 ou 2.
 static func glyphe(v: Dictionary) -> int:
-	return 0 if float(v.kmh) < EPINGLE_KMH else int(v.note)
+	var surTerre := float(v.kmh) / sqrt(maxf(0.05, float(v.get("adh", 1.0))))
+	if surTerre < EPINGLE_KMH or (float(v.get("angle", 0.0)) > EPINGLE_ANGLE and int(v.note) <= 2): return 0
+	return int(v.note)
 
 
 ## Dessine la flèche `glyphe` (sens : 1 à droite, -1 à gauche ; le haut est l'avant) dans la boîte

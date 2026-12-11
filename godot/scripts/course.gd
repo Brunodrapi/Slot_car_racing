@@ -64,9 +64,14 @@ var stands := false
 var _evenementsEnAttente: Array = []
 var _remiseT := -INF                  # le dernier retour sur la piste (un toucher ne compte qu'une fois)
 const NET_FINISH_GRACE := 30.0
-const ARRIVEE_SPECIALE := 4.0
+# GRIP RALLYE : après la ligne d'arrivée d'une spéciale, le temps de s'arrêter au STOP avant les résultats :
+# au moins ARRIVEE_SPECIALE, et tant qu'elle roule encore (le STOP est plus loin sur la neige et la glace,
+# Rallye.stop), au plus ARRIVEE_SPECIALE_MAX
+const ARRIVEE_SPECIALE := 6.0
+const ARRIVEE_SPECIALE_MAX := 18.0
+var _arriveeT := -1.0
 # GRIP RALLYE : revenir sur la piste coûte tant de secondes au chrono
-const PENALITE_PISTE := 30.0       # GRIP RALLYE : après la ligne d'arrivée d'une spéciale, le temps de s'arrêter avant les résultats
+const PENALITE_PISTE := 30.0
 
 
 ## `opts` : modele (Modele), difficulte (Dictionary du catalogue), mode, laps, nCars, roster
@@ -288,6 +293,9 @@ func step(gaz: float) -> void:
 		if netDrive != null: finishTimer = maxf(0, finishDeadline - time)
 		else: finishTimer -= dt
 		var concurrents := cars.filter(func(k): return k.human >= 0) if humans != null else cars
+		# la spéciale : pas de résultats tant que la voiture roule vers le STOP
+		if track.ouverte and netDrive == null and player.finished and not player.abandon and absf(player.v) > 0.5 and time - _arriveeT < ARRIVEE_SPECIALE_MAX:
+			finishTimer = maxf(finishTimer, 1.2)
 		var echu: bool = finishTimer <= 0 and (netDrive == null or netDrive.canFinalize())
 		# (la spéciale : on laisse la voiture s'arrêter après la ligne, le temps de voir le chrono)
 		if echu or (not track.ouverte and concurrents.all(func(k): return k.finished or k.abandon)):
@@ -318,6 +326,16 @@ func _decidePit(car: Voiture) -> void:
 ## GRIP RALLYE, LE RETOUR SUR LA PISTE (Bruno : « un bouton pour revenir sur la piste si on est bloqué et ça
 ## nous ajoute +30 sec ») : la voiture reposée sur la trajectoire, là où elle en est de la route, dans son axe,
 ## à l'arrêt ; le chrono prend PENALITE_PISTE secondes. Pas avant le départ d'une spéciale, ni après l'arrivée.
+## Après l'arrivée lancée d'une spéciale, jusqu'au STOP (Rallye.stop) : sur son élan (un filet de gaz : pas
+## de frein), à 40 km/h au moins, puis le frein quand il faut pour s'y arrêter.
+func _versStop(car: Voiture) -> float:
+	var reste := Rallye.stop(track) - car.s
+	if reste <= 1.0: return 0.0
+	var a := 1.5 + car.cls.brake * Rallye.GRIP * track.adherenceAt(car.s) * 0.75
+	if car.v * car.v / (2 * a) >= reste - 4.0: return 0.0
+	return 1.0 if car.v < 11.0 else 1e-4
+
+
 func peutRemettre(car: Voiture) -> bool:
 	return rallye and state == "racing" and not car.finished and not car.abandon and (car.started or not track.ouverte) and time - _remiseT >= 1.0
 
@@ -363,8 +381,8 @@ func _simulate(gaz: float) -> void:
 		if stands and car.aiDriven and not car.finished and not car.abandon: _decidePit(car)
 		var thr: float
 		if car.isPlayer:
-			# après l'arrivée d'une spéciale, on lève le pied : la voiture s'arrête au bout de la route
-			thr = (0.0 if T.ouverte else (1.0 if car.v < 15 else 0.0)) if car.finished else gaz
+			# après l'arrivée d'une spéciale : elle roule sur son élan, puis freine pour s'arrêter au STOP
+			thr = (_versStop(car) if T.ouverte else (1.0 if car.v < 15 else 0.0)) if car.finished else gaz
 		elif car.human >= 0:
 			# la voiture d'une autre personne n'est simulée que chez elle (NetDrive)
 			thr = 0.0
@@ -399,6 +417,7 @@ func _simulate(gaz: float) -> void:
 				evenements.append({ type = "finish", car = car })
 				if state == "racing":
 					state = "finishing"; finishTimer = ARRIVEE_SPECIALE; finishDeadline = time + finishTimer
+					_arriveeT = time
 			if mode == "race" and dureeSession <= 0 and car.lap >= laps and not car.finished:
 				car.finished = true
 				car.finishTime = time

@@ -462,12 +462,30 @@ func _draw() -> void:
 		# une spéciale ne se referme pas : son dernier point, pas le premier
 		if T.ouverte: _mmTrace.append(mo + _mmPoint(T.xs[T.n - 1], T.ys[T.n - 1], taille))
 		else: _mmTrace.append(_mmTrace[0])
+		# la glace d'une spéciale, en bleu : ses morceaux de tracé
+		_mmGlace = []
+		if not T.sol.is_empty():
+			var bout := PackedVector2Array()
+			for i in range(0, T.n, 6):
+				if int(T.sol[i]) == Rallye.GLACE: bout.append(mo + _mmPoint(T.xs[i], T.ys[i], taille))
+				elif bout.size():
+					if bout.size() > 1: _mmGlace.append(bout)
+					bout = PackedVector2Array()
+			if bout.size() > 1: _mmGlace.append(bout)
 	var pts := _mmTrace
 	draw_polyline(pts, Color(0, 0, 0, 0.55), 7, true)
 	draw_polyline(pts, Color("#fff8e6"), 3.5, true)
-	# la spéciale : le départ en vert, l'arrivée en rouge (les couleurs du croquis)
+	for bout in _mmGlace: draw_polyline(bout, Color("#7cc8ff"), 3.5, true)
+	# la spéciale : le départ en vert, l'arrivée en rouge (les couleurs du croquis), et les intermédiaires,
+	# des traits en travers du tracé (Bruno : « il faut voir les trait sur les différentes sections »)
 	if course.track.ouverte:
 		var T := course.track
+		for si in T.intermediaires:
+			var q := T.pos(si, 0.0)
+			var c := mo + _mmPoint(q.x, q.y, taille)
+			var nrm := Vector2(-sin(T.headingAt(si)), cos(T.headingAt(si))) * 7.0
+			draw_line(c - nrm, c + nrm, Color(0, 0, 0, 0.6), 5)
+			draw_line(c - nrm, c + nrm, Color("#c9ccd1"), 2.5)
 		for m in [[T.depart, Color("#3cc84b")], [T.arrivee, Color("#e0342c")]]:
 			var q := T.pos(m[0], 0.0)
 			draw_circle(mo + _mmPoint(q.x, q.y, taille), 6, Color(0, 0, 0, 0.6))
@@ -500,16 +518,24 @@ func _draw() -> void:
 		var feux := 0 if cnt > 3.2 else (1 if cnt > 2.4 else (2 if cnt > 1.6 else (3 if cnt > 0.8 else 4)))
 		var ccx := W / 2
 		var ccy := H * 0.22
-		Style.biseau(self, Rect2(ccx - 120, ccy - 30, 240, 60), Style.NUIT)
-		for k in 4:
-			draw_circle(Vector2(ccx - 75 + k * 50, ccy), 16, Color("#ff3b3b") if k < feux else Color(1, 1, 1, 0.15))
+		if rallye: _horlogeDepart(cnt, Vector2(ccx, ccy))
+		else:
+			Style.biseau(self, Rect2(ccx - 120, ccy - 30, 240, 60), Style.NUIT)
+			for k in 4:
+				draw_circle(Vector2(ccx - 75 + k * 50, ccy), 16, Color("#ff3b3b") if k < feux else Color(1, 1, 1, 0.15))
 		# Au clavier, plus de consignes écrites (js/render.js, _toucheEspace) : la touche ESPACE, beige,
 		# verte avec un V dans un rond quand on la tient. Au doigt, les consignes restent.
+		# (sous l'horloge du rallye, plus haute que les feux)
+		var dy := 96.0 if rallye else 58.0
 		if tactile:
-			Style.texte(self, Textes.t("holdToGoTouch"), Vector2(0, ccy + 58), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W)
+			# (au rallye, sur la neige comme sur la terre : sur un bandeau sombre)
+			if rallye:
+				var lt := Style.largeur(Textes.t("holdToGoTouch"), 24) + 36
+				Style.biseau(self, Rect2(ccx - lt / 2, ccy + dy - 27, lt, 36), Color(0.05, 0.06, 0.06, 0.78))
+			Style.texte(self, Textes.t("holdToGoTouch"), Vector2(0, ccy + dy), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, W)
 			if not rallye: Style.texte(self, Textes.t("lineHintTouch"), Vector2(0, ccy + 84), 16, Color("#cfd3dc"), HORIZONTAL_ALIGNMENT_CENTER, W)
 		else:
-			_toucheEspace(Vector2(ccx, ccy + 58), Input.is_action_pressed("gaz"))
+			_toucheEspace(Vector2(ccx, ccy + dy), Input.is_action_pressed("gaz"))
 	elif go > 0:
 		Style.texte(self, Textes.t("go"), Vector2(0, H * 0.18 + 60), 80, Color(Color("#5be07a"), go / 1.2), HORIZONTAL_ALIGNMENT_CENTER, W)
 		go -= get_process_delta_time()
@@ -522,7 +548,10 @@ func _draw() -> void:
 		var fin := Textes.t("stageDone", Style.temps(p.lapTimes[-1])) if course.track.ouverte and p.lapTimes.size() else Textes.t("finished", pos)
 		Style.texte(self, fin, Vector2(0, H * 0.3 + 40), 52, Color("#ffd400"), HORIZONTAL_ALIGNMENT_CENTER, W)
 	if flash != "" and Time.get_ticks_msec() / 1000.0 < flashJusqua:
-		Style.texte(self, flash, Vector2(0, maxf(H * 0.12, 120) + 30), 32, flashCouleur, HORIZONTAL_ALIGNMENT_CENTER, W)
+		# (en rallye, sous le panneau des notes, qu'elle ne cache pas)
+		var yF := maxf(H * 0.12, 120) + 30
+		if rallye: yF = maxf(yF, _notesBas + 36)
+		Style.texte(self, flash, Vector2(0, yF), 32, flashCouleur, HORIZONTAL_ALIGNMENT_CENTER, W)
 	# La mesure de fluidité, sous la minicarte : seulement sur demande (GRIP_MESURE=1, pour les bancs
 	# d'essai), jamais dans le jeu (Bruno : « vire les logs sur les FPS »)
 	if OS.get_environment("GRIP_MESURE") == "1":
@@ -746,9 +775,19 @@ func _drapeau(type: String, p: Vector2, s: float) -> void:
 	draw_rect(Rect2(p, Vector2(s, s)), Color(1, 1, 1, .85), false, 1)
 
 
-## LES NOTES DU COPILOTE (le rallye) : sous les chronos, le prochain virage — sa flèche, sa note — et, plus
-## petit, celui d'après. Les notes 1 et 2 en jaune.
+## LES NOTES DU COPILOTE (le rallye), sous les chronos (Bruno : « l'affichage des prochains virage n'est pas
+## suffisamment éclairant ») : le prochain virage comme on le lit en rallye — sa flèche et sa note en mots,
+## « GAUCHE 3 », « ÉPINGLE DROITE », de la couleur de la note (rouge : lent … vert : rapide) —, ce qui la
+## précise (LONG, SE FERME, S'OUVRE), puis celui d'après : « ET » quand il s'enchaîne (moins de ENCHAINE
+## mètres entre les deux), « PUIS » sinon. Et quand la route change pour plus glissant dans moins de
+## ALERTE_SOL mètres (la glace, la neige), une bande « ATTENTION GLACE ».
+const ENCHAINE := 40.0
+const ALERTE_SOL := 250.0
+var _notesBas := 0.0
+var _mmGlace: Array = []            # les morceaux de glace du tracé, sur la minicarte                # le bas du panneau des notes (l'annonce passe dessous)
+
 func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
+	_notesBas = y
 	if virages.is_empty(): return
 	var T := course.track
 	var k := -1
@@ -758,22 +797,83 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	var v: Dictionary = virages[k]
 	# (au dernier virage d'une spéciale, il n'y en a pas d'autre)
 	var suivant: Dictionary = {} if T.ouverte and k + 1 >= virages.size() else virages[(k + 1) % virages.size()]
-	var h := 62.0 if mobile else 76.0
-	Style.biseau(self, Rect2(x, y, w, h), Style.NUIT)
-	var couleur := Style.LIGNE_JAUNE if int(v.note) <= 2 else Color("#fff0d4")
-	var f := h * 0.78
-	var cx := x + 14 + f * 0.5
-	_fleche(Vector2(cx, y + h * 0.52), f, v, couleur)
-	var fN := roundi(h * 0.62)
-	Style.texte(self, str(v.note), Vector2(cx + f * 0.55, y + h * 0.5 + fN * 0.36), fN, couleur)
-	# (plus de distance au virage : Bruno, « Pas besoin d'avoir la distance à l'obstacle en haut »)
-	# celui d'après, à droite, plus petit
-	if suivant.is_empty(): return
-	var f2 := h * 0.42
-	var fS := roundi(f2 * 0.8)
-	var x2 := x + w - 14 - f2 * 0.5 - Style.largeur(str(suivant.note), fS) - 4
-	_fleche(Vector2(x2, y + h * 0.52), f2, suivant, Color(1, 1, 1, 0.55))
-	Style.texte(self, str(suivant.note), Vector2(x2 + f2 * 0.55, y + h * 0.5 + f2 * 0.28), fS, Color(1, 1, 1, 0.55))
+	var hHaut := 64.0 if mobile else 80.0
+	var hBas := 0.0 if suivant.is_empty() else (24.0 if mobile else 30.0)
+	Style.biseau(self, Rect2(x, y, w, hHaut + hBas), Style.NUIT)
+	var couleur := Rallye.couleurNote(v)
+	# la flèche, à gauche
+	var f := hHaut * 0.74
+	var cx := x + 10 + f * 0.36
+	_fleche(Vector2(cx, y + hHaut * 0.5), f, v, couleur)
+	# la note en mots, et ce qui la précise
+	var dit := Rallye.annonce(v)
+	var x1 := cx + f * 0.36 + 10
+	var place := x + w - 10 - x1
+	var fT := 25 if mobile else 32
+	while fT > 12 and Style.largeur(dit[0], fT) > place: fT -= 1
+	var plus: Array = dit[1]
+	var yT := y + (hHaut * 0.5 + fT * 0.36 if plus.is_empty() else hHaut * 0.44)
+	Style.texte(self, dit[0], Vector2(x1, yT), fT, couleur)
+	if not plus.is_empty():
+		var txt := " · ".join(plus)
+		var fP := 14 if mobile else 18
+		while fP > 9 and Style.largeur(txt, fP) > place: fP -= 1
+		Style.texte(self, txt, Vector2(x1, yT + fP + 4), fP, Color("#fff0d4"))
+	# celui d'après, en bas : ET s'il s'enchaîne, PUIS sinon
+	if not suivant.is_empty():
+		var yB := y + hHaut
+		var enchaine := T.diff(v.fin, suivant.debut) < ENCHAINE
+		draw_line(Vector2(x + 8, yB), Vector2(x + w - 8, yB), Color(1, 1, 1, 0.14), 1)
+		var fS := 14 if mobile else 18
+		var mot := Textes.t("noteInto" if enchaine else "noteThen")
+		var cMot := Style.LIGNE_JAUNE if enchaine else Color(1, 1, 1, 0.55)
+		var xs := x + 12
+		var base := yB + hBas * 0.5 + fS * 0.36
+		Style.texte(self, mot, Vector2(xs, base), fS, cMot)
+		xs += Style.largeur(mot, fS) + 8
+		var f2 := hBas * 0.78
+		_fleche(Vector2(xs + f2 * 0.3, yB + hBas * 0.5), f2, suivant, Rallye.couleurNote(suivant) if enchaine else Color(1, 1, 1, 0.55))
+		xs += f2 * 0.6 + 6
+		var dit2 := Rallye.annonce(suivant)
+		Style.texte(self, dit2[0], Vector2(xs, base), fS, Rallye.couleurNote(suivant) if enchaine else Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_LEFT, x + w - 8 - xs)
+	_notesBas = y + hHaut + hBas
+	# la route qui devient plus glissante : ATTENTION GLACE
+	var sol := _alerteSol(p)
+	if sol >= 0:
+		var hA := 24.0 if mobile else 28.0
+		var r := Rect2(x, _notesBas + 4, w, hA)
+		var clignote := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
+		Style.biseau(self, r, Color(Color("#bfe3ff") if sol == Rallye.GLACE else Color("#f2f6fa"), clignote))
+		var nom := Textes.t("solGlace" if sol == Rallye.GLACE else "solNeige")
+		var fA := 15 if mobile else 18
+		Style.texte(self, Textes.t("noteWarn", nom), Vector2(x, r.position.y + hA * 0.5 + fA * 0.36), fA, Color("#0f2a44"), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_notesBas = r.end.y
+
+
+## La surface plus glissante qui arrive (la glace, la neige) dans moins de ALERTE_SOL mètres, ou -1.
+func _alerteSol(p: Voiture) -> int:
+	var T := course.track
+	if T.sol.is_empty() or p.finished: return -1
+	var ici := T.adherenceAt(p.s)
+	var d := 10.0
+	while d < ALERTE_SOL:
+		var la := T.solAt(p.s + d)
+		if (la == Rallye.GLACE or la == Rallye.NEIGE) and float(Rallye.ADHERENCES[la]) < ici - 0.15: return la
+		d += 10.0
+	return -1
+
+
+## L'HORLOGE DU DÉPART D'UNE SPÉCIALE (Bruno : « ce n'est pas cohérent avec un rally ») à la place des feux
+## d'un circuit : les cinq dernières secondes en grand chiffre rouge, cinq lampes qui s'éteignent une à une.
+func _horlogeDepart(cnt: float, c: Vector2) -> void:
+	var reste := clampi(ceili(cnt / 0.8), 1, 5)
+	var r := Rect2(c.x - 110, c.y - 52, 220, 104)
+	Style.biseau(self, r, Color("#0d0f0e"))
+	draw_rect(r.grow(-6), Color("#2a2f2c"), false, 2)
+	Style.texte(self, str(reste), Vector2(r.position.x, c.y + 8), 64, Color("#ff3b30"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	for k in 5:
+		var q := Vector2(c.x - 64 + k * 32, c.y + 32)
+		draw_circle(q, 10, Color("#ff3b30") if k < reste else Color(1, 1, 1, 0.12))
 
 
 ## Une flèche de note, celle des marquages au sol (Rallye.dessineFleche), avec son ombre.

@@ -17,6 +17,11 @@ const FEUILLU := [Color("#2b542a"), Color("#3b6f33"), Color("#578f42"), Color("#
 const SAPIN := [Color("#1c3f26"), Color("#285634"), Color("#3c7140")]
 const PIERRE := [Color("#64615a"), Color("#8b8880"), Color("#b2aea4")]
 const BOIS := [Color("#5a3d25"), Color("#7a5634"), Color("#caa676"), Color("#9a774e")]
+# la neige posée sur les objets (le décor « neige », un peu en montagne), les congères, les murets, les bornes
+const NEIGE := [Color("#dfe7ee"), Color("#f2f6f9"), Color("#ffffff")]
+const OMBRE_NEIGE := Color(0.30, 0.38, 0.55, 0.30)
+const MUR := [Color("#6f6b63"), Color("#8f8b82"), Color("#aca79c")]
+const BORNE_ROUGE := Color("#c8281f")
 
 const PORTEE := 120.0                             # un paquet à moins de tant (m) de l'écran est dessiné…
 const OUBLI := 260.0                              # … et défait une fois à plus de tant
@@ -28,6 +33,7 @@ var faits := 0                                    # combien de paquets dessinés
 var manques := 0                                  # combien d'images ont montré un paquet pas encore dessiné (les essais)
 var _paquets: Array[Dictionary] = []              # debut, fin, zone (Rect2) ; noeuds (sol, cime) une fois dessiné
 var _cimes: Node2D
+var decor := ""                                   # Piste.decor : la neige se pose sur ce qui est dehors
 
 
 ## Des formes pleines, en triangles, dans une seule liste : un seul dessin pour tout le paquet.
@@ -91,6 +97,7 @@ class Lot:
 
 func _init(piste: Piste) -> void:
 	O = ObjetsRallye.de(piste)
+	decor = piste.decor
 	light_mask = 1 | Decor.LUMIERE_SOL
 	_cimes = Node2D.new()
 	_cimes.z_index = 4
@@ -191,7 +198,7 @@ func _sol(c: Lot, i: int) -> void:
 			# la face éclairée, vers la lumière
 			var face := PackedVector2Array()
 			for q in pts: face.append(p + (q - p) * 0.55 - Vector2(0.22, 0.28) * t)
-			c.polygone(face, PIERRE[2])
+			c.polygone(face, PIERRE[2] if decor != "neige" else NEIGE[1])
 			var tour := pts.duplicate()
 			tour.append(pts[0])
 			c.ligne(tour, PIERRE[0], 0.07)
@@ -207,7 +214,7 @@ func _sol(c: Lot, i: int) -> void:
 			c.polygone(corps, BOIS[0])
 			# le dessus du tronc, plus clair
 			var cs := -0.35 if nrm.y > 0 else 0.35
-			c.barre(p - u * 0.97 + nrm * rr * cs, p + u * 0.97 + nrm * rr * cs, BOIS[1], rr * 0.55)
+			c.barre(p - u * 0.97 + nrm * rr * cs, p + u * 0.97 + nrm * rr * cs, BOIS[1] if decor != "neige" else NEIGE[1], rr * 0.55)
 			# l'écorce
 			for k in 4:
 				var a := (h.randf() * 1.6 - 0.8)
@@ -222,9 +229,48 @@ func _sol(c: Lot, i: int) -> void:
 		ObjetsRallye.SOUCHE:
 			c.disque(p + OMBRE_DECALE * t * 0.6, t, OMBRE, 12)
 			c.disque(p, t, BOIS[0], 12)
-			c.disque(p, t * 0.8, BOIS[2], 12)
-			c.cercle(p, t * 0.52, BOIS[3], 0.04, 14)
-			c.cercle(p, t * 0.25, BOIS[3], 0.04, 8)
+			c.disque(p, t * 0.8, BOIS[2] if decor != "neige" else NEIGE[1], 12)
+			if decor != "neige":
+				c.cercle(p, t * 0.52, BOIS[3], 0.04, 14)
+				c.cercle(p, t * 0.25, BOIS[3], 0.04, 8)
+		ObjetsRallye.MURET:
+			# un muret de pierres sèches, le long de la route : son ombre, le mur, le dessus plus clair, les joints
+			var u := Vector2(O.ax[i], O.ay[i])
+			var d := u.normalized()
+			var nrm := Vector2(-d.y, d.x)
+			var rr: float = O.r[i]
+			var corps := PackedVector2Array([p - u - nrm * rr, p + u - nrm * rr, p + u + nrm * rr, p - u + nrm * rr])
+			var ombre := PackedVector2Array()
+			for q in corps: ombre.append(q + OMBRE_DECALE * 0.9)
+			c.polygone(ombre, OMBRE)
+			c.polygone(corps, MUR[0])
+			c.barre(p - u * 0.98, p + u * 0.98, MUR[1], rr * 1.4)
+			var nb := int(u.length() * 2 / 0.55)
+			for k in range(1, nb):
+				var q := p - u + u * 2 * float(k) / nb
+				var dec := nrm * rr * (0.35 if k % 2 else -0.35)
+				c.barre(q + dec - nrm * rr * 0.32, q + dec + nrm * rr * 0.32, MUR[0], 0.05)
+			c.barre(p - u * 0.98 - nrm * rr * 0.05, p + u * 0.98 - nrm * rr * 0.05, MUR[2], 0.06)
+			if decor != "foret": c.barre(p - u * 0.9 + nrm * rr * 0.2, p + u * 0.7 + nrm * rr * 0.2, NEIGE[1], rr * 0.5)
+		ObjetsRallye.BORNE:
+			# une borne blanche (vue d'en haut, son chapeau), et son catadioptre rouge
+			c.disque(p + OMBRE_DECALE * 0.5, 0.2, OMBRE, 8)
+			c.disque(p, 0.19, Color("#3a3a3a"), 10)
+			c.disque(p, 0.15, Color("#f4f4f0"), 10)
+			c.disque(p + Vector2(-0.04, -0.05), 0.07, BORNE_ROUGE, 6)
+		ObjetsRallye.CONGERE:
+			# une congère : un bourrelet allongé le long de la route, son ombre bleue, le dessus éclairé
+			var u := Vector2(cos(O.angle[i]), sin(O.angle[i]))
+			var ell := func(o: Vector2, along: float, across: float) -> PackedVector2Array:
+				var pts := PackedVector2Array()
+				for k in 14:
+					var a := k * TAU / 14
+					pts.append(o + u * cos(a) * along + u.orthogonal() * sin(a) * across)
+				return pts
+			c.polygone(ell.call(p + OMBRE_DECALE * t * 0.45, t * 1.55, t * 0.95), OMBRE_NEIGE)
+			c.polygone(ell.call(p, t * 1.5, t * 0.9), NEIGE[0])
+			c.polygone(ell.call(p - Vector2(0.14, 0.18) * t, t * 1.2, t * 0.6), NEIGE[1])
+			c.polygone(ell.call(p - Vector2(0.26, 0.3) * t, t * 0.6, t * 0.26), NEIGE[2])
 
 
 func _cime(c: Lot, i: int) -> void:
@@ -246,6 +292,10 @@ func _cime(c: Lot, i: int) -> void:
 				c.disque(p - Vector2(0.3, 0.35) * t + Vector2(cos(a), sin(a)) * t * 0.22, t * 0.14, FEUILLU[3], 6)
 		ObjetsRallye.SAPIN:
 			# un sapin : des étages d'aiguilles en étoile, du plus large au plus clair
+			# (sous la neige : les étages du dessus blancs ; en montagne, le dernier poudré)
+			var couleurs: Array = SAPIN
+			if decor == "neige": couleurs = [SAPIN[0], NEIGE[0], NEIGE[2]]
+			elif decor == "montagne" and h.randf() < 0.45: couleurs = [SAPIN[0], SAPIN[1], Color("#dfe7e3")]
 			for etage in 3:
 				var R := t * (1.0 - 0.28 * etage)
 				var pts := PackedVector2Array()
@@ -254,5 +304,5 @@ func _cime(c: Lot, i: int) -> void:
 				for k in nb * 2:
 					var a := a0 + k * PI / nb
 					pts.append(p + Vector2(cos(a), sin(a)) * (R if k % 2 == 0 else R * 0.62))
-				c.polygone(pts, SAPIN[etage])
-			c.disque(p, t * 0.1, SAPIN[2].lightened(0.15), 8)
+				c.polygone(pts, couleurs[etage])
+			c.disque(p, t * 0.1, SAPIN[2].lightened(0.15) if decor == "foret" or decor == "" else SAPIN[1], 8)

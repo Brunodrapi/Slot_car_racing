@@ -28,7 +28,7 @@ func _classement() -> Array:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fond = load("res://images/interface/paddock.webp")
-	var choix := [[Textes.t("retry"), Style.ROUGE, func(): App.aller("course")], [Textes.t("paddock"), Style.NUIT_PLEINE, func(): App.aller("paddock", { mode = App.reglages.mode })]]
+	var choix := [[Textes.t("retry"), Style.ROUGE, func(): App.aller("course")], [Textes.t("stagesTitle") if App.reglages.mode == "rally" else Textes.t("paddock"), Style.NUIT_PLEINE, func(): App.aller("paddock", { mode = App.reglages.mode })]]
 	if course.netDrive != null:
 		# en ligne : la table reste ouverte, et c'est l'hôte qui relance
 		choix = [[Textes.t("backToTable"), Style.ROUGE, func(): App.retourTable()], [Textes.t("leaveTable"), Style.NUIT_PLEINE, func(): Reseau.net.leave(); App.enLigne = null; App.aller("accueil")]]
@@ -135,7 +135,9 @@ func _draw() -> void:
 	var lw := minf(150.0, r.size.x * 0.22)
 	var lh := lw * logo.get_height() / logo.get_width()
 	draw_texture_rect(logo, Rect2(r.end.x - 12 - lw, r.position.y + 32 - lh / 2, lw, lh), false)
-	Style.texte(self, str(course.track.nom).to_upper(), r.position + Vector2(90, 46), 22, Style.PAPIER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 104 - lw - 16)
+	# (le rallye : le nom de la spéciale, dans la langue du jeu)
+	var nomPiste := Textes.t("stage_" + Rallye.speciale(App.reglages)) if App.reglages.mode == "rally" else str(course.track.nom).to_upper()
+	Style.texte(self, nomPiste, r.position + Vector2(90, 46), 22, Style.PAPIER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 104 - lw - 16)
 	if course.dureeSession > 0:
 		draw_rect(Rect2(r.position.x + 74, r.position.y + 8, r.size.x * 0.54, 54), Style.NUIT_PLEINE)
 		Style.texte(self, Textes.t(course.phase), r.position + Vector2(90, 46), 34, Style.CREME)

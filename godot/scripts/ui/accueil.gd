@@ -137,7 +137,8 @@ func _ready() -> void:
 			b.pressed.connect(func(): App.aller("championnat"))
 			if ChampTel.enCours(): (b as Carte).sous = Tel.t("enCours", [ChampTel.numero(), ChampTel.nombre()])
 		elif m[4] == "multi": b.pressed.connect(func(): App.aller("salon"))
-		elif m[4] == "rally": b.pressed.connect(func(): App.reglages.mode = "rally"; App.sauve(); App.aller("course"))
+		# (le rallye : d'abord le choix de la spéciale, ChoixSpeciale)
+		elif m[4] == "rally": b.pressed.connect(func(): App.reglages.mode = "rally"; App.sauve(); App.aller("speciales"))
 		else: b.pressed.connect(func(): App.reglages.mode = m[4]; App.sauve(); App.aller("paddock", { mode = m[4] }))
 		modes.append(b)
 	# GRIP RALLYE : la première conduite de la terre, gardée à côté de la pointe aimantée pour comparer

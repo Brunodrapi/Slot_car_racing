@@ -2,9 +2,12 @@
 ## la vitesse des virages ; une photo au départ, puis chaque fois que la voiture passe en travers
 ## (au-delà de 12°, 30° avec la pointe aimantée), espacées d'au moins GRIP_ECART s (4), jusqu'à GRIP_PHOTOS (6).
 ## GRIP_MODE=rallyold : l'ancienne conduite (la pointe aimantée sinon).
-## GRIP_ARRIVEE=1 (la spéciale) : le départ, l'arrivée (sur la ligne, 2 et 4,5 s après), puis l'écran des résultats.
+## GRIP_ARRIVEE=1 (la spéciale) : le départ, l'arrivée (sur la ligne, 2 s après, puis arrêtée au STOP), puis
+## l'écran des résultats.
 ## GRIP_REMISE=1 : la voiture arrêtée net à 400 m de la spéciale, le bouton « retour piste » (remise-1), touché
 ## au doigt ou cliqué, puis la voiture reposée et le chrono à +30 s (remise-2).
+## GRIP_SPECIALE=montecarlo : une autre spéciale (Rallye.SPECIALES) ; GRIP_POINTS="s1,s2,…" : une photo en passant
+## chacun de ces points (m), point-<s>.png, puis on s'arrête.
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -21,6 +24,7 @@ var film := []
 var images := 0
 var filmT := 0.0
 var etapes := 0
+var points := []
 
 
 func _ready() -> void:
@@ -31,6 +35,8 @@ func _ready() -> void:
 	var R: Dictionary = App.reglages
 	R.nomChoisi = true; R.nuit = false; R.voiture = "porsche991gt3r"; R.livree = 0; R.tours = 3
 	if OS.get_environment("GRIP_REMISE") != "": R.degats = true
+	if OS.get_environment("GRIP_SPECIALE") != "": R.speciale = OS.get_environment("GRIP_SPECIALE")
+	if OS.get_environment("GRIP_POINTS") != "": points = Array(OS.get_environment("GRIP_POINTS").split(",")).map(func(x): return float(x))
 	get_tree().create_timer(300.0, true, false, true).timeout.connect(func(): print("trop long"); get_tree().quit(1))
 	await get_tree().create_timer(0.8).timeout
 	App.aller("accueil")
@@ -94,12 +100,19 @@ func _process(dt: float) -> void:
 		if etapes == 0 and c.state == "countdown" and t > 1.5: etapes = 1; _photo("depart")
 		elif etapes == 1 and p.finished: etapes = 2; derniere = t; _photo("arrivee-1")
 		elif etapes == 2 and t - derniere > 2.0: etapes = 3; _photo("arrivee-2")
-		elif etapes == 3 and t - derniere > 4.5:
+		elif etapes == 3 and ((p.v < 0.3 and t - derniere > 3.0) or t - derniere > 25.0):
 			etapes = 4
 			print("  arrêtée à s %.0f (arrivée %.0f, fin de la route %.0f), %.0f km/h" % [p.s, c.track.arrivee, c.track.length, p.v * 3.6])
 			_photo("arrivee-3")
 		return
 	if c.state != "racing": return
+	if not points.is_empty():
+		if p.s >= points[0]:
+			var ici: float = points.pop_front()
+			print("  point %.0f : %.0f km/h, dérive %.0f°, sol %d, adhérence %.2f" % [ici, p.v * 3.6, rad_to_deg(p.derive), c.track.solAt(p.s), c.track.adherenceAt(p.s)])
+			await _photo("point-%04d" % int(ici))
+			if points.is_empty(): get_tree().quit()
+		return
 	if film.size() == 2:
 		if p.lap == 0 and p.s >= film[0] and p.s <= film[1] and t - filmT >= 0.1:
 			filmT = t; images += 1

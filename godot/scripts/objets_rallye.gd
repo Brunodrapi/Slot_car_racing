@@ -7,7 +7,7 @@
 class_name ObjetsRallye
 extends RefCounted
 
-enum { ARBRE, SAPIN, ROCHER, TRONC, SOUCHE }
+enum { ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, BORNE, CONGERE }
 const CASE := 8.0                 # la grille qui range les objets (m) : on ne regarde que les cases voisines
 const PAS_MIN := 3.5              # d'un objet au suivant, le long d'un bord (m)…
 const PAS_MAX := 10.0
@@ -20,6 +20,17 @@ const ECART := 1.6                # entre deux objets
 const LISIERE_PAS := [2.3, 3.1]   # d'un arbre de la lisière au suivant (m)
 const LISIERE_ECART := 0.7        # entre deux arbres de la lisière (au lieu d'ECART)
 const BOUT := 6.0                 # aux deux bouts de la route, une barrière de troncs et de rochers
+# SELON LE DÉCOR DE LA SPÉCIALE (Piste.decor) : ce qu'on trouve au bord (la part de chaque sorte, dans l'ordre
+# ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, CONGERE), la part de sapins dans la lisière ; la montagne a ses
+# bornes blanches tous les BORNE_PAS mètres, la neige ses congères le long de la route (CONGERES)
+const BORDS := {
+	"montagne": [0.0, 0.30, 0.36, 0.08, 0.06, 0.20, 0.0],
+	"neige": [0.0, 0.50, 0.14, 0.10, 0.04, 0.0, 0.22],
+}
+const LISIERE_SAPINS := { "foret": 0.45, "montagne": 1.0, "neige": 1.0 }
+const BORNE_PAS := 50.0
+const CONGERES := [1.8, 2.8]      # d'une congère à la suivante, le long du bord (m)
+const CONGERES_TROU := [0.05, 18.0, 45.0]   # par mètre, la chance d'une trouée, et sa longueur (m)
 
 var sorte := PackedInt32Array()
 var x := PackedFloat64Array()     # le centre (le milieu d'un tronc)
@@ -32,6 +43,10 @@ var angle := PackedFloat64Array()
 var graine := PackedInt32Array()  # chacun dessiné à sa façon
 var s := PackedFloat64Array()     # où il est le long de la spéciale
 var grille := {}                  # Vector2i → PackedInt32Array
+# la signalisation de la spéciale (Rallye.signalisation) : rien n'y est posé, on voit les panneaux et les tentes
+const PANNEAU_LIBRE := 1.7        # autour d'un panneau (m, en plus de ce qu'on voit de l'objet)
+const TENTE_LIBRE := 3.0          # autour d'une tente
+var libres: Array = []            # [Vector2, rayon]
 
 
 ## Les objets de la spéciale, posés une fois pour toutes sur la piste.
@@ -49,15 +64,19 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 		var k := Vector2i(floori(T.xs[j] / 12.0), floori(T.ys[j] / 12.0))
 		if not route.has(k): route[k] = PackedInt32Array()
 		route[k].append(j)
-	# la spéciale : la lisière d'abord (les arbres serrés de la forêt), puis la barrière des deux bouts
+	# la spéciale : sa signalisation laissée libre, la lisière (les arbres serrés de la forêt), puis la
+	# barrière des deux bouts
 	if T.ouverte:
+		var sig := Rallye.signalisation(T)
+		for m in sig.panneaux: o.libres.append([m.pos, PANNEAU_LIBRE])
+		for m in sig.tentes: o.libres.append([m.pos, TENTE_LIBRE])
 		for cote in [1.0, -1.0]:
 			var sc := h.random() * LISIERE_PAS[1]
 			while sc < T.length - 1:
 				var i := T.idx(sc)
 				var E := o._lisiere(T, i, cote)
 				if E > 0:
-					var sapin := h.random() < 0.45
+					var sapin := h.random() < float(LISIERE_SAPINS.get(T.decor, 0.45))
 					var rr := (0.5 + 0.15 * h.random()) if sapin else (0.55 + 0.2 * h.random())
 					var vu := (1.6 + 0.8 * h.random()) if sapin else (1.9 + 1.0 * h.random())
 					var P := T.pos2(sc, cote * (E + rr + 0.4 + 1.4 * h.random()))
@@ -74,6 +93,11 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 				var Q := T.pos2(bout, cote * (large / 2 + 1.2))
 				o._ajoute(T, {}, ROCHER, Q, 1.1, 1.3, 0.0, h.random() * TAU, bout, h, 0.0)
 	var fin := T.length - (BOUT + 2 if T.ouverte else 2.0)
+	# la neige : les congères le long des deux bords, molles (on s'y appuie), avec des trouées ; la montagne :
+	# ses bornes blanches
+	if T.decor == "neige": o._congeres(T, route, h, fin)
+	if T.decor == "montagne": o._bornes(T, route, h, fin)
+	var parts: Array = BORDS.get(T.decor, [])
 	for cote in [1.0, -1.0]:
 		var sc := h.random() * PAS_MAX + (BOUT if T.ouverte else 0.0)
 		while sc < fin:
@@ -81,6 +105,7 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 			var edge: float = (T.hwL[i] if cote > 0 else T.hwR[i]) + T.kerb[i]
 			var t := h.random()
 			var so := ARBRE if t < 0.30 else (SAPIN if t < 0.52 else (ROCHER if t < 0.74 else (TRONC if t < 0.9 else SOUCHE)))
+			if not parts.is_empty(): so = o._tire(parts, t)
 			var rr := 0.0
 			var vu := 0.0
 			var demi := 0.0
@@ -91,6 +116,8 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 				ROCHER: vu = 0.75 + 0.75 * h.random(); rr = vu * 0.85
 				TRONC: demi = 1.1 + 0.9 * h.random(); rr = 0.32 + 0.12 * h.random(); vu = rr; an = T.headingAt(sc) + (h.random() - 0.5) * 0.9
 				SOUCHE: rr = 0.4 + 0.16 * h.random(); vu = rr
+				MURET: demi = 1.4 + 1.6 * h.random(); rr = 0.32; vu = rr; an = T.headingAt(sc) + (h.random() - 0.5) * 0.12
+				CONGERE: rr = 0.8 + 0.5 * h.random(); vu = rr * 1.15
 			# ce qu'il prend en travers de la route (un tronc, selon son angle)
 			var travers := rr + demi * absf(sin(an - T.headingAt(sc)))
 			# la spéciale : en deçà de la lisière, là où la forêt commence
@@ -98,11 +125,52 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 			var E := o._lisiere(T, i, cote)
 			if E > 0: profond = clampf(E - edge - BORD_MIN - travers - 1.0, 0.0, PROFOND)
 			var gap := BORD_MIN + travers + pow(h.random(), 1.6) * profond
+			# un muret borde la route, il n'est pas dans le pré
+			if so == MURET: gap = BORD_MIN + travers + 0.2
 			var P := T.pos2(sc, cote * (edge + gap))
 			var pas := PAS_MIN + h.random() * (PAS_MAX - PAS_MIN)
 			o._ajoute(T, route, so, P, rr, vu, demi, an, sc, h, ECART, travers)
 			sc += pas
 	return o
+
+
+## La sorte tirée, d'après les parts de BORDS (t entre 0 et 1).
+func _tire(parts: Array, t: float) -> int:
+	var sortes := [ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, CONGERE]
+	var cumul := 0.0
+	for k in parts.size():
+		cumul += parts[k]
+		if t < cumul: return sortes[k]
+	return SAPIN
+
+
+## Les congères de la neige : des bosses de neige serrées le long des deux bords, au ras de la route, avec
+## des trouées (un chemin, un champ).
+func _congeres(T: Piste, route: Dictionary, h: Hasard, fin: float) -> void:
+	for cote in [1.0, -1.0]:
+		var sc := BOUT + h.random() * CONGERES[1]
+		while sc < fin:
+			if h.random() < CONGERES_TROU[0] * CONGERES[0]:
+				sc += CONGERES_TROU[1] + h.random() * (CONGERES_TROU[2] - CONGERES_TROU[1])
+				continue
+			var i := T.idx(sc)
+			var edge: float = (T.hwL[i] if cote > 0 else T.hwR[i]) + T.kerb[i]
+			var rr := 0.85 + 0.45 * h.random()
+			var P := T.pos2(sc, cote * (edge + 0.7 + rr * 0.7 + 0.4 * h.random()))
+			# (elles se chevauchent : un bourrelet continu ; mais jamais sur une autre portion de la route)
+			_ajoute(T, route, CONGERE, P, rr, rr * 1.15, 0.0, T.headingAt(sc) + (h.random() - 0.5) * 0.3, sc, h, -10.0, 0.0)
+			sc += CONGERES[0] + h.random() * (CONGERES[1] - CONGERES[0])
+
+
+## Les bornes de la montagne : un poteau blanc tous les BORNE_PAS mètres, de chaque côté, au bord de la route.
+func _bornes(T: Piste, route: Dictionary, h: Hasard, fin: float) -> void:
+	for cote in [1.0, -1.0]:
+		var sc := BOUT + h.random() * BORNE_PAS
+		while sc < fin:
+			var i := T.idx(sc)
+			var edge: float = (T.hwL[i] if cote > 0 else T.hwR[i]) + T.kerb[i]
+			_ajoute(T, route, BORNE, T.pos2(sc, cote * (edge + 1.2)), 0.16, 0.16, 0.0, 0.0, sc, h, 0.0, 0.0)
+			sc += BORNE_PAS
 
 
 ## Où commence la forêt d'une spéciale (Piste.foret), du centre de la route, à ce point et de ce côté ;
@@ -118,6 +186,12 @@ func _lisiere(T: Piste, i: int, cote: float) -> float:
 func _ajoute(T: Piste, route: Dictionary, so: int, P: PackedFloat64Array, rr: float, vu: float, demi: float, an: float, sc: float, h: Hasard, ecart: float, travers := -1.0) -> void:
 	if travers < 0: travers = rr + demi
 	if not route.is_empty() and not _place(T, route, P[0], P[1], rr, demi, an, travers, ecart): return
+	# sur un panneau, une tente : pas posé (mais sa graine tirée quand même : les objets d'après restent
+	# ceux qu'ils étaient)
+	for z in libres:
+		if Vector2(P[0], P[1]).distance_to(z[0]) < z[1] + maxf(vu, rr + demi) + 0.3:
+			h.random()
+			return
 	sorte.append(so); x.append(P[0]); y.append(P[1]); r.append(rr)
 	ax.append(cos(an) * demi); ay.append(sin(an) * demi)
 	taille.append(vu); angle.append(an); graine.append(int(h.random() * 1e6)); s.append(sc)
@@ -201,6 +275,14 @@ func contact(cx: float, cy: float, cth: float, longueur: float, largeur: float) 
 	return best
 
 
-## Le bois ne fait pas d'étincelles (Voiture._marque) ; la pierre, si.
+## Le bois et la neige ne font pas d'étincelles (Voiture._marque) ; la pierre, si.
 func matiere(id: int) -> String:
-	return "rail" if sorte[id] == ROCHER else "bois"
+	match sorte[id]:
+		ROCHER, MURET: return "rail"
+		CONGERE: return "tyres"
+	return "bois"
+
+
+## Une congère est molle : on la percute comme une pile de pneus (Voiture._choc).
+func mou(id: int) -> bool:
+	return sorte[id] == CONGERE

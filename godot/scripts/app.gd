@@ -362,9 +362,10 @@ func sessionSuivante() -> void:
 
 ## Change d'écran. `nom` : accueil, paddock, course, resultats.
 func aller(nom: String, opts: Dictionary = {}) -> void:
-	# GRIP RALLYE : il n'a pas de paddock ; « Paddock » et « Quitter » ramènent au menu
+	# GRIP RALLYE : il n'a pas de paddock ; « Paddock » et « Quitter » ramènent au choix de la spéciale
+	# (l'ancien rallye, au menu)
 	if nom == "paddock" and String(opts.get("mode", "")) in ["rally", "rallyold"]:
-		nom = "accueil"
+		nom = "speciales" if String(opts.mode) == "rally" else "accueil"
 		opts = {}
 	# pas de menu sans nom (js/ui.js, menu) : le menu est la porte par laquelle tout le monde repasse
 	if nom == "accueil" and not bool(reglages.get("nomChoisi", false)): nom = "nom"
@@ -409,6 +410,7 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		"resultats": ecran = Resultats.new(derniereCourse, bool(opts.get("podium", false)))
 		"reglages": ecran = Reglages.new(String(opts.get("retour", "accueil")))
 		"comment": ecran = CommentJouer.new()
+		"speciales": ecran = ChoixSpeciale.new()
 		"salon": ecran = Salon.new()
 		"programme": ecran = ProgrammeCourse.new()
 	get_tree().root.add_child.call_deferred(ecran)

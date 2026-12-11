@@ -70,9 +70,9 @@ func _choix() -> void:
 	var R: Dictionary = App.reglages
 	enLigne = App.enLigne
 	circuitId = Championnat.manche(App.championnatSolo).get("circuit", R.circuit)
-	# GRIP RALLYE : le contre-la-montre sur la terre. « rally » sur la spéciale point à point (Rallye.SPECIALE),
+	# GRIP RALLYE : le contre-la-montre. « rally » sur la spéciale point à point choisie (Rallye.speciale),
 	# « rallyold », l'ancienne conduite gardée pour comparer, sur Stand de frites (Rallye.CIRCUIT)
-	if String(R.get("mode", "")) in RALLYES: circuitId = Rallye.SPECIALE if String(R.mode) == "rally" else Rallye.CIRCUIT
+	if String(R.get("mode", "")) in RALLYES: circuitId = Rallye.speciale(R) if String(R.mode) == "rally" else Rallye.CIRCUIT
 	voitureId = R.voiture
 	if enLigne != null:
 		circuitId = String(enLigne.trackId)
@@ -133,7 +133,7 @@ func _ready() -> void:
 		chemin = Decor.cheminDe(circuitId)
 	decor = Decor.new()
 	if piste.ouverte:
-		decor.fond = ForetVue.PRAIRIE
+		decor.fond = ForetVue.fondDe(piste)
 		decor.add_child(ForetVue.new(piste))
 	else: decor.charge(chemin)
 	add_child(decor)

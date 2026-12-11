@@ -644,9 +644,10 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
 
 Un contre-la-montre sur la terre (Bruno : « en contre-la-montre ; il faut que le terrain glisse pour
 faire du drift comme en rally ; sur une piste seulement pour le moment »). La carte RALLYE du menu
-lance la spéciale du croquis de Bruno, une route point à point dans la forêt (`Rallye.SPECIALE`, plus
-bas) ; ANCIEN RALLYE roule toujours sur Stand de frites, la forêt des Ardennes (`Rallye.CIRCUIT`). Avec la
-voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des records à part
+mène au choix des spéciales (`scripts/ui/choix_speciale.gd`, plus bas) : la forêt du croquis de Bruno,
+Monte-Carlo, la neige (`Rallye.SPECIALES`) ; ANCIEN RALLYE roule toujours sur Stand de frites, la forêt des
+Ardennes (`Rallye.CIRCUIT`). Avec la voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent
+au choix des spéciales, l'ancien rallye au menu), des records à part pour chaque spéciale
 (`recordsRallye`), pas de tableau mondial, et le moteur GDScript (la terre n'est que dans Course).
 
 - **La physique de la terre** (`scripts/rallye.gd`, `Voiture.terre` ; la carte ANCIEN RALLYE) : moins d'adhérence, un pic de glissement plus
@@ -796,10 +797,59 @@ voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au me
   celle des circuits (`Rallye.dessineFleche`, d'après `Renderer.paceArrow` du jeu web), en haut comme
   au sol ; sous 35 km/h, celle de l'épingle.
 - **L'image** (`scripts/terre_vue.gd`) : par-dessus la route du décor, la terre (texture de bruit calée
-  sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier ;
-  les dégagements du circuit deviennent de l'herbe. `Effets.terre` : des traces brunes et la poussière,
+  sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier sur
+  l'ancien rallye (une spéciale a sa signalisation de rallye, plus bas) ; les dégagements du circuit
+  deviennent de l'herbe. `Effets.terre` : des traces brunes et la poussière,
   qui grossit avec la vitesse et la dérive. `tests/rallye_photo.tscn` photographie le menu et la spéciale
   (GRIP_ARRIVEE=1 : le départ, l'arrivée, l'arrêt et les résultats).
+- **Plusieurs spéciales, plusieurs surfaces** (Bruno : « Il faut maintenant créer plusieurs spéciales avec
+  plusieurs environnement notamment monte Carlo avec la spécial qui finie sans la glace avec moins
+  d'adhérence. Pareil des spéciales dans la neige très glissantes etc ») :
+  - *Les surfaces* (`Rallye.ADHERENCES`, par rapport à la terre) : la terre 1, l'asphalte 1,43, la neige
+    0,62, la glace 0,42. Une spéciale dit sa surface par sections (`surfaces` dans `outils/speciales/*.json`,
+    le tableau `sol` du circuit) ; `Piste.prepareSols` les fond sur 24 m (`FONDU_SOL`) et `Piste.adherenceAt`
+    donne l'adhérence au point de la route. Elle multiplie l'appui des pneus et le frein (`Voiture._pointe`),
+    les vitesses des notes (`Rallye.virages`) et le freinage du pilote de test. L'image suit : la route de
+    chaque surface (sa texture, ses bas-côtés, ses ornières), mêlées dans le fondu ; sur l'asphalte, les
+    rives blanches et la ligne du milieu en tirets, encore un peu visibles sous la glace ; sur la neige et
+    la glace, une ombre bleue au pied des congères. `Effets` : pas de poussière sur l'asphalte (des traces
+    de gomme), une grosse gerbe blanche sur la neige, une petite sur la glace.
+  - *Monte-Carlo* (`outils/speciales/montecarlo.json`, tracée « à la tortue » : des droites et des arcs) :
+    une vallée, six lacets serrés jusqu'au col, puis la descente sur la glace — l'asphalte sur 1675 m, la
+    glace sur les 852 derniers (2527 m, trois intermédiaires). La montagne : un pré clairsemé de neige, des
+    sapins, des murets de pierre au bord de la route, des bornes blanches et rouges tous les 50 m.
+  - *La neige* (`outils/speciales/neige.json`) : la forêt du Nord, toute la route en neige (2494 m, une
+    chicane, une épingle), des sapins chargés, des congères allongées le long des deux bords, avec des
+    trouées ; on s'y appuie (molles, comme des pneus).
+  - *Le choix des spéciales* (`ChoixSpeciale`) : une carte par spéciale — son tracé coloré par surface, le
+    départ en vert, les intermédiaires, l'arrivée en rouge —, son nom, son décor, sa longueur, ses surfaces,
+    ton record avec ta voiture. Au doigt, à la souris, aux flèches et Entrée.
+  - Mesuré (`GRIP_CIRCUIT=… GRIP_DEGATS=0 tests/pointe.gd`, allure prudente 1,2) : la forêt ne change pas
+    (92,67 s) ; Monte-Carlo 100,7 s, la neige 80,5 s, sans décrochage ni choc. Plus osé (1,7) : sur
+    Monte-Carlo, 7 décrochages et 5 chocs, presque tous sur la glace ; sur la neige, 5 et 3.
+- **Les notes plus parlantes** (« l'affichage des prochains virage n'est pas suffisamment éclairant ») :
+  en haut, la note en mots, comme un copilote (`Rallye.annonce`) — GAUCHE 3, ÉPINGLE DROITE —, en couleur
+  (du rouge pour une épingle au vert pour un virage rapide, `Rallye.couleurNote`), avec ce qui la précise :
+  LONG, SE FERME, S'OUVRE ; dessous, le virage d'après, précédé de ET quand il s'enchaîne (moins de 40 m)
+  ou de PUIS. Une neige ou une glace à moins de 250 m : ATTENTION GLACE (ou NEIGE), qui clignote. Les
+  notes tiennent compte de l'adhérence (une épingle sur la glace se lit plus tôt).
+- **Le départ et l'arrivée façon rallye** (« ce n'est pas cohérent avec un rally ») : plus de damier ni de
+  feux de circuit (`TerreVue.Panneaux`, placés par `Rallye.signalisation`). Le départ : une ligne blanche, les
+  panneaux rouges au drapeau, la tente du chronométreur ; l'horloge du départ compte 5, 4, 3, 2, 1 en grand
+  chiffre rouge, cinq lampes qui s'éteignent. L'arrivée lancée : le panneau jaune au damier 100 m avant, la
+  ligne et les panneaux rouges au damier, qu'on passe à fond ; puis le STOP — le panneau jaune 90 m avant,
+  le rouge, la tente bleue — où la voiture s'arrête d'elle-même (`Course._versStop`) : 150 m après
+  l'arrivée sur la terre, plus loin là où l'on freine moins (242 m sur la neige, 348 m sur la glace,
+  `Rallye.stop`) ; les résultats attendent qu'elle y soit arrêtée (`ARRIVEE_SPECIALE_MAX`, 18 s au plus).
+  Les panneaux se lisent toujours à l'endroit ; aucun arbre ni rocher n'est posé dessus.
+- **Les traits des intermédiaires** (« Sur le circuit il faut voir les trait sur les différentes
+  sections ») : sur la route, un trait blanc en tirets en travers à chaque intermédiaire, avec ses panneaux
+  bleus numérotés ; sur la minicarte, un trait en travers du tracé à chaque intermédiaire, et la glace en
+  bleu.
+- **Moins de dessins** : les panneaux et les notes peintes étaient deux calques couvrant toute la spéciale,
+  redessinés en entier à chaque image ; chacun est maintenant un petit morceau (`TerreVue.Morceau`), dessiné
+  seulement à l'écran. Dessins par image (`tests/banc_fluidite.tscn`, GRIP_RALLYE=rally GRIP_SPECIALE=…,
+  GRIP_SANS=…,panneaux,marquages,routes) : la forêt 169 → 128, Monte-Carlo 248 → 123, la neige 275 → 153.
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
   (`window.GRIP_DECORS`) et un cache de service worker à son nom.

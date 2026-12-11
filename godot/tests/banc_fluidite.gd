@@ -10,7 +10,9 @@
 ## secondes on mesure. GRIP_STANDS=1 : la course figée, la caméra sur les stands et leurs équipes
 ## (GRIP_PLANCHE=0 : les mécaniciens dessinés trait par trait). GRIP_PHOTO=<png> : une photo à la fin.
 ## GRIP_RALLYE=rally : la spéciale du rallye, seul, piloté comme tests/pointe.gd (GRIP_VISE, 1,5) ;
-## GRIP_SANS=…,objets,foret,terre : les arbres et rochers, la forêt, la route de terre cachés.
+## GRIP_SANS=…,objets,foret,terre : les arbres et rochers, la forêt, la route de terre cachés ; panneaux,
+## marquages, routes : dans la route, les panneaux du rallye, les notes peintes, ses maillages.
+## GRIP_SPECIALE=montecarlo : une autre spéciale (Rallye.SPECIALES).
 extends Node
 
 const Pilote := preload("res://tests/pointe.gd")
@@ -28,6 +30,7 @@ func _ready() -> void:
 	var rallye := OS.get_environment("GRIP_RALLYE")
 	if rallye != "":
 		A.reglages.mode = rallye; A.reglages.nomChoisi = true
+		if OS.get_environment("GRIP_SPECIALE") != "": A.reglages.speciale = OS.get_environment("GRIP_SPECIALE")
 	else:
 		Reseau.autopilote = true
 	A.aller("course")
@@ -56,6 +59,12 @@ func _ready() -> void:
 			"objets", "foret", "terre":
 				for n in jeu.get_children() + jeu.decor.get_children():
 					if (quoi == "objets" and n is ObjetsVue) or (quoi == "foret" and n is ForetVue) or (quoi == "terre" and n is TerreVue): n.visible = false
+			"panneaux", "marquages", "routes":
+				# dans la route de terre : les panneaux du rallye, les notes peintes, ses maillages
+				for n in jeu.get_children():
+					if n is TerreVue:
+						for e in n.get_children():
+							if (quoi == "panneaux" and e is TerreVue.Panneaux) or (quoi == "marquages" and e is TerreVue.Marquages) or (quoi == "routes" and e is MeshInstance2D): e.visible = false
 			"degats": jeu.degatsVue.visible = false
 			"mecanos":
 				jeu.mecanosDessous.visible = false; jeu.mecanosDessus.visible = false
@@ -86,6 +95,7 @@ func _ready() -> void:
 	var rendu := 0.0
 	var images := []
 	var traitement := 0.0
+	var pires := []
 	var physique := 0.0
 	var dessins := 0.0
 	var t0 := Time.get_ticks_usec()
@@ -95,7 +105,9 @@ func _ready() -> void:
 		var t := Time.get_ticks_usec()
 		images.append((t - avant) / 1000.0)
 		avant = t
-		traitement += Performance.get_monitor(Performance.TIME_PROCESS) * 1000
+		var tp := Performance.get_monitor(Performance.TIME_PROCESS) * 1000
+		traitement += tp
+		pires.append([tp, images[-1], int(jeu.course.player.s)])
 		physique += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000
 		dessins += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 		rendu += RenderingServer.viewport_get_measured_render_time_cpu(vrid) + RenderingServer.get_frame_setup_time_cpu()
@@ -108,6 +120,9 @@ func _ready() -> void:
 		A.reglages.natif, A.reglages.degats, OS.get_environment("GRIP_CABOSSE") == "1", jeu.mecanos != null, classe,
 		n / duree, tri[int(n * 0.95)], traitement / n, physique / n, dessins / n])
 	print("  rendu (processeur) %.2f ms par image" % (rendu / n))
+	# les images les plus longues, et où sur la piste (le traitement : la mesure de Godot, par seconde)
+	pires.sort_custom(func(a, b): return a[1] > b[1])
+	print("  pires images : ", ", ".join(pires.slice(0, 6).map(func(q): return "%.0f ms à %d m" % [q[1], q[2]])))
 	var ch: Dictionary = A.chronos
 	print("  par image : physique %.2f ms (%.1f pas), dégâts %.2f ms, mécaniciens %.2f ms, effets %.2f ms, son %.2f ms" % [
 		ch.get("physique", 0) / 1000.0 / n, float(ch.get("pas", 0)) / n, ch.get("degats", 0) / 1000.0 / n, ch.get("mecanos", 0) / 1000.0 / n,

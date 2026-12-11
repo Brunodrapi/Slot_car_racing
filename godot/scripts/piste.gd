@@ -77,6 +77,15 @@ var depart := 0.0
 var arrivee := 0.0
 var intermediaires := PackedFloat64Array()
 var foret := {}
+# LES SURFACES D'UNE SPÉCIALE (outils/speciale.py, surfaces) : celle de chaque point (sol : Rallye.TERRE,
+# ASPHALTE, NEIGE, GLACE), et ce qu'elles donnent, fondues d'une section à l'autre sur Rallye.FONDU_SOL
+# mètres : poids[surface] (de 0 à 1, pour le dessin) et adherence (sur celle de la terre, pour la
+# physique et les notes). Sans surfaces (les circuits) : de la terre partout, adherence vide (1).
+var decor := ""          # le décor d'une spéciale : "foret", "montagne", "neige"
+var lieu := ""
+var sol := PackedFloat64Array()
+var poids := {}          # surface → PackedFloat64Array
+var adherence := PackedFloat64Array()
 
 
 static func charge(chemin: String) -> Piste:
@@ -125,7 +134,55 @@ static func charge(chemin: String) -> Piste:
 		p.intermediaires = PackedFloat64Array(meta.get("intermediaires", []))
 		for c in ["E_L", "G_L", "E_R", "G_R"]:
 			if (meta.index as Dictionary).has("foret_" + c): p.foret[c] = lit.call("foret_" + c)
+		p.decor = meta.get("decor", "foret")
+		p.lieu = meta.get("lieu", "")
+		if (meta.index as Dictionary).has("sol"): p.sol = lit.call("sol")
+		p.prepareSols()
 	return p
+
+
+## Les poids de chaque surface (fondus), et l'adhérence qui en vient (Rallye.ADHERENCES).
+func prepareSols() -> void:
+	poids.clear()
+	adherence = PackedFloat64Array()
+	if sol.size() != n: return
+	var r := int(Rallye.FONDU_SOL / ds / 2)
+	for code in Rallye.SOLS:
+		var brut := PackedFloat64Array()
+		brut.resize(n)
+		var present := false
+		for i in n:
+			if int(sol[i]) == code:
+				brut[i] = 1.0; present = true
+		if not present: continue
+		# une moyenne glissante (sommes cumulées) : la surface change en douceur
+		var cumul := PackedFloat64Array()
+		cumul.resize(n + 1)
+		for i in n: cumul[i + 1] = cumul[i] + brut[i]
+		var w := PackedFloat64Array()
+		w.resize(n)
+		for i in n:
+			var a := maxi(0, i - r)
+			var b := mini(n, i + r + 1)
+			w[i] = (cumul[b] - cumul[a]) / (b - a)
+		poids[code] = w
+	adherence.resize(n)
+	for i in n:
+		var t := 0.0
+		for code in poids: t += poids[code][i] * float(Rallye.ADHERENCES[code])
+		adherence[i] = t
+
+
+## L'adhérence de la route en s, sur celle de la terre (1 sans surfaces).
+func adherenceAt(s: float) -> float:
+	if adherence.is_empty(): return 1.0
+	return adherence[idx(s)]
+
+
+## La surface qui domine en s (Rallye.TERRE sans surfaces).
+func solAt(s: float) -> int:
+	if sol.is_empty(): return Rallye.TERRE
+	return int(sol[idx(s)])
 
 
 func _chargeBarrieres(a: PackedFloat64Array, largeur: int) -> void:

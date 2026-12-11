@@ -12,6 +12,11 @@ var fumee: Array = []                    # { x, y, vx, vy, r, grow, life, life0,
 var terre := false
 const POUSSIERE := Color8(232, 214, 180)
 const TRACE_TERRE := Color("#4a3522")
+# … et selon la surface de la spéciale (Piste.sol) : la neige se soulève en gerbes blanches et garde des traces
+# grises, la glace se raye de blanc ; sur l'asphalte, comme sur un circuit (la gomme et la fumée en glisse)
+const GERBE := { Rallye.TERRE: POUSSIERE, Rallye.NEIGE: Color8(246, 249, 252), Rallye.GLACE: Color8(232, 242, 248) }
+const TRACE := { Rallye.TERRE: TRACE_TERRE, Rallye.NEIGE: Color("#7f8c99"), Rallye.GLACE: Color("#f4f8fb") }
+const GERBE_TAILLE := { Rallye.TERRE: 1.0, Rallye.NEIGE: 1.35, Rallye.GLACE: 0.6 }
 
 
 func vide() -> void:
@@ -35,23 +40,26 @@ func ajoute(course: Course, dt: float) -> void:
 		var spin: float = clampf(car.patineFx, 0, 1) if surRoute else 0.0
 		var slip: float = 1 - (1 - clampf(car.slide, 0, 1)) * (1 - spin * 0.85) if surRoute else 0.0
 		var v := absf(car.v)
-		if terre and roule and not car.herbe and v > 3:
-			# sur la terre : une trace légère à chaque passage, plus marquée en glisse
+		var sol := course.track.solAt(car.s) if terre else -1
+		var meuble := terre and sol != Rallye.ASPHALTE
+		if meuble and roule and not car.herbe and v > 3:
+			# sur la terre, la neige, la glace : une trace légère à chaque passage, plus marquée en glisse
 			for w in [-1.0, 1.0]:
 				var b: Vector2 = roue.call(w)
-				_gomme(b, h, v * dt * 1.2 + 0.3, maxf(slip, 0.2))
-			var nuage: float = (v / 25.0 + slip * 2.0) * 10.0 * minf(dt, 0.1)
+				_gomme(b, h, v * dt * 1.2 + 0.3, maxf(slip, 0.2), sol)
+			var gros: float = GERBE_TAILLE.get(sol, 1.0)
+			var nuage: float = (v / 25.0 + slip * 2.0) * 10.0 * minf(dt, 0.1) * (1.3 if sol == Rallye.NEIGE else 1.0)
 			var np := int(floor(nuage)) + (1 if randf() < fmod(nuage, 1.0) else 0)
 			for i in np:
 				var b: Vector2 = roue.call(-1.0 if randf() < 0.5 else 1.0)
 				_bouffee(b.x - cs * 0.9 + (randf() - 0.5) * 0.8, b.y - sn * 0.9 + (randf() - 0.5) * 0.8,
 					-cs * (2 + v * 0.15) - cote * lx * car.slide * 3 + (randf() - 0.5) * 2, -sn * (2 + v * 0.15) - cote * ly * car.slide * 3 + (randf() - 0.5) * 2,
-					0.6 + slip * 0.6 + randf() * 0.5, 0.9 + slip * 0.6 + randf() * 0.4, POUSSIERE, 0.6)
+					(0.6 + slip * 0.6 + randf() * 0.5) * gros, 0.9 + slip * 0.6 + randf() * 0.4, GERBE.get(sol, POUSSIERE), 0.6 if sol != Rallye.NEIGE else 0.75)
 		elif slip > 0.08 and v > 0.5:
 			for w in [-1.0, 1.0]:
 				var b: Vector2 = roue.call(w)
 				_gomme(b, h, v * dt * 1.2 + 0.3, slip)
-		var attendu: float = 24 * slip * slip * minf(dt, 0.1) if slip > 0.15 and not terre else 0.0
+		var attendu: float = 24 * slip * slip * minf(dt, 0.1) if slip > 0.15 and not meuble else 0.0
 		var n := int(floor(attendu)) + (1 if randf() < fmod(attendu, 1.0) else 0)
 		for i in n:
 			var b: Vector2 = roue.call(-1.0 if randf() < 0.5 else 1.0)
@@ -59,8 +67,10 @@ func ajoute(course: Course, dt: float) -> void:
 				-cs * (1 + v * 0.1) - cote * lx * car.slide + (randf() - 0.5), -sn * (1 + v * 0.1) - cote * ly * car.slide + (randf() - 0.5),
 				0.3 + slip * 0.4 + randf() * 0.3, 0.45 + slip * 0.4, Color8(222, 222, 226))
 		if car.herbe and not car.runoffAsphalt():
+			# hors de la route : la terre, ou la neige des bas-côtés
+			var horsNeige := terre and course.track.decor == "neige"
 			for i in 2:
-				_bouffee(car.x + (randf() - 0.5) * 3, car.y + (randf() - 0.5) * 3, (randf() - 0.5) * 6, (randf() - 0.5) * 6, 1.2, 0.9, Color8(190, 160, 110))
+				_bouffee(car.x + (randf() - 0.5) * 3, car.y + (randf() - 0.5) * 3, (randf() - 0.5) * 6, (randf() - 0.5) * 6, 1.2, 0.9, Color8(246, 249, 252) if horsNeige else Color8(190, 160, 110))
 	for p in fumee:
 		p.x += p.vx * dt; p.y += p.vy * dt
 		p.vx -= p.vx * dt * 1.4; p.vy -= p.vy * dt * 1.4
@@ -75,13 +85,14 @@ func _bouffee(x: float, y: float, vx: float, vy: float, r: float, vie: float, co
 	fumee.append({ x = x, y = y, vx = vx, vy = vy, r = r, grow = r * 1.1, life = vie, life0 = vie, col = col, a = opacite })
 
 
-func _gomme(p: Vector2, a: float, l: float, glisse: float) -> void:
+## Une trace de roue ; `sol` : celle d'une surface meuble (TRACE), -1 : de la gomme.
+func _gomme(p: Vector2, a: float, l: float, glisse: float, sol := -1) -> void:
 	var bande := 2 if glisse > 0.62 else (1 if glisse > 0.34 else 0)
-	var cle := "%d,%d,%d" % [int(floor(p.x / 40)), int(floor(p.y / 40)), bande]
+	var cle := "%d,%d,%d,%d" % [int(floor(p.x / 40)), int(floor(p.y / 40)), bande, sol]
 	if not gomme.has(cle):
 		var noeud := Gomme.new()
-		if terre: noeud.couleur = TRACE_TERRE
-		noeud.modulate = Color(1, 1, 1, RUBBER[bande] * (0.8 if terre else 1.0))
+		if sol >= 0: noeud.couleur = TRACE.get(sol, TRACE_TERRE)
+		noeud.modulate = Color(1, 1, 1, RUBBER[bande] * (0.8 if sol >= 0 else 1.0) * (1.6 if sol == Rallye.GLACE else 1.0))
 		add_child(noeud)
 		move_child(noeud, 0)
 		gomme[cle] = { noeud = noeud }

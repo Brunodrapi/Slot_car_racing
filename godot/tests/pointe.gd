@@ -115,9 +115,9 @@ func _init() -> void:
 	if OS.get_environment("GRIP_SORTIES") != "": print("sorties dans l'herbe (s:durée) ", " ".join(sorties))
 	var O := piste.objets
 	if O != null:
-		var nb := [0, 0, 0, 0, 0]
+		var nb := [0, 0, 0, 0, 0, 0, 0, 0]
 		for so in O.sorte: nb[so] += 1
-		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d) · percutés %d · dégâts %.0f %% · abandon %s" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non"])
+		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d, murets %d, bornes %d, congères %d) · percutés %d · dégâts %.0f %% · abandon %s" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], nb[5], nb[6], nb[7], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non"])
 	var tps := ", ".join(p.lapTimes.map(func(t): return "%.2f" % t))
 	var e := 0.0
 	for x in entree: e += x
@@ -133,13 +133,16 @@ func _init() -> void:
 static func pilote(p: Voiture, vise: float) -> bool:
 	var piste := p.track
 	var vp := Piste.hypot(maxf(0, p.v), p.vl)       # la vitesse sur la trajectoire, la voiture en travers ou pas
-	var frein := p.cls.brake * Rallye.GRIP * 0.85
+	# le sol (Piste.adherence) : il tient moins sur la neige, la glace ; le frein aussi
+	var a0 := piste.adherenceAt(p.s)
+	var frein := p.cls.brake * Rallye.GRIP * 0.85 * a0
 	var permis := INF
 	var d := 0.0
 	while d < vp * vp / (2 * frein) + 30:
 		var kk := absf(piste.lineCurv(p.s + d, 0))
+		var ad := piste.adherenceAt(p.s + d)
 		if kk > 1e-4:
-			var vc := sqrt(vise * p.gripAt(vp) / kk)
-			permis = minf(permis, sqrt(vc * vc + 2 * frein * d))
+			var vc := sqrt(vise * p.gripAt(vp) * ad / kk)
+			permis = minf(permis, sqrt(vc * vc + 2 * frein * minf(1.0, ad / a0) * d))
 		d += 2
 	return vp < permis - 0.3

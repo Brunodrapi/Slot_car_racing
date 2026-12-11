@@ -16,6 +16,18 @@
 # Le trait est lissé (un croquis tremble), sa courbure bornée, puis la route est posée dessus : sa
 # largeur varie un peu, la trajectoire idéale est celle de courbure minimale (comme js/track.js,
 # _minCurvature), les deux autres lignes s'en écartent d'une part de la place.
+#
+# PLUSIEURS SPÉCIALES, PLUSIEURS ENVIRONNEMENTS (Bruno : « Il faut maintenant créer plusieurs spéciales avec
+# plusieurs environnement notamment monte Carlo avec la spécial qui finie [sur] la glace avec moins
+# d'adhérence. Pareil des spéciales dans la neige très glissantes ») : le fichier d'une spéciale peut aussi
+#   - tracer la route « à la tortue » (tortue) plutôt qu'au croquis : ["D", longueur] une ligne droite,
+#     ["V", rayon, degrés] un virage (positif : à droite à l'écran), en mètres ; le départ, l'arrivée, les
+#     intermédiaires et les surfaces se donnent alors en mètres depuis le début du tracé (*_m) ;
+#   - changer de surface en route (surfaces : [[où, "asphalte" | "terre" | "neige" | "glace"], …]) : la
+#     surface de chaque point est écrite (sol : 0 terre, 1 asphalte, 2 neige, 3 glace), l'adhérence qui va
+#     avec est celle de Rallye.ADHERENCES ;
+#   - choisir son décor (decor : "foret", "montagne", "neige"), sa largeur (demi), son lissage (lisse) et ce
+#     qui reste de route après l'arrivée (apres).
 import json, math, os, sys
 import numpy as np
 
@@ -35,8 +47,39 @@ FORET_MAX = 110.0    # et s'étend au plus jusqu'à tant du centre de la route
 COUTURE = 1.5        # chaque pan de forêt déborde d'autant sur son voisin : pas de fente d'herbe entre eux
 
 
+SOLS = {'terre': 0, 'asphalte': 1, 'neige': 2, 'glace': 3}
+
+
+def tortue(ops, pas=0.5):
+    """Le tracé à la tortue : ["D", l] tout droit, ["V", rayon, degrés] un virage (positif : à droite à
+    l'écran, y vers le bas). Rend les points et la distance parcourue jusqu'à chacun."""
+    x, y, th = 0.0, 0.0, 0.0
+    pts, cum = [(x, y)], [0.0]
+    for op in ops:
+        if op[0] == 'D':
+            l, dth = float(op[1]), 0.0
+        else:
+            a = math.radians(float(op[2]))
+            l, dth = float(op[1]) * abs(a), a
+        n = max(1, int(math.ceil(l / pas)))
+        for _ in range(n):
+            th += dth / n / 2
+            x += math.cos(th) * l / n; y += math.sin(th) * l / n
+            th += dth / n / 2
+            pts.append((x, y)); cum.append(cum[-1] + l / n)
+    return np.array(pts), np.array(cum)
+
+
 def lit():
+    """Le tracé (en mètres) et ses marques (départ, arrivée, intermédiaires, surfaces), en points du tracé."""
     d = json.load(open(os.path.join(ICI, 'speciales', ID + '.json'), encoding='utf-8'))
+    if 'tortue' in d:
+        pts, cum = tortue(d['tortue'])
+        au = lambda m: [float(np.interp(m, cum, pts[:, 0])), float(np.interp(m, cum, pts[:, 1]))]
+        d['depart'] = au(d['depart_m']); d['arrivee'] = au(d['arrivee_m'])
+        d['intermediaires'] = [au(m) for m in d.get('intermediaires_m', [])]
+        d['surfaces'] = [[au(m), sol] for m, sol in d.get('surfaces', [])]
+        return d, 1.0, pts
     e = float(d['echelle'])
     pts = np.array(d['trace'], float) * e
     return d, e, pts
@@ -164,10 +207,13 @@ def lisiere(xs, ys, nx, ny, E):
 
 
 def main():
+    global DEMI, APRES
     d, e, brut = lit()
+    DEMI = float(d.get('demi', DEMI))
+    APRES = float(d.get('apres', APRES))
     # le trait, au mètre, lissé ; puis la courbure bornée par des lissages locaux
     p, _ = reechantillonne(brut, 1.0)
-    p = gauss(p, LISSE)
+    p = gauss(p, float(d.get('lisse', LISSE)))
     for _ in range(40):
         p, _ = reechantillonne(p, 1.0)
         th, k = cap_courbure(p)
@@ -196,6 +242,10 @@ def main():
     proche = lambda m: int(np.argmin(np.hypot(xs - m[0] * e, ys - m[1] * e)))
     iDep, iArr = proche(d['depart']), proche(d['arrivee'])
     inters = sorted(proche(m) for m in d['intermediaires'])
+    # la surface de chaque point : celle de la dernière marque passée (de la terre sans marque)
+    sol = np.zeros(N)
+    for m, nom in sorted(((proche(m), nom) for m, nom in d.get('surfaces', [])), key=lambda q: q[0]):
+        sol[m:] = SOLS[nom]
     # la route : un peu plus large par endroits
     hw = DEMI + DEMI_VAR * bruit(N, 120, 3)
     hwL = hw + 0.15 * bruit(N, 60, 4)
@@ -236,6 +286,7 @@ def main():
     pose('stands', [])
     for c in ['L', 'R']:
         pose('foret_E_' + c, foret['E_' + c]); pose('foret_G_' + c, foret['G_' + c])
+    pose('sol', sol)
     BF = ['ax', 'ay', 'bx', 'by', 'tx', 'ty', 'nx', 'ny', 'len', 'half', 's', 'side', 'level']
     meta = {
         'id': ID, 'nom': d['nom'], 'pays': '', 'drapeau': '', 'theme': 'forest', 'tours': 1, 'asphalte': False,
@@ -243,6 +294,7 @@ def main():
         'bornes': {'minX': float(xs.min()), 'minY': float(ys.min()), 'maxX': float(xs.max()), 'maxY': float(ys.max())},
         'index': index, 'projecteurs': [], 'tunnels': [],
         'ouverte': True, 'depart': float(iDep), 'arrivee': float(iArr), 'intermediaires': [float(i) for i in inters],
+        'decor': d.get('decor', 'foret'), 'lieu': d.get('lieu', ''),
     }
     os.makedirs(SORTIE, exist_ok=True)
     open(os.path.join(SORTIE, ID + '.bin'), 'wb').write(b''.join(morceaux))
@@ -250,6 +302,8 @@ def main():
     ak = np.abs(k)
     print(f'{ID} : {N} points, départ à {iDep} m, arrivée à {iArr} m (spéciale de {iArr - iDep} m), intermédiaires {inters}')
     print(f'  courbure max {ak.max():.3f} (rayon {1 / ak.max():.1f} m), {np.sum(ak > 0.05)} m sous 20 m de rayon')
+    noms = {v: k for k, v in SOLS.items()}
+    print('  surfaces : ' + ', '.join(f'{noms[int(c)]} {np.sum(sol[iDep:iArr] == c):.0f} m' for c in sorted(set(sol[iDep:iArr]))))
     print(f'  forêt : présente sur {np.mean(foret["G_L"] > foret["E_L"] + 2) * 100:.0f} % à gauche, {np.mean(foret["G_R"] > foret["E_R"] + 2) * 100:.0f} % à droite')
 
 

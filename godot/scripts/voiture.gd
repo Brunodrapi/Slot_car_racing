@@ -533,7 +533,7 @@ func _objetContact(raceTime: float) -> bool:
 	x += hnx * (hit[2] + .035)
 	y += hny * (hit[2] + .035)
 	if not engineStopped and -vx * hnx - vy * hny > 1.0: objetsTouches += 1
-	_choc(hnx, hny, vx, vy, false, O.matiere(int(hit[3])), raceTime)
+	_choc(hnx, hny, vx, vy, O.mou(int(hit[3])), O.matiere(int(hit[3])), raceTime)
 	return true
 
 
@@ -680,7 +680,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 		return
 	var surface := 0.42 if loose else (KERB_ADHERENCE if surKerb else 1.0)
 	# sur la terre, la route entière (vibreurs recouverts) ; hors de la route, l'adhérence d'un circuit
-	if terre: surface = Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else 1.0
+	if terre: surface = Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else T.adherenceAt(s)
 	var L := c.length * 0.6
 	var a := L / 2
 	var b := L / 2
@@ -776,7 +776,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 		acc = accReel * (maxf(0.3, 1 - PHYS_circle * u * u) if loose else 1.0)
 	else:
 		# sur la terre, le frein ne tient pas plus que le sol (Rallye.GRIP) : on glisse plus loin
-		acc = -(1.5 + c.brake * brakeFrac * (Rallye.GRIP if terre else 1.0)) * (1 - PHYS_circle * u * u) * (1.0 if v > 1 else maxf(0, v))
+		acc = -(1.5 + c.brake * brakeFrac * (Rallye.GRIP * T.adherenceAt(s) if terre else 1.0)) * (1 - PHYS_circle * u * u) * (1.0 if v > 1 else maxf(0, v))
 	var latDrag := 0.0
 	if loose:
 		var sp := Piste.hypot(v, vl)
@@ -862,8 +862,10 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var b := c.length * 0.3
 	var dn := c.length * Rallye.NEZ            # du centre à la pointe
 	var kk := pow(0.28 * c.length, 2) * (5 / c.laneK)
-	# hors de la route, dans l'herbe
-	var surface := Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else 1.0
+	# hors de la route, dans l'herbe ; sur la route, son sol (Piste.adherence : la terre, l'asphalte, la neige,
+	# la glace), qui tient aussi le frein
+	var adhSol := 1.0 if loose else T.adherenceAt(s)
+	var surface := Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else adhSol
 	var gTot := gripAt(Piste.hypot(v, vl)) * surface    # l'appui vient de la vitesse, en travers ou pas
 	if decroche > 0: decroche += dt
 	# coincée contre un mur ou un arbre, gaz ouverts : au bout de Rallye.BLOQUE_T, le commissaire la remet sur la route
@@ -953,7 +955,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var accDem := gaz * c.accel * c.driveFactor(up) * dmg * maxf(0, 1 - pow(up / vmax, 2.5)) if gaz != 0.0 else 0.0
 	var gF := gTot * 0.5 * (1 + Rallye.TRANSFERT * brakeFrac)
 	var gR := gTot * 0.5 * (1 - Rallye.TRANSFERT * brakeFrac)
-	var frein := (1.5 + c.brake * Rallye.GRIP * brakeFrac) if gaz == 0.0 else 0.0
+	var frein := (1.5 + c.brake * Rallye.GRIP * adhSol * brakeFrac) if gaz == 0.0 else 0.0
 	var frR := frein * Rallye.FREIN_ARR
 	var frF := frein - frR
 	# les roues arrière : ce qu'elles transmettent en long (poussée, frein) et ce qu'elles tiennent de côté se
