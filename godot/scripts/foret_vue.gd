@@ -6,7 +6,8 @@
 ##     serrées. La rangée d'arbres de la lisière (ObjetsRallye) passe par-dessus la couture.
 ## Selon le décor de la spéciale (Piste.decor, DECORS) : « foret », l'automne des Ardennes (les couleurs de
 ## Stand de frites, js/tracks.js) ; « montagne », l'herbe sèche d'un col en hiver, des plaques de neige, les
-## pins et les mélèzes nus, poudrés de blanc ; « neige », tout blanc, les sapins chargés de neige.
+## pins et les mélèzes nus, poudrés de blanc ; « neige », tout blanc, les sapins chargés de neige. Et celui de
+## chaque rallye (outils/rallyes) : la savane du Kenya, le maquis de Sardaigne, les eucalyptus du Portugal…
 class_name ForetVue
 extends Node2D
 
@@ -29,6 +30,76 @@ const DECORS := {
 		cimes = [["#264030", "#3a5a40"], ["#2E4B33", "#46664A"], ["#31503a", "#4d7050"], ["#6e6550", "#958b6e"], ["#264030", "#3a5a40"]], poudre = 0.45 },
 	"neige": { sol = [Color("#dde5ec"), Color("#f7fafc")], plaques = 0.0, sousBois = Color("#b3c1cd"),
 		cimes = [["#1f3a2a", "#f1f5f8"], ["#26422f", "#e6edf3"], ["#1b3124", "#f7f9fb"], ["#2b4734", "#dfe8ef"]], poudre = 1.0 },
+	# LES RALLYES (outils/rallyes) : chacun son pays. En plus : des touffes semées sur le sol (combien sur la
+	# texture, leurs couleurs, leur rayon en pixels), la couleur des feuillus du bord (ObjetsVue : sombre →
+	# reflet), leur forme (« acacia » : plate et large ; « olivier » : en bouquets argentés), des buissons, des
+	# rochers. La terre de la route : TerreVue.TERRES
+	# la Norvège en été : la mousse, les épicéas, les pins, des bouleaux
+	"norvege": { sol = [Color("#4f6b3f"), Color("#6b8a52")], plaques = 0.0, sousBois = Color("#24301e"), poudre = 0.0,
+		cimes = [["#1f3a28", "#2f5236"], ["#2d4a2c", "#4a6b3c"], ["#5f8a3a", "#8fb35a"], ["#24402c", "#36593b"], ["#1f3a28", "#2f5236"]],
+		feuillu = ["#3f6a2c", "#5a8a3c", "#7aa850", "#9cc56a"], pierre = ["#5d5f5c", "#86888a", "#acaeae"] },
+	# le Kenya : la savane d'herbe sèche, des acacias, des buissons épineux, la latérite rouge
+	"savane": { sol = [Color("#a08a4e"), Color("#c2a96a")], plaques = 0.0, sousBois = Color("#4a4a2a"), poudre = 0.0,
+		cimes = [["#4a5a2a", "#7a8c45"]], touffes = [70, "#6b6a36", "#86844a", 2.0, 4.5],
+		feuillu = ["#4d5a28", "#617034", "#7a8a42", "#97a656"], forme = "acacia",
+		buisson = ["#5a5e2c", "#737a3a", "#8e9550"], pierre = ["#6e5444", "#94765f", "#b8987c"] },
+	# le Portugal : les eucalyptus bleutés, quelques pins, l'herbe sèche
+	"eucalyptus": { sol = [Color("#6a7046"), Color("#8a8a5a")], plaques = 0.0, sousBois = Color("#30372a"), poudre = 0.0,
+		cimes = [["#4f6a55", "#7f9c84"], ["#5a7458", "#8aa68a"], ["#2f4a2e", "#4b6b43"], ["#62775a", "#97ac8c"], ["#4f6a55", "#7f9c84"]],
+		feuillu = ["#435c4a", "#5a765e", "#7a9680", "#9ab39e"], buisson = ["#4a5a36", "#5f7244", "#7a8c58"] },
+	# la Sardaigne : le maquis serré, les chênes-lièges, le granit, les murets de pierres sèches
+	"maquis": { sol = [Color("#7a7a4c"), Color("#9c9864")], plaques = 0.0, sousBois = Color("#2f3a24"), poudre = 0.0,
+		cimes = [["#33452a", "#52683a"]], touffes = [260, "#3f4f2c", "#56683a", 2.0, 5.0],
+		feuillu = ["#2f4a28", "#40602f", "#577a3e", "#6a8f4a"], buisson = ["#34482a", "#4a6236", "#647c48"],
+		pierre = ["#7d756d", "#a59c92", "#cbc2b6"] },
+	# la Pologne : les champs, les pins, des bouleaux
+	"plaine": { sol = [Color("#7c9a4a"), Color("#9fb862")], plaques = 0.0, sousBois = Color("#2a3a22"), poudre = 0.0,
+		cimes = [["#2a4a2e", "#3f6a3c"], ["#34553a", "#4d7a4a"], ["#6a9440", "#98c060"], ["#2a4a2e", "#3f6a3c"]],
+		feuillu = ["#3c6a2a", "#548a38", "#74aa4c", "#98c866"] },
+	# la Lettonie : la pinède sur le sable, la bruyère
+	"pinede": { sol = [Color("#5d6e3e"), Color("#7d8c52")], plaques = 0.0, sousBois = Color("#283322"), poudre = 0.0,
+		cimes = [["#2b472c", "#46683f"], ["#31512f", "#557a45"], ["#25402a", "#3c5f3a"], ["#63893d", "#91b55c"]],
+		feuillu = ["#3f6a2c", "#5a8a3c", "#7aa850", "#9cc56a"] },
+	# la Finlande : les épicéas, les pins, les bouleaux, la mousse, le granit
+	"finlande": { sol = [Color("#4d6a3c"), Color("#6c8a4e")], plaques = 0.0, sousBois = Color("#22301e"), poudre = 0.0,
+		cimes = [["#1e3a26", "#2f5434"], ["#2a472b", "#466a3f"], ["#5a8a3a", "#8ab858"], ["#203d29", "#335a38"]],
+		feuillu = ["#4a7a2e", "#64963e", "#86b456", "#a8cf72"], pierre = ["#6a6563", "#928c88", "#bab3ad"] },
+	# la Grèce : l'herbe brûlée, les oliviers argentés, le calcaire blanc, les murets
+	"grece": { sol = [Color("#9c8f5e"), Color("#bcae7a")], plaques = 0.0, sousBois = Color("#4a4a30"), poudre = 0.0,
+		cimes = [["#5a6a4a", "#93a38a"]], touffes = [140, "#6e7048", "#8a8c5c", 1.6, 3.6],
+		feuillu = ["#56664a", "#71836a", "#93a38a", "#b3c0aa"], forme = "olivier",
+		buisson = ["#5c6440", "#757e52", "#929a6a"], pierre = ["#8e8a80", "#bdb8ac", "#e2ded4"] },
+	# le Chili : les plantations de pins et d'eucalyptus sur les collines, la terre brune
+	"chili": { sol = [Color("#5f7440"), Color("#7f9452")], plaques = 0.0, sousBois = Color("#263020"), poudre = 0.0,
+		cimes = [["#2a442c", "#3f6340"], ["#53705a", "#82a088"], ["#33502f", "#4f7442"], ["#2a442c", "#3f6340"]],
+		feuillu = ["#435c4a", "#5a765e", "#7a9680", "#9ab39e"] },
+	# l'Europe centrale : les prés, les forêts de hêtres et d'épicéas, les villages
+	"centrale": { sol = [Color("#6a8c48"), Color("#8aac5e")], plaques = 0.0, sousBois = Color("#26361f"), poudre = 0.0,
+		cimes = [["#3d6a30", "#609448"], ["#4a7a38", "#74a456"], ["#2a4a30", "#3f6a42"], ["#557f36", "#80aa52"]],
+		feuillu = ["#2f5a28", "#447a34", "#62994a", "#82b660"] },
+	# le Japon : la forêt serrée de cèdres et de cyprès, quelques feuillus, la mousse
+	"japon": { sol = [Color("#3f5a34"), Color("#57744a")], plaques = 0.0, sousBois = Color("#1d2a1b"), poudre = 0.0,
+		cimes = [["#1d3a26", "#2d5434"], ["#24442a", "#3a6340"], ["#3c6a30", "#5f9248"], ["#1d3a26", "#2d5434"], ["#5f8a3c", "#8ab35a"]],
+		feuillu = ["#2f5a2a", "#427a36", "#5f964a", "#7eb262"] },
+	# la Corse : le maquis, le granit rose, les murets, des chênes verts
+	"corse": { sol = [Color("#6f7448"), Color("#8d9060")], plaques = 0.0, sousBois = Color("#2c3622"), poudre = 0.0,
+		cimes = [["#33452a", "#52683a"]], touffes = [240, "#3c4a2a", "#52633a", 2.0, 5.0],
+		feuillu = ["#2c4426", "#3c5a30", "#52723f", "#688a4e"], buisson = ["#34482a", "#4a6236", "#647c48"],
+		pierre = ["#7a6c66", "#a8968c", "#cdbcb0"] },
+	# le Mexique : les hauts plateaux secs, l'ocre, les cactus, les agaves, des chênes rabougris
+	"mexique": { sol = [Color("#9a8a5a"), Color("#b8a472")], plaques = 0.0, sousBois = Color("#4a4030"), poudre = 0.0,
+		cimes = [["#4a5a30", "#7a8c50"]], touffes = [90, "#6a6a3a", "#82824a", 1.6, 3.8],
+		feuillu = ["#4a5a30", "#5f7240", "#7a8c50", "#93a460"], buisson = ["#5a5f32", "#727a40", "#8c9554"],
+		pierre = ["#5e5248", "#857868", "#a89a88"] },
+	# Sumatra : la jungle serrée, les palmiers, la latérite rouge
+	"jungle": { sol = [Color("#3e6a34"), Color("#578a44")], plaques = 0.0, sousBois = Color("#1c2e18"), poudre = 0.0,
+		cimes = [["#2a5a2a", "#4a8a3a"], ["#336a2e", "#5a9a42"], ["#244a24", "#3c7034"], ["#4a7a2a", "#7ab040"]],
+		feuillu = ["#24552a", "#357436", "#4e9446", "#6cb25a"], buisson = ["#2a5a28", "#3c7a34", "#5a9a48"] },
+	# la Croatie : les collines vertes, les chênes, le calcaire, les murets
+	"croatie": { sol = [Color("#5e7a44"), Color("#7d9a58")], plaques = 0.0, sousBois = Color("#26341f"), poudre = 0.0,
+		cimes = [["#3f6a32", "#64924a"], ["#4c7a38", "#78a554"], ["#35582c", "#557a40"], ["#5a7d3a", "#86ad5a"], ["#2a4a30", "#3f6a42"]],
+		feuillu = ["#355e2a", "#4a7a36", "#68994a", "#88b462"], buisson = ["#3a5a2c", "#4f7238", "#6a8c4c"],
+		pierre = ["#8a8780", "#b1ada3", "#d2cec4"] },
 }
 const NEIGE_SOL := Color("#eef2f5")
 
@@ -58,6 +129,10 @@ func _init(piste: Piste) -> void:
 	for k in [0, 1, 2, 0, 2, 3]: sol.add_index(k)
 	var img: Image = TerreVue._texture(d.sol[0], d.sol[1], 0.0)
 	if float(d.plaques) > 0: _plaques(img, float(d.plaques))
+	if d.has("touffes"):
+		# (en plus fin : des touffes de quelques pixels seraient des carrés)
+		img.resize(512, 512, Image.INTERPOLATE_BILINEAR)
+		_touffes(img, d.touffes, d.sol[0])
 	_ajoute(sol.commit(), ImageTexture.create_from_image(img))
 	if piste.foret.is_empty(): return
 	var sousBois: Color = d.sousBois
@@ -110,6 +185,24 @@ static func _plaques(img: Image, part: float) -> void:
 			var v := t.get_pixel(x, y).r
 			var f := clampf((v - seuil) / 0.1, 0, 1)
 			if f > 0: img.set_pixel(x, y, img.get_pixel(x, y).lerp(NEIGE_SOL, f * 0.95))
+	img.generate_mipmaps()
+
+
+## Des touffes semées sur le sol (le maquis, la savane) : [combien, sombre, clair, rayon min, max en pixels
+## d'une texture de 256]
+## — chacune son ombre, son cœur sombre et sa lumière en haut à gauche.
+static func _touffes(img: Image, t: Array, sol: Color) -> void:
+	var h := RandomNumberGenerator.new()
+	h.seed = 29
+	var T := float(img.get_width())
+	var e := T / 256.0
+	var ombre := sol.darkened(0.3)
+	var pts := []
+	for k in int(t[0]): pts.append([Vector2(h.randf() * T, h.randf() * T), (t[3] + (t[4] - t[3]) * h.randf()) * e])
+	for m in pts: _disque(img, m[0] + Vector2(0.4, 0.5) * m[1], m[1], ombre)
+	for m in pts:
+		_disque(img, m[0], m[1], Color(t[1]))
+		_disque(img, m[0] - Vector2(0.3, 0.35) * m[1], m[1] * 0.55, Color(t[2]))
 	img.generate_mipmaps()
 
 

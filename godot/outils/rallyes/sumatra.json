@@ -1,0 +1,51 @@
+{
+ "id": "sumatra",
+ "nom": "Sumatra",
+ "pays": "Indonésie",
+ "decor": "jungle",
+ "surface": "terre",
+ "carte": "1C8J6aoAjAAxhYbN4PHJlS2HgYvKTNd8",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Kebun Raya Solok",
+   "ligne": "Kebun Raya Solok / Batukangkung",
+   "km": 9.06
+  },
+  {
+   "n": 2,
+   "nom": "Abai",
+   "ligne": "Abai",
+   "km": 5.51
+  },
+  {
+   "n": 3,
+   "nom": "Moearaikoer",
+   "ligne": "Moearaikoer",
+   "km": 7.11
+  },
+  {
+   "n": 4,
+   "nom": "Bidaralam",
+   "ligne": "Bidaralam / Loeboekmalaka",
+   "km": 8.14
+  },
+  {
+   "n": 5,
+   "nom": "Gunung Tujuh",
+   "ligne": "Gunung Tujuh",
+   "km": 9.46
+  }
+ ],
+ "ordre": 17,
+ "nom_en": "Sumatra",
+ "pays_en": "Indonesia",
+ "demi": 3.6,
+ "sauts_km": 0.1,
+ "lisiere": [
+  3.0,
+  8.0
+ ],
+ "lieu": "Kerinci : la terre rouge, la jungle, les théiers",
+ "lieu_en": "Kerinci: red dirt, jungle, tea gardens"
+}

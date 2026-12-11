@@ -1,0 +1,53 @@
+{
+ "id": "chili",
+ "nom": "Chili",
+ "pays": "Chili",
+ "decor": "chili",
+ "surface": "terre",
+ "carte": "1n6hNKPnHiU5jYwzVr4mUpfoblBXbG5Q",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Rere",
+   "ligne": "Rere / El Poñen",
+   "km": 10.87
+  },
+  {
+   "n": 2,
+   "nom": "Laja",
+   "ligne": "Laja",
+   "km": 8.19
+  },
+  {
+   "n": 3,
+   "nom": "Yumbel",
+   "ligne": "Yumbel",
+   "km": 8.2
+  },
+  {
+   "n": 4,
+   "nom": "Río Claro",
+   "ligne": "Río Claro",
+   "km": 8.82
+  },
+  {
+   "n": 5,
+   "nom": "Hualqui",
+   "ligne": "Hualqui",
+   "km": 8.69
+  },
+  {
+   "n": 6,
+   "nom": "Chivilingo",
+   "ligne": "Chivilingo",
+   "km": 8.88
+  }
+ ],
+ "ordre": 13,
+ "nom_en": "Chile",
+ "pays_en": "Chile",
+ "demi": 3.8,
+ "sauts_km": 0.2,
+ "lieu": "Le Biobío : la terre, les pins, les eucalyptus",
+ "lieu_en": "Biobío: gravel, pines and eucalyptus"
+}

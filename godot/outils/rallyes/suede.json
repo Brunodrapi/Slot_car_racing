@@ -1,0 +1,53 @@
+{
+ "id": "suede",
+ "nom": "Suède",
+ "pays": "Suède",
+ "decor": "neige",
+ "surface": "neige",
+ "carte": "1pvb6l2BRHJGJiCZtw5-eXHqoRNjW0sU",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Åslia",
+   "ligne": "Åslia / Knapptjernet",
+   "km": 10.64
+  },
+  {
+   "n": 2,
+   "nom": "Älgsjön",
+   "ligne": "Älgsjön / Ekshärad",
+   "km": 3.89
+  },
+  {
+   "n": 3,
+   "nom": "Stora Jangen",
+   "ligne": "Stora Jangen / Sunne",
+   "km": 5.01
+  },
+  {
+   "n": 4,
+   "nom": "Umeå",
+   "ligne": "Umeå / Sandbacka",
+   "km": 10.97
+  },
+  {
+   "n": 5,
+   "nom": "Ersmark",
+   "ligne": "Ersmark / Ersboda",
+   "km": 10.28
+  },
+  {
+   "n": 6,
+   "nom": "Umeå Sprint",
+   "ligne": "Umeå Sprint / Haga",
+   "km": 5.38
+  }
+ ],
+ "ordre": 2,
+ "nom_en": "Sweden",
+ "pays_en": "Sweden",
+ "demi": 3.8,
+ "sauts_km": 0.15,
+ "lieu": "Le Värmland et Umeå : la neige, les congères, les sapins",
+ "lieu_en": "Värmland and Umeå: snow, snowbanks, fir trees"
+}

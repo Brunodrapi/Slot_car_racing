@@ -136,7 +136,7 @@ func _draw() -> void:
 	var lh := lw * logo.get_height() / logo.get_width()
 	draw_texture_rect(logo, Rect2(r.end.x - 12 - lw, r.position.y + 32 - lh / 2, lw, lh), false)
 	# (le rallye : le nom de la spéciale, dans la langue du jeu)
-	var nomPiste := Textes.t("stage_" + Rallye.speciale(App.reglages)) if App.reglages.mode == "rally" else str(course.track.nom).to_upper()
+	var nomPiste := Rallye.nomSpeciale(Rallye.speciale(App.reglages)) if App.reglages.mode == "rally" else str(course.track.nom).to_upper()
 	Style.texte(self, nomPiste, r.position + Vector2(90, 46), 22, Style.PAPIER, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 104 - lw - 16)
 	if course.dureeSession > 0:
 		draw_rect(Rect2(r.position.x + 74, r.position.y + 8, r.size.x * 0.54, 54), Style.NUIT_PLEINE)

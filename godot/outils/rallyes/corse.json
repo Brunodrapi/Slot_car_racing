@@ -1,0 +1,47 @@
+{
+ "id": "corse",
+ "nom": "Corse",
+ "pays": "France",
+ "decor": "corse",
+ "surface": "asphalte",
+ "carte": "1Vzsz-BgKPNx8nstzbfj8mzCNQOazvT8",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Serra di Cuzzioli",
+   "ligne": "Serra di Cuzzioli",
+   "km": 7.68
+  },
+  {
+   "n": 2,
+   "nom": "Maririe",
+   "ligne": "Maririe / Poggiola",
+   "km": 8.49
+  },
+  {
+   "n": 3,
+   "nom": "Monte Alloradu",
+   "ligne": "Monte Alloradu",
+   "km": 10.65
+  },
+  {
+   "n": 4,
+   "nom": "Ravin de Finelio",
+   "ligne": "Ravin de Finelio",
+   "km": 9.47
+  },
+  {
+   "n": 5,
+   "nom": "Cabanella",
+   "ligne": "Cabanella / Moltifao",
+   "km": 11.66
+  }
+ ],
+ "ordre": 16,
+ "nom_en": "Corsica",
+ "pays_en": "France",
+ "demi": 3.2,
+ "foret": false,
+ "lieu": "La Haute-Corse : l'asphalte, les virages sans fin, le maquis",
+ "lieu_en": "Upper Corsica: tarmac, endless corners, scrubland"
+}

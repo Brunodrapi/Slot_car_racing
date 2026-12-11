@@ -1,0 +1,42 @@
+{
+ "id": "pologne",
+ "nom": "Pologne",
+ "pays": "Pologne",
+ "decor": "plaine",
+ "surface": "terre",
+ "carte": "1cUmeXkO0HFopFiHjXe33EoP0WlY5GxI",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Gajrowskie",
+   "ligne": "Gajrowskie / Pietrasze",
+   "km": 9.96
+  },
+  {
+   "n": 2,
+   "nom": "Dybowo",
+   "ligne": "Dybowo / Chełchy",
+   "km": 8.63
+  },
+  {
+   "n": 3,
+   "nom": "Gmina Mragowo",
+   "ligne": "Gmina Mragowo / Czerwonki",
+   "km": 4.64
+  },
+  {
+   "n": 4,
+   "nom": "Kosewo",
+   "ligne": "Kosewo / Probark",
+   "km": 4.98
+  }
+ ],
+ "ordre": 9,
+ "nom_en": "Poland",
+ "pays_en": "Poland",
+ "demi": 3.8,
+ "sauts_km": 0.3,
+ "clairieres": 0.6,
+ "lieu": "La Mazurie : les lacs, les champs, les bosses",
+ "lieu_en": "Masuria: lakes, fields, crests"
+}

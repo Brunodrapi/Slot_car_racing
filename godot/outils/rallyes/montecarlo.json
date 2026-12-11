@@ -1,0 +1,54 @@
+{
+ "id": "montecarlo",
+ "nom": "Monte-Carlo",
+ "pays": "France",
+ "decor": "montagne",
+ "surface": "asphalte",
+ "carte": "16fdFAe8EVl_HjoTBDPWDb06wfSIcOPw",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "La Bollène-Vésubie - Col de Turini",
+   "ligne": "La Bollène-Vésubie - Col de Turini / Pra d'Alart",
+   "km": 12.01
+  },
+  {
+   "n": 2,
+   "nom": "La Maïris",
+   "ligne": "La Maïris / Baisse de Patronel",
+   "km": 6.66
+  },
+  {
+   "n": 3,
+   "nom": "Moissière",
+   "ligne": "Moissière / Ancelle",
+   "km": 8.32
+  },
+  {
+   "n": 4,
+   "nom": "Ravin de Coste Belle",
+   "ligne": "Ravin de Coste Belle / Les Borels",
+   "km": 8.85
+  },
+  {
+   "n": 5,
+   "nom": "Les Vénières",
+   "ligne": "Les Vénières / Parbiou",
+   "km": 7.18
+  },
+  {
+   "n": 6,
+   "nom": "Le Champ",
+   "ligne": "Le Champ / Pertus",
+   "km": 7.88
+  }
+ ],
+ "pente_max": 0.11,
+ "verglas": 1150,
+ "demi": 3.3,
+ "ordre": 1,
+ "nom_en": "Monte-Carlo",
+ "pays_en": "France",
+ "lieu": "Les Alpes du Sud : l'asphalte, les lacets, le verglas en haut des cols",
+ "lieu_en": "Southern Alps: tarmac, hairpins, black ice near the passes"
+}

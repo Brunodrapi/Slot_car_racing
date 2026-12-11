@@ -1,0 +1,47 @@
+{
+ "id": "norvege",
+ "nom": "Norvège",
+ "pays": "Norvège",
+ "decor": "norvege",
+ "surface": "terre",
+ "carte": "1tKKa7GbwMm-yQedS_0-3QMg1atswnG8",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Kottjønn",
+   "ligne": "Kottjønn",
+   "km": 7.48
+  },
+  {
+   "n": 2,
+   "nom": "Fordol",
+   "ligne": "Fordol",
+   "km": 6.37
+  },
+  {
+   "n": 3,
+   "nom": "Fyresdal",
+   "ligne": "Fyresdal",
+   "km": 5.61
+  },
+  {
+   "n": 4,
+   "nom": "Ljosdalstjønn",
+   "ligne": "Ljosdalstjønn / Dagtrolltjønn",
+   "km": 9.02
+  },
+  {
+   "n": 5,
+   "nom": "Tovslioytjorn",
+   "ligne": "Tovslioytjorn / Bergsøytjønn",
+   "km": 7.78
+  }
+ ],
+ "ordre": 3,
+ "nom_en": "Norway",
+ "pays_en": "Norway",
+ "demi": 3.4,
+ "sauts_km": 0.2,
+ "lieu": "Le Telemark : la terre, les lacs, les sapins",
+ "lieu_en": "Telemark: gravel, lakes, fir trees"
+}

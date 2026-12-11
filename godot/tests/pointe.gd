@@ -65,18 +65,20 @@ func _init() -> void:
 	var volH := 0.0
 	var volD := 0
 	var enLairAvant := false
-	for k in 120 * 60 * 8:
+	for k in 120 * 60 * 20:   # (20 minutes : les vraies spéciales font jusqu'à 17 km)
 		var gaz := 1.0 if pilote(p, vise) else 0.0
 		course.step(gaz)
 		if course.state == "finished": break
-		if course.state != "racing": continue
-		n += 1
+		# (après l'arrivée aussi, en allant au STOP : « après l'arrivée »)
+		var apres := " après l'arrivée" if course.state != "racing" else ""
 		if p.decroches > dAvant and trace:
-			print("  DÉCROCHE à s %.0f — avant : %s" % [p.s, etat])
+			print("  DÉCROCHE à s %.0f%s — avant : %s" % [p.s, apres, etat])
 		dAvant = p.decroches
 		if p.objetsTouches > oAvant and OS.get_environment("GRIP_OBJETS") != "":
-			print("  OBJET à s %.0f lat %+.1f : %.0f km/h, dégâts %.0f %%%s" % [p.s, p.lat, p.lastImpact * 3.6, p.damage * 100, " (calé)" if p.engineStopped else ""])
+			print("  OBJET à s %.0f%s lat %+.1f : %.0f km/h, dégâts %.0f %%%s" % [p.s, apres, p.lat, p.lastImpact * 3.6, p.damage * 100, " (calé)" if p.engineStopped else ""])
 		oAvant = p.objetsTouches
+		if course.state != "racing": continue
+		n += 1
 		etat = "v %.1f gaz %d dérive %+.1f° charge %.2f k %+.4f w %+.2f" % [p.v, gaz, rad_to_deg(p.derive), p.usage, piste.lineCurv(p.s, 0), p.w]
 		if gaz == 0.0: leve += course.dt
 		if p.freinMain: fm += course.dt
@@ -130,9 +132,9 @@ func _init() -> void:
 	if OS.get_environment("GRIP_SORTIES") != "": print("sorties dans l'herbe (s:durée) ", " ".join(sorties))
 	var O := piste.objets
 	if O != null:
-		var nb := [0, 0, 0, 0, 0, 0, 0, 0]
+		var nb := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 		for so in O.sorte: nb[so] += 1
-		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d, murets %d, bornes %d, congères %d) · percutés %d · dégâts %.0f %% · abandon %s" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], nb[5], nb[6], nb[7], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non"])
+		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d, murets %d, bornes %d, congères %d, buissons %d, cactus %d, palmiers %d) · percutés %d · dégâts %.0f %% · abandon %s" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], nb[5], nb[6], nb[7], nb[8], nb[9], nb[10], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non"])
 	var tps := ", ".join(p.lapTimes.map(func(t): return "%.2f" % t))
 	var e := 0.0
 	for x in entree: e += x

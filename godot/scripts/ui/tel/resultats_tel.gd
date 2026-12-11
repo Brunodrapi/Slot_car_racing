@@ -125,7 +125,7 @@ func _arrivee(b: VBoxContainer) -> void:
 	elif unChamp: sous = "%s · %s" % [circuit, Textes.t(course.phase)]
 	# le rallye : le nom de la spéciale (Monte-Carlo, la neige…), « rallye »
 	elif clm and not enLigne and App.reglages.mode == "rally":
-		sous = "%s · %s" % [Textes.t("stage_" + Rallye.speciale(App.reglages)), Textes.t("rally")]
+		sous = "%s · %s" % [Rallye.nomSpeciale(Rallye.speciale(App.reglages)), Textes.t("rally")]
 	elif clm and not enLigne: sous = "%s · %s" % [circuit, Textes.t("training" if course.entrainement else "timeTrial")]
 	elif not seance and p != null: sous = "%s · %s" % [circuit, Textes.t("finishPos", [course.positionOf(p), course.cars.size()])]
 	b.add_child(Tel.texte(sous, 15, Tel.ENCRE_DOUCE))

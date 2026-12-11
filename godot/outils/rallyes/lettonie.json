@@ -1,0 +1,41 @@
+{
+ "id": "lettonie",
+ "nom": "Lettonie",
+ "pays": "Lettonie",
+ "decor": "pinede",
+ "surface": "terre",
+ "carte": "19IUqgS1GyRNYCfY7SI5pXdMWTdynF08",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Mazilmāja",
+   "ligne": "Mazilmāja / Kirsīts",
+   "km": 8.81
+  },
+  {
+   "n": 2,
+   "nom": "Baznīka",
+   "ligne": "Baznīka / Stroķacs",
+   "km": 7.54
+  },
+  {
+   "n": 3,
+   "nom": "Kalvene",
+   "ligne": "Kalvene / Cērpi",
+   "km": 5.03
+  },
+  {
+   "n": 4,
+   "nom": "Krote",
+   "ligne": "Krote / Kalēti",
+   "km": 5.5
+  }
+ ],
+ "ordre": 10,
+ "nom_en": "Latvia",
+ "pays_en": "Latvia",
+ "demi": 3.8,
+ "sauts_km": 0.3,
+ "lieu": "La Courlande : le sable, les pins, les bosses",
+ "lieu_en": "Courland: sand, pines, crests"
+}

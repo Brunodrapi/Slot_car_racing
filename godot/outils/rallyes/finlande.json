@@ -1,0 +1,47 @@
+{
+ "id": "finlande",
+ "nom": "Finlande",
+ "pays": "Finlande",
+ "decor": "finlande",
+ "surface": "terre",
+ "carte": "1QYkgdwvtytfXI5HEKZI-2gqMribCYns",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Leustu",
+   "ligne": "Leustu / Lahdenkylä",
+   "km": 11.02
+  },
+  {
+   "n": 2,
+   "nom": "Saakoski",
+   "ligne": "Saakoski / Maahi",
+   "km": 4.94
+  },
+  {
+   "n": 3,
+   "nom": "Painaa",
+   "ligne": "Painaa / Peltola",
+   "km": 6.51
+  },
+  {
+   "n": 4,
+   "nom": "Honkanen",
+   "ligne": "Honkanen / Venkajärvi",
+   "km": 10.52
+  },
+  {
+   "n": 5,
+   "nom": "Vehmas",
+   "ligne": "Vehmas / Hatanpää",
+   "km": 12.57
+  }
+ ],
+ "ordre": 11,
+ "nom_en": "Finland",
+ "pays_en": "Finland",
+ "demi": 3.7,
+ "sauts_km": 0.6,
+ "lieu": "La Finlande des lacs : la terre rapide, les sauts, la forêt",
+ "lieu_en": "Finnish lakeland: fast gravel, jumps, forest"
+}

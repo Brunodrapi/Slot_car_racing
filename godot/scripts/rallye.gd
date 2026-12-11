@@ -29,11 +29,67 @@ const SPECIALE := "croquis"
 # Pareil des spéciales dans la neige très glissantes ») : on la choisit au menu (ChoixSpeciale), elle est
 # gardée dans App.reglages.speciale. Chacune a son décor (Piste.decor) et ses surfaces (Piste.sol).
 const SPECIALES := ["croquis", "montecarlo", "neige"]
+# LES RALLYES, SUR DE VRAIES ROUTES (Bruno : « tu peux me refaire les rally avec les différentes spéciales »
+# ; outils/rallyes.py) : chaque rallye et ses spéciales (« montecarlo-1 »…), dans donnees/rallyes.json, que
+# lit l'écran de choix (ChoixSpeciale : le rallye, puis la spéciale). Les trois premières spéciales du jeu
+# (SPECIALES) y forment un dernier groupe, « premieres ».
+const INDEX := "res://donnees/rallyes.json"
+static var _rallyes: Array = []
 
 ## La spéciale choisie au menu (App.reglages ; la première si rien, ou si elle n'existe plus).
 static func speciale(reglages: Dictionary) -> String:
 	var id := String(reglages.get("speciale", SPECIALE))
-	return id if id in SPECIALES else SPECIALE
+	return id if id in SPECIALES or not infoSpeciale(id).is_empty() else SPECIALE
+
+
+## Les rallyes, dans leur ordre (lus une fois) : { id, nom, nom_en, pays, pays_en, lieu, lieu_en, decor,
+## surface, speciales: [{ id, nom, km, sommet, denivele, trace, sols, inters, sauts, o }] }.
+static func rallyes() -> Array:
+	if _rallyes.is_empty() and FileAccess.file_exists(INDEX):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(INDEX))
+		if d is Dictionary: _rallyes = d.get("rallyes", [])
+	return _rallyes
+
+
+## Le rallye d'une spéciale ({} si elle n'est dans aucun).
+static func rallyeDe(id: String) -> Dictionary:
+	for r in rallyes():
+		for s in r.speciales:
+			if s.id == id: return r
+	return {}
+
+
+## Ce que l'index dit d'une spéciale ({} si elle n'y est pas).
+static func infoSpeciale(id: String) -> Dictionary:
+	for r in rallyes():
+		for s in r.speciales:
+			if s.id == id: return s
+	return {}
+
+
+## Le nom d'une spéciale : celui des premières dans la langue du jeu (Textes), sinon le vrai nom du lieu.
+static func nomSpeciale(id: String) -> String:
+	if id in SPECIALES: return Textes.t("stage_" + id)
+	var s := infoSpeciale(id)
+	return String(s.get("nom", id)).to_upper()
+
+
+## Le nom d'un rallye, dans la langue du jeu.
+static func nomRallye(r: Dictionary) -> String:
+	if r.get("id", "") == "premieres": return Textes.t("rallyFirst")
+	var en := Textes.langue() == "en"
+	return String(r.get("nom_en" if en and r.has("nom_en") else "nom", "")).to_upper()
+
+
+## Le pays d'un rallye et sa phrase (la route, le décor), dans la langue du jeu.
+static func paysRallye(r: Dictionary) -> String:
+	if r.get("id", "") == "premieres": return ""
+	return String(r.get("pays_en" if Textes.langue() == "en" and r.has("pays_en") else "pays", ""))
+
+
+static func lieuRallye(r: Dictionary) -> String:
+	if r.get("id", "") == "premieres": return Textes.t("rallyFirst_lieu")
+	return String(r.get("lieu_en" if Textes.langue() == "en" and r.has("lieu_en") else "lieu", ""))
 
 # LES SURFACES (Piste.sol) et leur adhérence, sur celle de la terre (celle que la voiture a déjà : GRIP) :
 # l'asphalte tient 1/GRIP fois plus (celle d'un circuit), la neige tassée bien moins, la glace presque rien.

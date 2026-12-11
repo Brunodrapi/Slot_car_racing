@@ -1,0 +1,42 @@
+{
+ "id": "kenya",
+ "nom": "Kenya",
+ "pays": "Kenya",
+ "decor": "savane",
+ "surface": "terre",
+ "carte": "1clYKg9WehNAcTh3XkfPZZK9tHk91w9k",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Sugunoi",
+   "ligne": "Sugunoi / Nakuru",
+   "km": 10.32
+  },
+  {
+   "n": 2,
+   "nom": "Kanyawa",
+   "ligne": "Kanyawa / Kanyawa - Nakura",
+   "km": 11.15
+  },
+  {
+   "n": 3,
+   "nom": "Moi North",
+   "ligne": "Moi North / Marula",
+   "km": 5.33
+  },
+  {
+   "n": 4,
+   "nom": "Wileli",
+   "ligne": "Wileli / Kingono",
+   "km": 4.81
+  }
+ ],
+ "ordre": 8,
+ "nom_en": "Kenya",
+ "pays_en": "Kenya",
+ "demi": 4.2,
+ "sauts_km": 0.1,
+ "foret": false,
+ "lieu": "La vallée du Rift : la terre rouge, la savane, les acacias",
+ "lieu_en": "The Rift Valley: red dirt, savannah, acacias"
+}

@@ -366,7 +366,8 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 	# (l'ancien rallye, au menu)
 	if nom == "paddock" and String(opts.get("mode", "")) in ["rally", "rallyold"]:
 		nom = "speciales" if String(opts.mode) == "rally" else "accueil"
-		opts = {}
+		# (au choix des spéciales : celles du rallye d'où l'on vient)
+		opts = { retour = true } if nom == "speciales" else {}
 	# pas de menu sans nom (js/ui.js, menu) : le menu est la porte par laquelle tout le monde repasse
 	if nom == "accueil" and not bool(reglages.get("nomChoisi", false)): nom = "nom"
 	ecranNom = nom
