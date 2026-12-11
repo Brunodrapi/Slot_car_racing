@@ -44,6 +44,10 @@ func _init() -> void:
 	var tVir := {}
 	var sAvant := -1.0
 	var trace := OS.get_environment("GRIP_TRACE") != ""
+	var faux := 0.0
+	var sortie := -1.0
+	var sortieS := 0.0
+	var sorties: Array = []
 	var n := 0
 	var dAvant := 0
 	var etat := ""
@@ -67,6 +71,9 @@ func _init() -> void:
 		if b > 45: t45 += course.dt
 		maxi = maxf(maxi, b)
 		if p.herbe: herbe += course.dt
+		if p.herbe and sortie < 0: sortie = course.time; sortieS = p.s
+		elif not p.herbe and sortie >= 0:
+			sorties.append("%.0f:%.1fs" % [sortieS, course.time - sortie]); sortie = -1.0
 		ecartMax = maxf(ecartMax, absf(p.ecartNez)) if p.decroche == 0 else ecartMax
 		for i in lents.size():
 			var vg: Dictionary = lents[i]
@@ -78,16 +85,23 @@ func _init() -> void:
 				auPlus[i] = maxf(auPlus.get(i, 0.0), rad_to_deg(p.derive) * vg.sens)
 		if trace and n % (int(OS.get_environment("GRIP_PAS")) if OS.get_environment("GRIP_PAS") != "" else 12) == 0 and p.lap == 0 and OS.get_environment("GRIP_TRACE") == "2":
 			print("  s %6.0f v %5.1f vl %+5.1f w %+5.2f km/h %4.0f gaz %d dérive %+5.1f° braq %+5.1f° charge %4.2f écart %+5.2f αF %+5.1f αR %+5.1f Ff %+5.1f Fr %+5.1f k %+.4f%s%s" % [p.s, p.v, p.vl, p.w, p.v * 3.6, gaz, rad_to_deg(p.derive), rad_to_deg(p.delta), p.usage, p.ecartNez, rad_to_deg(p.alphaF), rad_to_deg(p.alphaR), p.Ff, p.Fr, piste.lineCurv(p.s, 0), " DÉCROCHÉE" if p.decroche > 0 else "", " FREIN À MAIN" if p.freinMain else ""])
+		var vrai := piste.project(p.x, p.y, p.s, 200)
+		if absf(piste.diff(p.s, vrai[0])) > 4 or absf(vrai[2] - p.lat) > 1.5:
+			faux += course.dt
+			if OS.get_environment("GRIP_TRACE") == "3" and n % 12 == 0: print("  PERDUE : s %.0f lat %+.1f, en vrai s %.0f lat %+.1f" % [p.s, p.lat, vrai[0], vrai[2]])
+		if OS.get_environment("GRIP_TRACE") == "3" and n % 12 == 0 and (p.herbe or absf(p.ecartPointe) > 0.3 or p.decroche > 0 or p.glissePointe > 0):
+			print("  t %6.2f s %6.0f lat %+5.1f km/h %4.0f gaz %d dérive %+5.1f° herbe %d écartPointe %+5.2f glisse %4.2f décroche %4.2f usage %4.2f repris %d chocs %d man %+d calé %d cap %+4.0f°" % [course.time, p.s, p.lat, p.v * 3.6, gaz, rad_to_deg(p.derive), int(p.herbe), p.ecartPointe, p.glissePointe, p.decroche, p.usage, p.rejoined, p.barrierHits, int(p.manoeuvreSens) if p.manoeuvre else 0, int(p.engineStopped), rad_to_deg(Voiture.wrapAngle(p.th - piste.headingAt(p.s)))])
 		sAvant = p.s
 		if p.lap >= tours: break
+	if OS.get_environment("GRIP_SORTIES") != "": print("sorties dans l'herbe (s:durée) ", " ".join(sorties))
 	var tps := ", ".join(p.lapTimes.map(func(t): return "%.2f" % t))
 	var e := 0.0
 	for x in entree: e += x
 	var m := 0.0
 	for x in auPlus.values(): m += x
-	print("pointe %s · vise %.2f · tours %s s · dérive en virage %4.1f° (max %4.1f°) · >25° %5.1f s, >45° %4.1f s · épingles (%d) : %+4.1f° à l'entrée, %+4.1f° au plus fort · élargi %4.1f s (%.1f m au plus) · décrochages %d · chocs %d · herbe %4.1f s · pied levé %4.1f s · frein à main %d fois, %4.1f s · virages lents (1er tour) %s" % [
+	print("pointe %s · vise %.2f · tours %s s · dérive en virage %4.1f° (max %4.1f°) · >25° %5.1f s, >45° %4.1f s · épingles (%d) : %+4.1f° à l'entrée, %+4.1f° au plus fort · élargi %4.1f s (%.1f m au plus) · décrochages %d · chocs %d · herbe %4.1f s · position perdue %4.1f s · repris par le commissaire %d · pied levé %4.1f s · frein à main %d fois, %4.1f s · virages lents (1er tour) %s" % [
 		[Rallye.AIMANT, Rallye.TRACTION, Rallye.MOTEUR, Rallye.TRANSFERT, Rallye.FREIN_ARR, Rallye.TENUE, Rallye.NEZ, Rallye.RATTRAPE, Rallye.ANTICIP_P, Rallye.ANGLE, Rallye.ANGLE_G, Rallye.FM_PART, Rallye.FM_DUREE, Rallye.ANGLE_AVANCE, Rallye.ANGLE_MARGE], vise, tps,
-		derive / maxf(1e-3, virage), maxi, t25, t45, lents.size(), e / maxf(1, entree.size()), m / maxf(1, auPlus.size()), p.large, ecartMax, p.decroches, p.barrierHits, herbe, leve, fmN, fm, " ".join(tVir.keys().map(func(i): return "%.0f:%.2f" % [lents[i].debut, tVir[i]]))])
+		derive / maxf(1e-3, virage), maxi, t25, t45, lents.size(), e / maxf(1, entree.size()), m / maxf(1, auPlus.size()), p.large, ecartMax, p.decroches, p.barrierHits, herbe, faux, p.rejoined, leve, fmN, fm, " ".join(tVir.keys().map(func(i): return "%.0f:%.2f" % [lents[i].debut, tVir[i]]))])
 
 
 ## Le pilote : le gaz tant que la voiture est sous la vitesse qu'il croit tenable (vise fois l'adhérence)

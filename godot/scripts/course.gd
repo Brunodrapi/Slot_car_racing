@@ -344,7 +344,8 @@ func _simulate(gaz: float) -> void:
 		var lapBefore := car.lap
 		car.update(dt, thr, time)
 		if car.barrierHits > hitsBefore or (not wasOff and car.herbe):
-			evenements.append({ type = "crash", car = car })
+			# frotter un mur au pas (la voiture qu'on remet dans l'axe) n'est pas un choc : ni bruit, ni secousse
+			evenements.append({ type = "crash", car = car, doux = car.barrierHits > hitsBefore and car.lastImpact < 1.0 })
 		_comptePenalite(car)
 		_flagsInspect(car, ic)
 		if car.lap != lapBefore:

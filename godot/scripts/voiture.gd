@@ -279,6 +279,10 @@ var freinMain := false       # le pilote tire le frein à main (les roues arriè
 var freinMainFait := false   # … il l'a tiré pour ce virage
 var freinMainT := 0.0        # … depuis tant de secondes
 var decroches := 0           # combien de fois
+var glisseAvant := false     # la pointe glissait au pas d'avant (la ligne visée ne revient pas pendant ce temps)
+var manoeuvre := false       # décrochée en travers ou à l'envers : le pilote la remet dans l'axe, sur place
+var manoeuvreSens := 0.0     # … en marche arrière (-1) ou avant (1) ; il change de sens s'il touche un mur
+var bloqueT := 0.0           # coincée, gaz ouverts, depuis tant de secondes
 
 
 func _init(piste: Piste, modele: Modele, s0: float, lat0: float, h: Hasard = null) -> void:
@@ -794,6 +798,7 @@ func posePointe() -> void:
 	grillePointe = not is_nan(gridLat)
 	latPointe = _latLigne(s)
 	freinMain = false; freinMainFait = false; freinMainT = 0
+	glisseAvant = false; manoeuvre = false; bloqueT = 0
 
 
 func _latLigne(ss: float) -> float:
@@ -811,6 +816,18 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var surface := Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else 1.0
 	var gTot := gripAt(Piste.hypot(v, vl)) * surface    # l'appui vient de la vitesse, en travers ou pas
 	if decroche > 0: decroche += dt
+	# coincée contre un mur ou un arbre, gaz ouverts : au bout de Rallye.BLOQUE_T, le commissaire la remet sur la route
+	if thr > 0 and not engineStopped and is_nan(gridLat) and Piste.hypot(v, vl) < 1.0: bloqueT += dt
+	else: bloqueT = 0.0
+	if bloqueT > Rallye.BLOQUE_T:
+		place(s, Piste.clamp_(lat, -(T.hwRightAt(s) - c.width), T.hwLeftAt(s) - c.width), 0)
+		rejoined += 1
+		bloqueT = 0
+		_reprendPointe()
+		return
+	if manoeuvre:
+		_manoeuvre(dt, raceTime)
+		return
 	var libre := engineStopped or decroche > 0
 	var bx0 := x
 	var by0 := y
@@ -828,13 +845,19 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	if grille != grillePointe:
 		ecartPointe = latPointe - _latLigne(sN); ecartV = 0
 		grillePointe = grille
-	# l'écart gardé (le départ, la reprise après un décrochage) se résorbe en douceur, en roulant
-	if not libre and glissePointe == 0.0 and ecartPointe != 0.0:
-		var vise := -sgn(ecartPointe) * minf(absf(ecartPointe) / Rallye.RAPPEL, Rallye.RAPPEL_V * Piste.clamp_(sp / 8, 0, 1))
-		ecartV += Piste.clamp_(vise - ecartV, -Rallye.RAPPEL_A * dt, Rallye.RAPPEL_A * dt)
+	# l'écart gardé (le départ, la reprise après un décrochage) se résorbe en douceur, en roulant ; hors de la
+	# route, la ligne visée y revient de biais, et même au pas : la voiture ne reste pas dans l'herbe. Reprise en
+	# glissant de côté, la ligne visée part avec la pointe et freine son élan (Rallye.RAPPEL_FREIN).
+	if not libre and not glisseAvant and (ecartPointe != 0.0 or ecartV != 0.0):
+		var refLat := _latLigne(sN) + ecartPointe
+		var dehors := refLat > T.hwLeftAt(sN) or refLat < -T.hwRightAt(sN)
+		var vRet: float = maxf(Rallye.RAPPEL_HORS_MIN, Rallye.RAPPEL_HORS * sp) if dehors else Rallye.RAPPEL_V * Piste.clamp_(sp / 8, 0, 1)
+		var vise := -sgn(ecartPointe) * minf(absf(ecartPointe) / Rallye.RAPPEL, vRet)
+		var acc: float = Rallye.RAPPEL_FREIN * gTot if ecartV * ecartPointe > 0 else Rallye.RAPPEL_A
+		ecartV += Piste.clamp_(vise - ecartV, -acc * dt, acc * dt)
 		var avant := ecartPointe
 		ecartPointe += ecartV * dt
-		if sgn(ecartPointe) != sgn(avant): ecartPointe = 0; ecartV = 0
+		if avant != 0.0 and sgn(ecartPointe) != sgn(avant): ecartPointe = 0; ecartV = 0
 	else:
 		ecartV = 0
 	# la trajectoire que suit la pointe : sa direction, sa courbure, son côté (+lat)
@@ -935,8 +958,13 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var aF := 0.0
 	var FyF := 0.0
 	if libre:
-		# décrochée : les roues avant reviennent droites et font ce qu'elles peuvent
-		delta += Piste.clamp_(0.0 - delta, -6 * dt, 6 * dt)
+		# décrochée : le pilote braque vers la route, un peu plus loin devant (en marche avant), et les roues
+		# avant font ce qu'elles peuvent
+		var dV := 0.0
+		if not engineStopped and u > 1:
+			var P := T.pos2(s + maxf(8.0, sp * 0.8), 0.5 * Piste.clamp_(lat, -(T.hwRightAt(s) - c.width), T.hwLeftAt(s) - c.width))
+			dV = Piste.clamp_(wrapAngle(atan2(P[1] - y, P[0] - x) - th), -Rallye.VOLANT_LIBRE, Rallye.VOLANT_LIBRE)
+		delta += Piste.clamp_(dV - delta, -6 * dt, 6 * dt)
 		var cd := cos(delta)
 		var sd := sin(delta)
 		var wF := wl + w * a
@@ -955,7 +983,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 		var fby := -fb * (-tx * sn + ty * cs)
 		Fx += fbx; Fy += fby; tau += dn * fby
 	if loose and sp > 0.1:
-		var tire := 5 + 0.15 * sp
+		var tire := Rallye.HERBE_FREIN + Rallye.HERBE_FREIN_V * sp
 		Fx -= tire * u / sp; Fy -= tire * wl / sp
 	# le pilote rattrape la caisse au volant : il freine sa rotation par rapport à la trajectoire (il ne
 	# choisit pas l'angle, que les forces donnent ; il l'empêche de balancer d'un côté à l'autre)
@@ -1008,6 +1036,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 		glissePointe += absf(e)
 	elif glissePointe > 0:
 		glissePointe = maxf(0, glissePointe - Rallye.LACHE * dt)
+	glisseAvant = glisse
 	# ce que les autres lisent
 	sp = Piste.hypot(u, wl)
 	derive = -atan2(wl, u) if sp > 2 else 0.0
@@ -1015,32 +1044,100 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	alphaF = aF; alphaR = aR; Ff = FyF; Fr = FyR; glisseArr = 0
 	slide = Piste.clamp_((absf(aR) - peak * 0.8) / (peak * 2.5), 0, 1)
 	if T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime):
-		# un choc franc fait sauter la pointe ; frotter le mur au pas, non
-		if sp > Rallye.CHOC_V:
+		# un choc franc fait sauter la pointe (le moteur calé aussi) ; frotter le mur au pas, non
+		if sp > Rallye.CHOC_V or engineStopped:
 			if not libre: decroches += 1
 			decroche = maxf(decroche, 1e-3)
 		return
-	var pr := T.project(x, y, s)
-	var dss := T.diff(s, pr[0])
-	if absf(dss) < 6:
-		if dss > 0: _advance(dss, raceTime)
-		else: s = pr[0]
-		lat = pr[2]
-	else:
-		_advance(maxf(0, v) * dt, raceTime)
+	_suitPiste(dt, raceTime)
 	# la pointe décroche : trop loin de la ligne, ou la voiture en tête-à-queue
 	if not libre and (glissePointe > Rallye.LACHE or absf(derive) > Rallye.TETE_A_QUEUE):
 		decroche = 1e-3; decroches += 1; glissePointe = 0
 	# il la reprend là où elle est
 	elif decroche > 0 and not engineStopped and decroche >= Rallye.DECROCHE_MIN and (sp < Rallye.RACCROCHE_V or decroche >= Rallye.DECROCHE_MAX):
-		decroche = 0; glissePointe = 0; ecartV = 0
-		# retournée, comme au slot : le commissaire la remet dans le bon sens, arrêtée, sur la route
-		if absf(wrapAngle(th - T.headingAt(s))) > Rallye.RETOURNEE:
-			place(s, Piste.clamp_(lat, -(T.hwRightAt(s) - c.width), T.hwLeftAt(s) - c.width), 0)
-			rejoined += 1
-			ecartPointe = lat - _latLigne(s)
+		# en travers de la route ou à l'envers, arrêtée : il la remet dans l'axe sur place, puis la reprend ;
+		# lancée, il attend qu'elle ralentisse
+		if absf(wrapAngle(th - T.headingAt(s))) > Rallye.MANOEUVRE:
+			if sp < Rallye.RACCROCHE_V: manoeuvre = true
 		else:
-			ecartPointe = latPointe - _latLigne(sN)
+			_reprendPointe()
+
+
+## La pointe reprise là où elle est : la ligne visée passe sous elle et part avec elle (sa vitesse de côté),
+## puis revient sur la trajectoire (le rappel, dans _pointe).
+func _reprendPointe() -> void:
+	var T := track
+	var dn := cls.length * Rallye.NEZ
+	var cs := cos(th)
+	var sn := sin(th)
+	var prN := T.project(x + dn * cs, y + dn * sn, s + dn, 12)
+	var L0 := T.pos2(prN[0], 0)
+	var L1 := T.pos2(prN[0], 1)
+	var vNx := v * cs + vl * sn - w * dn * sn
+	var vNy := v * sn - vl * cs + w * dn * cs
+	decroche = 0; glissePointe = 0; glisseAvant = false; manoeuvre = false; manoeuvreSens = 0
+	latPointe = prN[2]
+	ecartPointe = latPointe - _latLigne(prN[0])
+	ecartV = vNx * (L1[0] - L0[0]) + vNy * (L1[1] - L0[1])
+
+
+## Décrochée en travers ou à l'envers, presque arrêtée : le pilote la remet dans l'axe de la route sur place,
+## en braquant à fond, en marche arrière si l'avant regarde hors de la route (ou vers un mur), en avant sinon.
+func _manoeuvre(dt: float, raceTime: float) -> void:
+	var T := track
+	var err := wrapAngle(T.headingAt(s) - th)
+	if absf(err) < 0.2:
+		v = maxf(0, v)                       # dans l'axe : il repart en avant
+		_reprendPointe()
+		return
+	var L0 := T.pos2(s, 0)
+	var L1 := T.pos2(s, 1)
+	var cs := cos(th)
+	var sn := sin(th)
+	# en avant, s'éloignerait-elle de la route ? (de son milieu) Alors en marche arrière
+	if manoeuvreSens == 0.0:
+		var versLat := cs * (L1[0] - L0[0]) + sn * (L1[1] - L0[1])
+		var recule := lat * versLat > 0 if absf(lat) > T.hwLeftAt(s) * 0.3 else absf(err) > PI / 2
+		manoeuvreSens = -1.0 if recule else 1.0
+	var sens := manoeuvreSens
+	var vV := sens * 2.5 * Piste.clamp_(absf(err) / 0.6, 0, 1) if not engineStopped else 0.0
+	v += Piste.clamp_(vV - v, -6 * dt, 6 * dt)
+	vl *= exp(-dt / 0.2)
+	# en marche arrière, braquer d'un côté fait tourner l'avant de l'autre : il tourne vers la route
+	w += Piste.clamp_((sgn(err) * Rallye.MANOEUVRE_W if not engineStopped else 0.0) - w, -8 * dt, 8 * dt)
+	delta += Piste.clamp_(sgn(err) * sens * 0.6 - delta, -6 * dt, 6 * dt)
+	throttle = 0.0; braking = false; usage = 0; ressenti = 0
+	slide = 0.4; derive = 0; beta = 0; patine = 0
+	var bx0 := x
+	var by0 := y
+	var bth0 := th
+	th = wrapAngle(th + w * dt)
+	cs = cos(th); sn = sin(th)
+	x += (v * cs + vl * sn) * dt
+	y += (v * sn - vl * cs) * dt
+	if T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime):
+		# un mur : il repart du côté où le mur le renvoie (dans l'autre sens s'il ne le renvoie pas)
+		manoeuvreSens = sgn(v) if absf(v) > 0.05 else -sens
+		return
+	_suitPiste(dt, raceTime)
+
+
+## Où est la voiture sur la piste (s, lat). Loin de la route, dans un virage serré, le point le plus proche
+## peut sauter d'un bout à l'autre : on le cherche alors plus loin plutôt que de garder un lat périmé (la
+## voiture se croirait encore dans l'herbe une fois revenue sur la route).
+func _suitPiste(dt: float, raceTime: float) -> void:
+	var T := track
+	var pr := T.project(x, y, s)
+	var dss := T.diff(s, pr[0])
+	if absf(dss) >= 6:
+		pr = T.project(x, y, s, 30)
+		dss = T.diff(s, pr[0])
+		if absf(dss) >= 40:
+			_advance(maxf(0, v) * dt, raceTime)
+			return
+	if dss > 0: _advance(dss, raceTime)
+	else: s = pr[0]
+	lat = pr[2]
 
 
 static func _pente(val: float, i: int) -> float:

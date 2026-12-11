@@ -688,8 +688,24 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   En travers, les pneus qui glissent freinent et le moteur pousse de biais : trop de dérive coûte du temps.
   Le guide (les roues avant et l'aimant, `AIMANT`) a sa limite : dépassé, la pointe glisse vers l'extérieur ;
   trop loin (`LACHE`), en tête-à-queue ou dans un mur pris vite, elle décroche : la voiture glisse librement,
-  puis le guide la reprend là où elle est et la ramène doucement sur la ligne — retournée, le commissaire la
-  remet dans le bon sens, arrêtée (`RETOURNEE`). La jauge GRIP du tableau de bord montre ce que le guide retient.
+  puis le guide la reprend là où elle est et la ramène doucement sur la ligne. La jauge GRIP du tableau de bord
+  montre ce que le guide retient.
+- **La sortie de route** (Bruno : « il a tendance à "rester" en sortie de piste et ne pas revenir en normal même
+  après avoir repris la piste. Si la voiture part un peu dans l'herbe pas besoin de tout de suite la
+  téléporter ») : décrochée, le pilote braque vers la route (`VOLANT_LIBRE`) au lieu de filer tout droit ;
+  reprise dans l'herbe, la ligne visée revient vers la route de biais et même au pas (`RAPPEL_HORS`,
+  `RAPPEL_HORS_MIN`) — avant, elle ne revenait qu'à la vitesse de la voiture, qui se traînait dans l'herbe : on
+  y restait jusqu'à 11 s, collé à la barrière. L'herbe freine moins (`HERBE_FREIN`) : on en ressort en remettant
+  les gaz. Reprise en glissant de côté, la ligne visée part avec la pointe et freine son élan (`RAPPEL_FREIN`) au
+  lieu de la tirer d'un coup (ce qui la refaisait décrocher). En travers ou à l'envers, presque arrêtée, le
+  pilote la remet dans l'axe sur place, en marche arrière si l'avant regarde hors de la route
+  (`MANOEUVRE`) ; un mur, il repart de l'autre côté. Plus de téléportation : seule une voiture coincée gaz
+  ouverts pendant 4 s (`BLOQUE_T`) est remise sur la route par le commissaire. Frotter un mur au pas ne fait
+  plus ni bruit de choc ni secousse. Loin de la route dans un virage serré, la voiture ne perd plus sa place sur
+  la piste (elle se croyait encore dans l'herbe une fois revenue). Mesuré avec un pilote qui arrive 2,2 à 3,5
+  fois trop vite partout : en moyenne 107 s par tour et 19 s dans l'herbe, sans aucune téléportation (avant :
+  108 s et 21 s, mais jusqu'à 140 s et 58 s dans l'herbe, et 2 à 4 téléportations par tour). À une allure
+  raisonnable, rien ne change (93,4 s à 1,4).
   Mesuré sans rendu (`tests/pointe.gd`, un pilote qui ne fait que lever le pied et remettre les gaz ;
   GRIP_POINTE pour d'autres réglages, GRIP_VISE pour un pilote plus ou moins osé) : prudent (1,0), 103 s,
   14° de dérive moyenne en virage, 40° au plus fort des épingles ; 1,2 : 97,6 s, 16°, 46° ; 1,4 : 93,4 s,

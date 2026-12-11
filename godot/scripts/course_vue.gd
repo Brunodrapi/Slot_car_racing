@@ -521,7 +521,8 @@ func _sons(evts: Array) -> void:
 		if e.type == "go": son.joue("go")
 		# le spectateur n'a pas de voiture : ni choc, ni tour, ni arrivée à lui
 		elif course.spectator: continue
-		elif e.type == "crash" and e.car == course.player: son.joue("thud"); secousse = 1.0
+		elif e.type == "crash" and e.car == course.player:
+			if not e.get("doux", false): son.joue("thud"); secousse = 1.0
 		elif e.type == "lap" and e.car == course.player:
 			var p := course.player
 			if not course.spectator:
