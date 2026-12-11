@@ -68,7 +68,6 @@ func nouvelleCourse(c: Course) -> void:
 		minX = minf(minX, T.xs[i]); maxX = maxf(maxX, T.xs[i]); minY = minf(minY, T.ys[i]); maxY = maxf(maxY, T.ys[i])
 	mm = { minX = minX, minY = minY, w = maxX - minX, h = maxY - minY }
 	_mmCle = Vector3(-1, 0, 0)
-	_profilCle = Rect2()
 
 
 func evenements(evts: Array) -> void:
@@ -503,13 +502,6 @@ func _draw() -> void:
 		if jeu.nuit and not jeu.nuit.voit(Vector2(c.x, c.y), Vector2(p.x, p.y)): continue
 		draw_circle(q, 6, Color("#fff8e6bf") if c.fantome else Color(Catalogue.donnees.livreries[c.livery].body))
 	draw_circle(mo + _mmPoint(p.x, p.y, taille), 9, Color("#7fd4ff"))
-	# l'altitude d'une spéciale : son profil sous la carte, l'altimètre et la pente (au doigt, la carte touche
-	# les notes : en bas à gauche, au-dessus du bouton du retour sur la piste)
-	if course.track.ouverte and course.track.alt.size():
-		if tactile:
-			var rp := _rectPiste()
-			_profil(p, Rect2(rp.position.x, rp.position.y - 10 - 46, rp.size.x, 46), mobile)
-		else: _profil(p, Rect2(mo.x, mmBas + 10, taille, 44.0 if mobile else 56.0), mobile)
 	# Le levier (pas en rallye : les notes du copilote), la vitesse
 	# (sous les chronos, ou sous la boîte du tour quand elle y est descendue, comme le damier de l'arrivée)
 	if rallye: _notes(p, px, lapY + lapH + 8 if px + pw > xe - lapW - 4 else y0 + 2 * ph + 12, pw, mobile)
@@ -881,73 +873,11 @@ func _alerteSaut(p: Voiture) -> bool:
 	return false
 
 
-## LE PROFIL D'UNE SPÉCIALE (Piste.alt ; Bruno : « Pour monte Carlo il faudrait une gestion de l'altitude
-## pour monter ») : la route du départ à l'arrivée vue de côté, la voiture dessus, les sauts ; au-dessus,
-## l'altitude où l'on est et la pente de la route (▲ en montée, ▼ en descente).
+## L'orange des sauts : la carte, l'alerte, l'écran des spéciales.
 const SAUT := Color("#ff9a1f")
-var _profilCle := Rect2()
-var _profilLigne := PackedVector2Array()
-var _profilFond := PackedVector2Array()
-var _profilBas := 0.0
-var _profilEchelle := 1.0
 
 
-func _profil(p: Voiture, r: Rect2, mobile: bool) -> void:
-	var T := course.track
-	var a0 := maxf(0.0, T.depart - 40.0)
-	var a1 := minf((T.n - 1) * T.ds, T.arrivee + 40.0)
-	var hT := 17.0 if mobile else 21.0
-	var g := Rect2(r.position.x + 7, r.position.y + hT, r.size.x - 14, r.size.y - hT - 6)
-	if _profilCle != r:
-		_profilCle = r
-		var lo := INF
-		var hi := -INF
-		var s := a0
-		while s <= a1:
-			lo = minf(lo, T.altAt(s)); hi = maxf(hi, T.altAt(s))
-			s += 5.0
-		# (une route presque plate n'a pas l'air d'une montagne : 40 m de haut au moins)
-		var etendue := maxf(40.0, hi - lo)
-		_profilBas = (lo + hi) / 2 - etendue / 2
-		_profilEchelle = g.size.y / etendue
-		_profilLigne = PackedVector2Array()
-		var N := 90
-		for k in N + 1:
-			var sk := a0 + (a1 - a0) * k / N
-			_profilLigne.append(Vector2(g.position.x + g.size.x * k / N, g.end.y - (T.altAt(sk) - _profilBas) * _profilEchelle))
-		_profilFond = _profilLigne.duplicate()
-		_profilFond.append(g.end); _profilFond.append(Vector2(g.position.x, g.end.y))
-	Style.biseau(self, r, Color(0.05, 0.06, 0.06, 0.78))
-	draw_colored_polygon(_profilFond, Color(0.55, 0.6, 0.56, 0.35))
-	draw_polyline(_profilLigne, Color("#fff8e6"), 2.0, true)
-	var enX := func(s: float) -> float: return g.position.x + g.size.x * clampf((s - a0) / (a1 - a0), 0, 1)
-	var enY := func(h: float) -> float: return g.end.y - (h - _profilBas) * _profilEchelle
-	# le départ, l'arrivée, les sauts
-	for m in [[T.depart, Color("#3cc84b")], [T.arrivee, Color("#e0342c")]]:
-		draw_line(Vector2(enX.call(m[0]), g.position.y), Vector2(enX.call(m[0]), g.end.y), m[1], 2)
-	for j in T.tremplins: _losange(Vector2(enX.call(j), enY.call(T.altAt(j)) - 4), 4.0, SAUT)
-	# la voiture (en l'air : à sa hauteur)
-	var h := p.z if p.enLair else T.altAt(p.s)
-	var c := Vector2(enX.call(p.s), enY.call(h))
-	draw_circle(c, 5.5, Color(0, 0, 0, 0.6))
-	draw_circle(c, 4.0, Color("#7fd4ff"))
-	# l'altimètre, et la pente de la route autour (sans les bosses des sauts)
-	var f := 13 if mobile else 16
-	var base := r.position.y + hT * 0.5 + f * 0.36 + 1
-	Style.texte(self, _metres(roundi(T.altAt(p.s))), Vector2(r.position.x + 7, base), f, Color("#fff0d4"))
-	var pc := roundi((T.altAt(p.s + 20.0) - T.altAt(p.s - 20.0)) / 40.0 * 100.0)
-	var txt := ("%d %%" if Textes.langue() == "fr" else "%d%%") % absi(pc)
-	var lt := Style.largeur(txt, f)
-	var xe := r.end.x - 7
-	Style.texte(self, txt, Vector2(xe - lt, base), f, Color("#fff0d4"))
-	var tc := Vector2(xe - lt - 9, r.position.y + hT * 0.5 + 1)
-	var k := f * 0.36
-	if pc > 0: draw_colored_polygon(PackedVector2Array([tc + Vector2(-k, k * 0.8), tc + Vector2(k, k * 0.8), tc + Vector2(0, -k * 0.9)]), Color("#ff8a5c"))
-	elif pc < 0: draw_colored_polygon(PackedVector2Array([tc + Vector2(-k, -k * 0.8), tc + Vector2(k, -k * 0.8), tc + Vector2(0, k * 0.9)]), Color("#7cc8ff"))
-	else: draw_line(tc + Vector2(-k, 0), tc + Vector2(k, 0), Color("#fff0d4"), 2)
-
-
-## Des mètres d'altitude, lisibles : « 1 607 m » (« 1,607 m » en anglais).
+## Des mètres d'altitude, lisibles : « 1 607 m » (« 1,607 m » en anglais) — le sommet sur l'écran des spéciales.
 static func _metres(m: int) -> String:
 	var t := str(absi(m))
 	if t.length() > 3: t = t.substr(0, t.length() - 3) + (" " if Textes.langue() == "fr" else ",") + t.substr(t.length() - 3)
