@@ -265,15 +265,15 @@ var pitT0 := 0.0
 # GRIP RALLYE, LA POINTE AIMANTÉE (Rallye, _pointe) : la pointe avant tenue sur la trajectoire comme le
 # guide d'une voiture de slot, la caisse libre derrière elle
 var pointe := false
-var derive := 0.0            # l'angle de la caisse sur la trajectoire de la pointe (rad ; > 0 : tournée à droite)
-var ecartPointe := 0.0       # l'écart de la pointe à la ligne (> 0 : à gauche) : l'aimant la ramène
-var ecartV := 0.0            # à quelle vitesse elle s'en écarte (m/s)
-var large := 0.0             # le temps passé l'aimant dépassé, à élargir
+var derive := 0.0            # l'angle de la caisse sur sa trajectoire (rad ; > 0 : tournée à droite)
+var ecartPointe := 0.0       # l'écart gardé entre la ligne visée et la trajectoire (départ, glissade, reprise)
+var ecartV := 0.0            # à quelle vitesse il se résorbe (m/s)
+var glissePointe := 0.0      # de combien la pointe a glissé, le guide dépassé (m)
+var large := 0.0             # le temps passé le guide dépassé, à élargir
+var ecartNez := 0.0          # où est la pointe par rapport à la ligne visée (m)
 var latPointe := 0.0         # où est la pointe, en travers de la piste
 var grillePointe := true     # la pointe suivait la place sur la grille
-var accPointe := 0.0         # l'accélération le long de la trajectoire, au pas d'avant
-var chargePointe := 0.0      # ce que l'aimant retient (m/s²)
-var surcharge := 0.0         # depuis combien de temps l'aimant est dépassé
+var chargePointe := 0.0      # ce que le guide retient (m/s²)
 var decroche := 0.0          # > 0 : la pointe a décroché depuis tant de secondes
 var decroches := 0           # combien de fois
 
@@ -770,27 +770,24 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 
 
 # ---------- GRIP RALLYE : la pointe aimantée (Rallye) ----------
-# La pointe avant de la voiture est tenue sur la trajectoire, comme le guide d'une voiture de slot ;
-# la caisse pivote librement derrière elle, une remorque accrochée par le nez. Ce qui la fait tourner,
-# autour de la pointe :
-#   - le virage : la force centrifuge pousse le centre de la voiture vers l'extérieur, l'arrière part ;
-#   - l'accélération de la pointe : freiner (lever le pied) fait passer l'arrière devant, la voiture se
-#     met en portefeuille ; accélérer la redresse ;
-#   - les pneus arrière, qui ramènent l'arrière dans l'axe tant qu'ils tiennent (Rallye.PIC) ; ils tiennent
-#     moins quand les roues patinent (Rallye.MOTEUR : le gaz fait dériver) et bien moins pied levé
-#     (Rallye.FREIN_MAIN : le frein à main) ;
-#   - le coup de reins (Rallye.FLICK) : pied levé, la caisse tourne déjà vers le virage qui arrive.
-# Le moteur pousse dans l'axe de la caisse : en travers, il pousse de côté, et l'arrière qui glisse
-# freine la voiture. L'aimant a ses limites (Rallye.AIMANT) : ce qu'il doit retenir, c'est la force
-# du virage moins ce que donnent les pneus arrière et le moteur tourné vers l'intérieur. Au-delà, la
-# pointe décroche : la voiture glisse librement, puis se raccroche à la ligne.
+# Une voiture de slot : la pointe avant tenue sur la trajectoire idéale, comme le guide dans sa rainure,
+# la caisse libre derrière elle — sa masse, son élan, sa rotation. Le guide ne pousse que de côté ; ce
+# qu'il retient est calculé (ce qu'il faut pour que la pointe suive la ligne), jamais imposé à la caisse.
+# La caisse pivote autour de la pointe : la force centrifuge pousse l'arrière vers l'extérieur, les pneus
+# arrière la retiennent tant qu'ils peuvent. La dérive ne vient que de là :
+#   - plus vite dans le virage, plus l'arrière part (l'angle tient où les pneus équilibrent la force) ;
+#   - pied levé, le moteur freine les roues arrière et le poids passe à l'avant (Rallye.TRANSFERT,
+#     Rallye.FREIN_ARR) : l'arrière, qui freine et s'allège, tient moins ;
+#   - à fond, les roues arrière transmettent la poussée et tiennent moins de côté (Rallye.MOTEUR) ;
+#   - en travers, les pneus qui glissent freinent la voiture et le moteur pousse de biais : l'élan se perd.
+# Le guide (les roues avant et l'aimant, Rallye.AIMANT) a ses limites : dépassé, la pointe glisse vers
+# l'extérieur ; trop loin (Rallye.LACHE), en tête-à-queue ou contre un mur, elle décroche : la voiture
+# glisse librement, puis il la reprend là où elle est, et la ramène doucement sur la ligne.
 
 ## La pointe sur la ligne : appelée une fois la voiture posée sur la grille.
 func posePointe() -> void:
 	pointe = true
-	# la pointe est devant le centre de la voiture : la voiture, elle, ne bouge pas
-	s = track.wrap_(s + cls.length * Rallye.NEZ)
-	derive = 0; w = 0; decroche = 0; surcharge = 0; accPointe = 0; ecartPointe = 0; ecartV = 0
+	derive = 0; decroche = 0; glissePointe = 0; ecartPointe = 0; ecartV = 0; large = 0
 	grillePointe = not is_nan(gridLat)
 	latPointe = _latLigne(s)
 
@@ -802,184 +799,205 @@ func _latLigne(ss: float) -> float:
 func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var T := track
 	var c := cls
-	var dc := c.length * Rallye.NEZ           # de la pointe au centre
-	var dr := dc + c.length * 0.3              # de la pointe aux roues arrière
-	var In := pow(0.28 * c.length, 2) * (5 / c.laneK) + dc * dc
-	var vp := maxf(0, v)
-	# hors de la route, l'arrière est dans l'herbe
+	var a := c.length * 0.3                    # du centre aux roues avant, aux roues arrière
+	var b := c.length * 0.3
+	var dn := c.length * Rallye.NEZ            # du centre à la pointe
+	var kk := pow(0.28 * c.length, 2) * (5 / c.laneK)
+	# hors de la route, dans l'herbe
 	var surface := Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else 1.0
-	var gTot := gripAt(vp) * surface
-	if engineStopped or decroche > 0:
-		_pointeLibre(dt, raceTime, gTot, dc)
-		return
+	var gTot := gripAt(absf(v)) * surface
+	if decroche > 0: decroche += dt
+	var libre := engineStopped or decroche > 0
 	var bx0 := x
 	var by0 := y
 	var bth0 := th
-	# la ligne sous la pointe ; au départ (la grille quittée) ou au raccrochage, la pointe y revient
-	var grille := not is_nan(gridLat)
-	if grille != grillePointe:
-		ecartPointe = latPointe - _latLigne(s)
-		grillePointe = grille
-	var gA := T.pos2(s - 0.5, _latLigne(s - 0.5) + ecartPointe)
-	var gB := T.pos2(s + 0.5, _latLigne(s + 0.5) + ecartPointe)
-	var tl := maxf(0.2, Piste.hypot(gB[0] - gA[0], gB[1] - gA[1]))
-	var psi := atan2(gB[1] - gA[1], gB[0] - gA[0])
-	var kL := T.curvAtLat(s, gridLat) if grille else T.lineCurv(s, 0)
-	var kA := 0.0 if grille else T.lineCurv(s + vp * Rallye.ANTICIP_P, 0)
-	derive = wrapAngle(th - psi)
-	# le gaz, le frein
-	var brakeFrac: float = 0.0 if thr != 0.0 else Piste.clamp_(offT / 0.1, 0, 1)
-	var dmg := damageFactor()
-	var vmax := c.vmax * dmg
-	var accDem := thr * c.accel * c.driveFactor(vp) * dmg * maxf(0, 1 - pow(vp / vmax, 2.5)) if thr != 0.0 else 0.0
-	var gR := gTot * 0.5
-	var tMax := gR * Rallye.TRACTION
-	var pousse := minf(accDem, tMax)
-	var q := Piste.clamp_(accDem / maxf(1e-3, tMax), 0, 1)
-	patine = Piste.clamp_(1 - pousse / accDem, 0, 1) if accDem > 0 else 0.0
-	var spinFx := maxf(patine, q * q * Rallye.MOTEUR) if accDem > 0 else 0.0
-	patineFx += (spinFx - patineFx) * (1 - exp(-dt / (0.035 if spinFx > patineFx else 0.08)))
-	# les pneus arrière : ce qu'ils tiennent, de combien ils glissent
-	# le frein à main ne fait partir l'arrière qu'à l'approche d'un virage : en ligne droite, on freine droit
-	var virageF := Piste.clamp_(maxf(absf(kL), absf(kA)) * vp * vp / (0.4 * gTot), 0, 1)
-	var gRlat := gR * (1 - Rallye.MOTEUR * q * q) * (1 - Rallye.FREIN_MAIN * brakeFrac * virageF) * (1 - 0.2 * brakeFrac)
-	var peak := c.slipPeak * Rallye.PIC
-	var uR := vp * cos(derive)
-	var wR := -vp * sin(derive) - w * dr
-	var aR := atan2(wR, absf(uR) + 0.5)
-	var cliffR: float = 1 - c.cliff * Rallye.CHUTE * smoothstep_(absf(aR), peak * 1.5, peak * 5)
-	var Fy := -gRlat * cliffR * Piste.clamp_(aR / peak, -1, 1)
-	# la rotation de la caisse autour de la pointe
-	var aN := vp * vp * kL
-	var coup := Rallye.FLICK * brakeFrac * vp * vp * kA
-	# freiner fait passer l'arrière devant (PORTEFEUILLE), accélérer le tire derrière la pointe : la voiture se redresse
-	var tire := accPointe * (Rallye.PORTEFEUILLE if accPointe < 0 else Rallye.REDRESSE)
-	var tau := dc * (-tire * sin(derive) + (aN + coup) * cos(derive)) - dr * Fy
-	tau -= Rallye.AMORTI * In * (w - vp * kL)
-	var dm := Rallye.DERIVE_MAX
-	if absf(derive) > dm: tau -= sgn(derive) * In * 60 * (absf(derive) - dm)
-	w = Piste.clamp_(w + tau / In * dt, -6, 6)
-	th = wrapAngle(th + w * dt)
-	derive = wrapAngle(th - psi)
-	# la vitesse le long de la trajectoire : le moteur dans l'axe de la caisse, ce que l'arrière perd à glisser
-	var acc := pousse * cos(derive) - absf(Fy * wR) / maxf(1, vp) * Rallye.RACLE
-	if thr == 0.0:
-		acc -= (1.5 + c.brake * brakeFrac * Rallye.GRIP) * (1.0 if vp > 1 else vp)
-	if loose: acc -= (5 + 0.15 * vp) * 0.3
-	v = Piste.clamp_(vp + acc * dt, 0, vmax * 1.05)
-	accPointe = acc
-	# l'aimant : ce qu'il retient, ce qu'il peut
-	var cap := gTot * Rallye.AIMANT
-	# le moteur tourné vers l'intérieur soulage l'aimant ; tourné vers l'extérieur, les roues patinent au lieu de l'arracher
-	var aide := pousse * sin(derive) * sgn(aN)
-	chargePointe = absf(aN - Fy * cos(derive)) - maxf(0, aide)
-	usage = maxf(0, chargePointe) / maxf(1e-3, cap)
-	ressenti = minf(1, usage)
-	# l'aimant dépassé : la pointe glisse vers l'extérieur du virage, la voiture élargit et perd de la vitesse ;
-	# sous sa limite, il la ramène sur la ligne avec ce qui lui reste
-	var exces := chargePointe - cap
-	if exces > 0:
-		ecartV += sgn(aN) * exces * dt
-		v = maxf(0, v - exces * Rallye.ELARGIT * dt)
-		large += dt
-	else:
-		# l'aimant la ramène en roulant : à l'arrêt (le départ), la voiture ne glisse pas de côté
-		var retour := -sgn(ecartPointe) * minf(absf(ecartPointe) / Rallye.RAPPEL, Rallye.RAPPEL_V * Piste.clamp_(vp / 8, 0, 1))
-		var reste := maxf(2.0, -exces)
-		ecartV += Piste.clamp_(retour - ecartV, -reste * dt, reste * dt)
-	ecartPointe += ecartV * dt
-	if absf(ecartPointe) < 0.01 and absf(ecartV) < 0.05: ecartPointe = 0; ecartV = 0
-	surcharge = surcharge + dt if usage > 1 else 0.0
-	# la pointe avance sur la ligne
-	_advance(maxf(0, v) * dt / tl, raceTime)
-	latPointe = _latLigne(s) + ecartPointe
-	var N := T.pos2(s, latPointe)
-	x = N[0] - dc * cos(th); y = N[1] - dc * sin(th)
-	# ce que les autres lisent : les vitesses de la caisse, la glisse, les roues avant dans l'axe de la ligne
-	vl = maxf(0, v) * sin(derive) + w * dc
-	beta = atan2(vl, maxf(1, maxf(0, v) * cos(derive)))
-	alphaR = aR; alphaF = 0; Fr = Fy; Ff = 0; glisseArr = 0
-	slide = Piste.clamp_((absf(aR) - peak * 0.8) / (peak * 2.5), 0, 1)
-	delta += (Piste.clamp_(-derive, -0.65, 0.65) - delta) * minf(1, dt * 20)
-	var pr := T.project(x, y, s)
-	lat = pr[2]
-	# un mur décroche la pointe
-	if T.nBarrieres:
-		var vChemin := v
-		v = vChemin * cos(derive)
-		if _barrierContact(bx0, by0, bth0, raceTime):
-			decroche = 1e-3; decroches += 1; surcharge = 0
-			return
-		v = vChemin
-	# l'aimant dépassé jusqu'à sortir la pointe de la route, ou la voiture en tête-à-queue : elle décroche
-	var bord := T.kerbAt(s) + Rallye.BORD
-	var dehors := latPointe > T.hwLeftAt(s) + bord or latPointe < -(T.hwRightAt(s) + bord)
-	if absf(derive) > Rallye.TETE_A_QUEUE or (dehors and exces > 0):
-		_decroche(dc, raceTime)
-
-
-## La pointe décroche : la voiture garde sa vitesse et part en glissade.
-func _decroche(dc: float, raceTime: float) -> void:
-	var vp := maxf(0, v)
-	v = vp * cos(derive); vl = vp * sin(derive) + w * dc
-	decroche = 1e-3; decroches += 1; surcharge = 0
-	var pr := track.project(x, y, s)
-	s = pr[0]; lat = pr[2]
-
-
-## Décrochée : elle glisse, tourne sur elle-même, s'arrête contre ce qu'elle trouve, puis se raccroche.
-func _pointeLibre(dt: float, raceTime: float, gTot: float, dc: float) -> void:
-	var T := track
-	decroche += dt
-	var sp := Piste.hypot(v, vl)
-	if sp > 1e-3:
-		var perd := minf(sp, gTot * Rallye.FROTTE * dt)
-		v -= v / sp * perd; vl -= vl / sp * perd
-	w *= exp(-dt / 0.6)
-	th = wrapAngle(th + w * dt)
-	var ax0 := x
-	var ay0 := y
-	var ath0 := th
 	var cs := cos(th)
 	var sn := sin(th)
+	var u := v                                   # la vitesse dans l'axe de la caisse
+	var wl := -vl                                # et de côté
+	var sp := Piste.hypot(u, wl)
+	# la pointe, la ligne sous elle
+	var prN := T.project(x + dn * cs, y + dn * sn, s + dn, 12)
+	var sN := prN[0]
+	latPointe = prN[2]
+	var grille := not is_nan(gridLat)
+	if grille != grillePointe:
+		ecartPointe = latPointe - _latLigne(sN); ecartV = 0
+		grillePointe = grille
+	# l'écart gardé (le départ, la reprise après un décrochage) se résorbe en douceur, en roulant
+	if not libre and glissePointe == 0.0 and ecartPointe != 0.0:
+		var vise := -sgn(ecartPointe) * minf(absf(ecartPointe) / Rallye.RAPPEL, Rallye.RAPPEL_V * Piste.clamp_(sp / 8, 0, 1))
+		ecartV += Piste.clamp_(vise - ecartV, -Rallye.RAPPEL_A * dt, Rallye.RAPPEL_A * dt)
+		var avant := ecartPointe
+		ecartPointe += ecartV * dt
+		if sgn(ecartPointe) != sgn(avant): ecartPointe = 0; ecartV = 0
+	else:
+		ecartV = 0
+	# la trajectoire que suit la pointe : sa direction, sa courbure, son côté (+lat)
+	var h := 1.5
+	var Pm := T.pos2(sN - h, _latLigne(sN - h) + ecartPointe)
+	var P0 := T.pos2(sN, _latLigne(sN) + ecartPointe)
+	var Pp := T.pos2(sN + h, _latLigne(sN + h) + ecartPointe)
+	var d1 := maxf(1e-3, Piste.hypot(P0[0] - Pm[0], P0[1] - Pm[1]))
+	var d2 := maxf(1e-3, Piste.hypot(Pp[0] - P0[0], Pp[1] - P0[1]))
+	var tx := (Pp[0] - Pm[0]) / (d1 + d2)
+	var ty := (Pp[1] - Pm[1]) / (d1 + d2)
+	var tn := maxf(1e-6, Piste.hypot(tx, ty))
+	tx /= tn; ty /= tn
+	var L0 := T.pos2(sN, 0)
+	var L1 := T.pos2(sN, 1)
+	var mx := -ty
+	var my := tx
+	var sensM := 1.0                             # +lat à gauche de la trajectoire (+1) ou à droite (-1)
+	if mx * (L1[0] - L0[0]) + my * (L1[1] - L0[1]) < 0:
+		mx = -mx; my = -my; sensM = -1.0
+	var Kx := 2 * ((Pp[0] - P0[0]) / d2 - (P0[0] - Pm[0]) / d1) / (d1 + d2)
+	var Ky := 2 * ((Pp[1] - P0[1]) / d2 - (P0[1] - Pm[1]) / d1) / (d1 + d2)
+	var Km := Kx * mx + Ky * my                  # la courbure, vers +lat
+	# où est la pointe, à quelle vitesse
+	var vx := u * cs - wl * sn
+	var vy := u * sn + wl * cs
+	var vNx := vx - w * dn * sn
+	var vNy := vy + w * dn * cs
+	var Vt := vNx * tx + vNy * ty
+	var e := (x + dn * cs - P0[0]) * mx + (y + dn * sn - P0[1]) * my
+	var eDot := vNx * mx + vNy * my - ecartV
+	ecartNez = e
+	# le gaz, le frein, et le poids qui passe d'un train à l'autre
+	var gaz := thr if not engineStopped else 0.0
+	var brakeFrac: float = 0.0 if gaz != 0.0 else Piste.clamp_(offT / 0.1, 0, 1)
+	var dmg := damageFactor()
+	var vmax := c.vmax * dmg
+	var up := maxf(0, u)
+	var accDem := gaz * c.accel * c.driveFactor(up) * dmg * maxf(0, 1 - pow(up / vmax, 2.5)) if gaz != 0.0 else 0.0
+	var gF := gTot * 0.5 * (1 + Rallye.TRANSFERT * brakeFrac)
+	var gR := gTot * 0.5 * (1 - Rallye.TRANSFERT * brakeFrac)
+	var frein := (1.5 + c.brake * Rallye.GRIP * brakeFrac) if gaz == 0.0 else 0.0
+	var frR := frein * Rallye.FREIN_ARR
+	var frF := frein - frR
+	# les roues arrière : ce qu'elles transmettent en long (poussée, frein) et ce qu'elles tiennent de côté se
+	# partagent leur adhérence (l'ellipse) ; au-delà, elles patinent ou bloquent et tiennent encore moins
+	var cxR := gR * Rallye.TRACTION
+	var dem := 0.0                               # ce qu'on leur demande en long
+	if accDem > 0: dem = accDem
+	elif frR > 0: dem = -frR * Piste.clamp_(u, -1, 1)
+	var trop := Piste.clamp_(1 - cxR / absf(dem), 0, 1) if absf(dem) > 1e-3 else 0.0
+	if loose: trop = 0.0                         # dans l'herbe, les roues mordent : elle en ressort
+	patine = trop if accDem > 0 else 0.0
+	var spinFx := patine if accDem > 0 else 0.0
+	patineFx += (spinFx - patineFx) * (1 - exp(-dt / (0.035 if spinFx > patineFx else 0.08)))
+	var gRlat := gR * (1 - Rallye.MOTEUR * trop)
+	var peak := c.slipPeak * Rallye.PIC
+	var chute: float = c.cliff * Rallye.CHUTE
+	var aR := atan2(wl - w * b, absf(u) + 0.5)
+	var FyR := -gRlat * (1 - chute * smoothstep_(absf(aR), peak * 1.5, peak * 5)) * Piste.clamp_(aR / peak, -1, 1)
+	var FxR := dem
+	var ell := Piste.hypot(FxR / maxf(1e-3, cxR), FyR / maxf(1e-3, gR)) if not loose else 0.0
+	if ell > 1:
+		FxR /= ell; FyR /= ell
+	var Fx := FxR
+	var Fy := FyR
+	var tau := -b * FyR
+	var aF := 0.0
+	var FyF := 0.0
+	if libre:
+		# décrochée : les roues avant reviennent droites et font ce qu'elles peuvent
+		delta += Piste.clamp_(0.0 - delta, -6 * dt, 6 * dt)
+		var cd := cos(delta)
+		var sd := sin(delta)
+		var wF := wl + w * a
+		aF = atan2(-u * sd + wF * cd, absf(u * cd + wF * sd) + 0.5)
+		FyF = -gF * (1 - chute * smoothstep_(absf(aF), peak * 1.5, peak * 5)) * Piste.clamp_(aF / peak, -1, 1)
+		Fx += -FyF * sd - frF * Piste.clamp_(u, -1, 1)
+		Fy += FyF * cd
+		tau += a * FyF * cd
+	else:
+		# les roues avant suivent la trajectoire (elles contre-braquent d'elles-mêmes) ; leur frein retient
+		# la pointe le long de la ligne
+		var braq := Piste.clamp_(atan2(wl + w * a, maxf(1, absf(u))), -Rallye.BRAQUAGE_P, Rallye.BRAQUAGE_P)
+		delta += Piste.clamp_(braq - delta, -10 * dt, 10 * dt)
+		var fb := frF * Piste.clamp_(Vt, -1, 1)
+		var fbx := -fb * (tx * cs + ty * sn)
+		var fby := -fb * (-tx * sn + ty * cs)
+		Fx += fbx; Fy += fby; tau += dn * fby
+	if loose and sp > 0.1:
+		var tire := 5 + 0.15 * sp
+		Fx -= tire * u / sp; Fy -= tire * wl / sp
+	# le pilote rattrape la caisse au volant : il freine sa rotation par rapport à la trajectoire (il ne
+	# choisit pas l'angle, que les forces donnent ; il l'empêche de balancer d'un côté à l'autre)
+	if not libre:
+		tau -= Rallye.RATTRAPE * (kk + dn * dn) * (w - Vt * Km * sensM)
+	# le guide : la force de côté qu'il faut à la pointe pour suivre la ligne (et y revenir)
+	var G := 0.0
+	var Greq := 0.0
+	var cap := gF * (1 - 0.5 * pow(minf(1.0, frF / maxf(1e-3, gF * Rallye.TRACTION)), 2)) + gTot * (Rallye.AIMANT + Rallye.GUIDE_LENT * Piste.clamp_(1 - sp / 10, 0, 1))
+	var glisse := false
+	if not libre:
+		var ms := mx * cs + my * sn                # le côté de la ligne, dans le repère de la voiture
+		var mc := -mx * sn + my * cs
+		var om := Rallye.TENUE
+		var vise := Vt * Vt * Km - om * om * e - 2 * om * eDot
+		var A0 := Fx * ms + Fy * mc + tau / kk * dn * mc - w * w * dn * ms
+		Greq = (vise - A0) / (1 + dn * dn * mc * mc / kk)
+		G = Piste.clamp_(Greq, -cap, cap)
+		glisse = absf(Greq) > cap
+		Fx += G * ms; Fy += G * mc; tau += dn * G * mc
+		chargePointe = absf(Greq)
+		usage = absf(Greq) / maxf(1e-3, cap)
+		if glisse: large += dt
+		aF = 0.0; FyF = G
+	else:
+		chargePointe = 0; usage = 0
+	ressenti = minf(1, usage) if not libre else 1.0
+	# la rotation, puis l'élan
+	w = Piste.clamp_(w + tau / kk * dt, -8, 8)
+	u += (Fx + w * wl) * dt
+	wl += (Fy - w * u) * dt
+	u = Piste.clamp_(u, -0.25 * c.vmax, vmax * 1.05)
+	th = wrapAngle(th + w * dt)
+	v = u; vl = -wl
+	cs = cos(th); sn = sin(th)
 	x += (v * cs + vl * sn) * dt
 	y += (v * sn - vl * cs) * dt
+	# la pointe glisse : la ligne visée la suit (l'écart se résorbera une fois le guide repris)
+	if glisse:
+		ecartPointe += e
+		glissePointe += absf(e)
+	elif glissePointe > 0:
+		glissePointe = maxf(0, glissePointe - Rallye.LACHE * dt)
+	# ce que les autres lisent
+	sp = Piste.hypot(u, wl)
+	derive = -atan2(wl, u) if sp > 2 else 0.0
 	beta = atan2(vl, maxf(1, absf(v)))
-	slide = minf(1, sp / 8); patineFx *= exp(-dt / 0.1); ressenti = 1.0; usage = 0
-	delta += (0.0 - delta) * minf(1, dt * 10)
-	if T.nBarrieres and _barrierContact(ax0, ay0, ath0, raceTime):
+	alphaF = aF; alphaR = aR; Ff = FyF; Fr = FyR; glisseArr = 0
+	slide = Piste.clamp_((absf(aR) - peak * 0.8) / (peak * 2.5), 0, 1)
+	if T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime):
+		# un choc franc fait sauter la pointe ; frotter le mur au pas, non
+		if sp > Rallye.CHOC_V:
+			if not libre: decroches += 1
+			decroche = maxf(decroche, 1e-3)
 		return
-	var pr := T.project(x, y, s, 30)
+	var pr := T.project(x, y, s)
 	var dss := T.diff(s, pr[0])
-	if dss > 0 and dss < 6: _advance(dss, raceTime)
-	else: s = pr[0]
-	lat = pr[2]
-	sp = Piste.hypot(v, vl)
-	if not engineStopped and decroche >= Rallye.DECROCHE_MIN and (sp < Rallye.RACCROCHE_V or decroche >= Rallye.DECROCHE_MAX):
-		_raccroche(dc, raceTime)
-
-
-## Le raccrochage : la pointe retrouve la ligne là où elle est, et y revient en douceur.
-func _raccroche(dc: float, raceTime: float) -> void:
-	var T := track
-	var pr := T.project(x + dc * cos(th), y + dc * sin(th), s, 30)
-	var dss := T.diff(s, pr[0])
-	if dss > 0 and dss < 8: _advance(dss, raceTime)
-	else: s = pr[0]
-	latPointe = pr[2]
-	grillePointe = not is_nan(gridLat)
-	ecartPointe = latPointe - _latLigne(s); ecartV = 0
-	var psi := T.headingAt(s)
-	var vx := v * cos(th) + vl * sin(th)
-	var vy := v * sin(th) - vl * cos(th)
-	v = maxf(0, vx * cos(psi) + vy * sin(psi))
-	derive = wrapAngle(th - psi)
-	# retournée : on la remet dans le sens de la course, comme un commissaire
-	if absf(derive) > Rallye.DERIVE_MAX:
-		derive = sgn(derive) * Rallye.DERIVE_MAX
-		th = wrapAngle(psi + derive)
-	w = v * T.lineCurv(s, 0)
-	decroche = 0; surcharge = 0; accPointe = 0
+	if absf(dss) < 6:
+		if dss > 0: _advance(dss, raceTime)
+		else: s = pr[0]
+		lat = pr[2]
+	else:
+		_advance(maxf(0, v) * dt, raceTime)
+	# la pointe décroche : trop loin de la ligne, ou la voiture en tête-à-queue
+	if not libre and (glissePointe > Rallye.LACHE or absf(derive) > Rallye.TETE_A_QUEUE):
+		decroche = 1e-3; decroches += 1; glissePointe = 0
+	# il la reprend là où elle est
+	elif decroche > 0 and not engineStopped and decroche >= Rallye.DECROCHE_MIN and (sp < Rallye.RACCROCHE_V or decroche >= Rallye.DECROCHE_MAX):
+		decroche = 0; glissePointe = 0; ecartV = 0
+		# retournée, comme au slot : le commissaire la remet dans le bon sens, arrêtée, sur la route
+		if absf(wrapAngle(th - T.headingAt(s))) > Rallye.RETOURNEE:
+			place(s, Piste.clamp_(lat, -(T.hwRightAt(s) - c.width), T.hwLeftAt(s) - c.width), 0)
+			rejoined += 1
+			ecartPointe = lat - _latLigne(s)
+		else:
+			ecartPointe = latPointe - _latLigne(sN)
 
 
 static func _pente(val: float, i: int) -> float:

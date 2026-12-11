@@ -661,23 +661,30 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   au lieu de 111, deux fois moins de chocs (`tests/rallye.gd`, « tournée à l'entrée »).
 - **La pointe aimantée** (Bruno : « au niveau pilotage ça ne fonctionne pas, on n'a pas le feeling rally, les
   épingles au frein à main… mon idée serait d'aller vers du plus slot racing, avec une aimantation de la pointe
-  avant de la voiture pour forcer les gros drifts ») : la carte RALLYE. La pointe avant de la voiture est
-  tenue sur la trajectoire idéale, comme le guide d'une voiture de slot, et la caisse pivote librement derrière
-  elle (`Voiture._pointe`, réglages dans `scripts/rallye.gd`). Le virage pousse l'arrière dehors ; lever le pied
-  le lâche (le frein à main, `FREIN_MAIN`, avec un coup de reins vers le virage qui arrive, `FLICK`) et la
-  voiture pivote autour de son nez ; le gaz fait patiner les roues, l'arrière dérive (`MOTEUR`), puis
-  l'accélération redresse la voiture en sortie (`REDRESSE`). En travers, le moteur pousse de côté et l'arrière
-  qui glisse freine : trop de dérive coûte du temps. L'aimant a sa limite (`AIMANT`) — ce qu'il retient, c'est
-  le virage moins ce que tiennent les pneus arrière et le moteur tourné vers l'intérieur : au-delà, la pointe
-  glisse vers l'extérieur et la voiture élargit en freinant (`ELARGIT`) ; si elle sort ainsi de la route, ou
-  si la voiture part en tête-à-queue ou touche un mur, la pointe décroche : la voiture glisse librement, puis
-  se raccroche à la ligne. La jauge GRIP du tableau de bord montre ce que l'aimant retient.
-  Mesuré sans rendu (`tests/pointe.gd`, un pilote qui ne fait que lever le pied ; GRIP_POINTE pour d'autres
-  réglages, GRIP_VISE pour un pilote plus ou moins osé) : un pilote prudent tourne en 112 s avec 21° de
-  dérive moyenne en virage ; un pilote qui ose (GRIP_VISE=2) en 98 s, 38° de moyenne, 57 s par deux tours
-  au-delà de 45°, 79° au plus fort des épingles ; le meilleur réglage du pilote (2,6) en 94 s ; plus osé,
-  la pointe sort de la route et décroche (8 fois en deux tours), et le tour retombe à 98 s. L'ancienne
-  conduite, pour comparer : 104 s, 7° de dérive moyenne.
+  avant de la voiture pour forcer les gros drifts », puis, sur la première version : « on dirait que c'est
+  scripté, la voiture se lance sur le côté de manière très artificielle ») : la carte RALLYE. Une voiture de
+  slot en vraie physique (`Voiture._pointe`, réglages dans `scripts/rallye.gd`) : la pointe avant est tenue
+  sur la trajectoire idéale comme le guide dans sa rainure, la caisse est libre derrière elle — sa masse, son
+  élan, sa rotation. Le guide ne pousse que de côté, et ce qu'il retient est calculé (ce qu'il faut pour que
+  la pointe suive la ligne), jamais imposé à la caisse. Plus aucun coup de pouce scripté : la dérive vient de
+  la force centrifuge, qui pousse l'arrière dehors, et des pneus arrière, qui le retiennent tant qu'ils
+  peuvent. Plus vite dans le virage, plus l'angle est grand (il se pose là où les pneus équilibrent la force) ;
+  pied levé, le poids passe à l'avant (`TRANSFERT`) et le frein moteur prend de l'adhérence aux roues arrière
+  (`FREIN_ARR`) : l'arrière part, la voiture pivote autour de son nez à l'entrée des épingles ; à fond, les
+  roues arrière transmettent la poussée et tiennent moins de côté (l'ellipse d'adhérence, `TRACTION`,
+  `MOTEUR`). Les roues avant suivent la trajectoire et contre-braquent d'elles-mêmes ; le pilote freine la
+  rotation de la caisse (`RATTRAPE`) sans choisir l'angle, pour qu'elle ne balance pas d'un côté à l'autre.
+  En travers, les pneus qui glissent freinent et le moteur pousse de biais : trop de dérive coûte du temps.
+  Le guide (les roues avant et l'aimant, `AIMANT`) a sa limite : dépassé, la pointe glisse vers l'extérieur ;
+  trop loin (`LACHE`), en tête-à-queue ou dans un mur pris vite, elle décroche : la voiture glisse librement,
+  puis le guide la reprend là où elle est et la ramène doucement sur la ligne — retournée, le commissaire la
+  remet dans le bon sens, arrêtée (`RETOURNEE`). La jauge GRIP du tableau de bord montre ce que le guide retient.
+  Mesuré sans rendu (`tests/pointe.gd`, un pilote qui ne fait que lever le pied et remettre les gaz ;
+  GRIP_POINTE pour d'autres réglages, GRIP_VISE pour un pilote plus ou moins osé) : prudent (1,0), 105 s,
+  15° de dérive moyenne en virage, 44° au plus fort des épingles ; 1,2 : 101 s, 18°, 55° ; 1,4 : 99,5 s,
+  19°, 70°, un décrochage ; le meilleur (1,7) : 98 s, 21°, 84° dans les épingles, deux décrochages par tour ;
+  trop osé (2,0), cinq décrochages et 100 s. Pareil avec une F1, une GT des années 70 ou un proto (aucune
+  voiture ne tourne en rond). L'ancienne conduite, pour comparer : 104 s, 7° de dérive moyenne.
 - **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
   comparer : la physique de la terre ci-dessus, avec ses propres records (ceux de la pointe sont à part).
 - **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;

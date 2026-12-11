@@ -49,7 +49,7 @@ func _process(dt: float) -> void:
 	var p: Voiture = c.player
 	t += dt
 	var gaz := false
-	if p.pointe: gaz = Pilote.pilote(p, 2.0)
+	if p.pointe: gaz = Pilote.pilote(p, float(OS.get_environment("GRIP_VISE")) if OS.get_environment("GRIP_VISE") != "" else 1.2)
 	else:
 		Course.aiThrottle(p, c.cars, c.dt, Catalogue.difficulte("hard"))
 		gaz = p.v < p.aiAllow - 0.3

@@ -49,41 +49,39 @@ static func regle(valeurs: String) -> void:
 
 
 ## LA POINTE AIMANTÉE (Voiture._pointe ; Bruno : « aller vers du plus slot racing, avec une aimantation de la
-## pointe avant de la voiture pour forcer les gros drifts ») : le mode « rally » du menu. La pointe avant suit
-## la trajectoire idéale, la caisse pivote derrière elle ; lever le pied fait partir l'arrière (le frein à
-## main), le gaz le fait dériver puis redresse la voiture en sortie. L'ancienne conduite reste au menu
-## (« rallyold ») pour comparer.
-static var NEZ := 0.42            # de la pointe au centre de la voiture, en longueurs de voiture
-static var AIMANT := 0.75         # ce que l'aimant retient, sur l'adhérence de la voiture : au-delà, la pointe décroche
-static var TRACTION := 1.8        # ce que les roues arrière transmettent, sur leur adhérence latérale
-static var MOTEUR := 0.5          # l'adhérence latérale que l'arrière perd quand les roues patinent à fond
-static var FREIN_MAIN := 0.4      # celle qu'il perd pied levé : le frein à main
-static var FLICK := 0.6           # le coup de reins : pied levé, la caisse tourne vers le virage qui arrive…
-static var ANTICIP_P := 0.45      # … dans tant de secondes
-static var AMORTI := 2.0          # ce qui calme les balancements de la caisse (1/s)
-static var RACLE := 1.0           # ce que l'arrière qui glisse coûte en vitesse
-static var PORTEFEUILLE := 0.3    # ce que le freinage fait passer l'arrière devant (1 : une remorque, qui se met en portefeuille)
-static var REDRESSE := 2.0        # ce que l'accélération redresse la voiture derrière la pointe
-static var DERIVE_MAX := 1.45     # la caisse ne tourne pas plus en travers (rad, 83°)
-static var TETE_A_QUEUE := 2.0    # au-delà, c'est le tête-à-queue : la pointe décroche
-const RAPPEL := 0.35              # la pointe revient sur la ligne en tant de secondes…
-const RAPPEL_V := 5.0             # … sans aller plus vite (m/s en travers)
-static var ELARGIT := 1.0         # l'aimant dépassé, la pointe glisse vers l'extérieur et la voiture freine (sur l'excès)
-const BORD := 0.5                 # la pointe à tant du bord de la route (vibreur compris) : elle décroche
-const FROTTE := 0.8               # décrochée, la voiture glisse sur la terre (sur son adhérence)
+## pointe avant de la voiture pour forcer les gros drifts ») : le mode « rally » du menu. La pointe tenue sur
+## la trajectoire idéale comme le guide d'une voiture de slot, la caisse libre derrière elle : la dérive vient
+## de la force centrifuge et des pneus arrière, rien d'autre. L'ancienne conduite reste au menu (« rallyold »).
+static var NEZ := 0.42            # du centre de la voiture à sa pointe, en longueurs de voiture
+static var AIMANT := 0.6          # ce que l'aimant ajoute aux roues avant pour tenir la pointe, sur l'adhérence
+static var GUIDE_LENT := 1.0      # ce qu'il gagne à l'arrêt (sur l'adhérence), et perd jusqu'à 36 km/h
+static var TENUE := 12.0          # la pointe ramenée sur la ligne à ce rythme (rad/s), dans la limite du guide
+static var TRACTION := 2.0        # ce que les roues transmettent en long (poussée, frein), sur leur adhérence
+static var MOTEUR := 0.5          # l'adhérence de côté que l'arrière perd encore quand ses roues patinent ou bloquent
+static var TRANSFERT := 0.3      # pied levé, la part du poids qui passe de l'arrière à l'avant
+static var FREIN_ARR := 0.25       # la part du freinage sur les roues arrière (le frein moteur)
+static var RATTRAPE := 2.5        # le pilote freine la rotation de la caisse par rapport à la trajectoire (1/s)
+static var BRAQUAGE_P := 0.75     # les roues avant ne braquent pas plus (rad) pour suivre la trajectoire
+static var TETE_A_QUEUE := 2.0    # au-delà (rad), c'est le tête-à-queue : la pointe décroche
+const LACHE := 2.5                # la pointe a glissé de plus de tant de mètres hors de la ligne : elle décroche
+const RAPPEL := 1.2               # après une glissade ou une reprise, la ligne visée revient sur la trajectoire en tant de secondes…
+const RAPPEL_V := 2.5             # … sans aller plus vite (m/s en travers)…
+const RAPPEL_A := 4.0             # … ni accélérer plus (m/s²)
 const DECROCHE_MIN := 0.6         # décrochée au moins tant de secondes…
 const DECROCHE_MAX := 1.5         # … au plus tant
-const RACCROCHE_V := 10.0         # elle se raccroche quand elle est retombée sous cette vitesse
+const RETOURNEE := 1.75           # plus en travers que cela (rad) au moment de la reprendre : le commissaire la retourne
+const CHOC_V := 6.0               # un mur touché plus vite (m/s) fait décrocher la pointe
+const RACCROCHE_V := 10.0         # il la reprend quand elle est retombée sous cette vitesse
 
-## GRIP_POINTE="aimant,traction,moteur,frein à main,coup de reins,anticipation,amorti,racle[,portefeuille,redresse,élargit]" : d'autres réglages.
+## GRIP_POINTE="aimant,traction,moteur,transfert[,freinArr,tenue,nez,rattrape]" : d'autres réglages.
 static func reglePointe(valeurs: String) -> void:
 	var v := valeurs.split(",")
-	if v.size() < 8: return
-	AIMANT = float(v[0]); TRACTION = float(v[1]); MOTEUR = float(v[2]); FREIN_MAIN = float(v[3]); FLICK = float(v[4])
-	ANTICIP_P = float(v[5]); AMORTI = float(v[6]); RACLE = float(v[7])
-	if v.size() > 8: PORTEFEUILLE = float(v[8])
-	if v.size() > 9: REDRESSE = float(v[9])
-	if v.size() > 10: ELARGIT = float(v[10])
+	if v.size() < 4: return
+	AIMANT = float(v[0]); TRACTION = float(v[1]); MOTEUR = float(v[2]); TRANSFERT = float(v[3])
+	if v.size() > 4: FREIN_ARR = float(v[4])
+	if v.size() > 5: TENUE = float(v[5])
+	if v.size() > 6: NEZ = float(v[6])
+	if v.size() > 7: RATTRAPE = float(v[7])
 
 
 ## LES NOTES DU COPILOTE : les virages de la spéciale, sur la trajectoire idéale, dans l'ordre de la piste.
