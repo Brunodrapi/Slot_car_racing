@@ -363,7 +363,7 @@ func sessionSuivante() -> void:
 ## Change d'écran. `nom` : accueil, paddock, course, resultats.
 func aller(nom: String, opts: Dictionary = {}) -> void:
 	# GRIP RALLYE : il n'a pas de paddock ; « Paddock » et « Quitter » ramènent au menu
-	if nom == "paddock" and String(opts.get("mode", "")) == "rally":
+	if nom == "paddock" and String(opts.get("mode", "")) in ["rally", "rallyold"]:
 		nom = "accueil"
 		opts = {}
 	# pas de menu sans nom (js/ui.js, menu) : le menu est la porte par laquelle tout le monde repasse

@@ -648,7 +648,7 @@ lance la spéciale — Stand de frites, la forêt des Ardennes (`Rallye.CIRCUIT`
 choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des records à part
 (`recordsRallye`), pas de tableau mondial, et le moteur GDScript (la terre n'est que dans Course).
 
-- **La physique** (`scripts/rallye.gd`, `Voiture.terre`) : moins d'adhérence, un pic de glissement plus
+- **La physique de la terre** (`scripts/rallye.gd`, `Voiture.terre` ; la carte ANCIEN RALLYE) : moins d'adhérence, un pic de glissement plus
   tardif, l'arrière qui perd de sa tenue quand il patine, une adhérence qui chute moins au-delà du pic,
   plus de braquage pour contre-braquer, un frein qui ne tient pas plus que le sol ; hors de la route,
   tout est meuble, et sortir n'annule pas le tour. Réglé sans rendu (`tests/rallye.gd`, GRIP_TERRE pour
@@ -659,6 +659,27 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   anticipe la courbure qui arrive dans `Rallye.ANTICIP` secondes, avec plus de poids (`Rallye.FF`) :
   la voiture entre dans les virages tournée de 13° vers l'intérieur au lieu de 9°, des tours de 104 s
   au lieu de 111, deux fois moins de chocs (`tests/rallye.gd`, « tournée à l'entrée »).
+- **La pointe aimantée** (Bruno : « au niveau pilotage ça ne fonctionne pas, on n'a pas le feeling rally, les
+  épingles au frein à main… mon idée serait d'aller vers du plus slot racing, avec une aimantation de la pointe
+  avant de la voiture pour forcer les gros drifts ») : la carte RALLYE. La pointe avant de la voiture est
+  tenue sur la trajectoire idéale, comme le guide d'une voiture de slot, et la caisse pivote librement derrière
+  elle (`Voiture._pointe`, réglages dans `scripts/rallye.gd`). Le virage pousse l'arrière dehors ; lever le pied
+  le lâche (le frein à main, `FREIN_MAIN`, avec un coup de reins vers le virage qui arrive, `FLICK`) et la
+  voiture pivote autour de son nez ; le gaz fait patiner les roues, l'arrière dérive (`MOTEUR`), puis
+  l'accélération redresse la voiture en sortie (`REDRESSE`). En travers, le moteur pousse de côté et l'arrière
+  qui glisse freine : trop de dérive coûte du temps. L'aimant a sa limite (`AIMANT`) — ce qu'il retient, c'est
+  le virage moins ce que tiennent les pneus arrière et le moteur tourné vers l'intérieur : au-delà, la pointe
+  glisse vers l'extérieur et la voiture élargit en freinant (`ELARGIT`) ; si elle sort ainsi de la route, ou
+  si la voiture part en tête-à-queue ou touche un mur, la pointe décroche : la voiture glisse librement, puis
+  se raccroche à la ligne. La jauge GRIP du tableau de bord montre ce que l'aimant retient.
+  Mesuré sans rendu (`tests/pointe.gd`, un pilote qui ne fait que lever le pied ; GRIP_POINTE pour d'autres
+  réglages, GRIP_VISE pour un pilote plus ou moins osé) : un pilote prudent tourne en 112 s avec 21° de
+  dérive moyenne en virage ; un pilote qui ose (GRIP_VISE=2) en 98 s, 38° de moyenne, 57 s par deux tours
+  au-delà de 45°, 79° au plus fort des épingles ; le meilleur réglage du pilote (2,6) en 94 s ; plus osé,
+  la pointe sort de la route et décroche (8 fois en deux tours), et le tour retombe à 98 s. L'ancienne
+  conduite, pour comparer : 104 s, 7° de dérive moyenne.
+- **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
+  comparer : la physique de la terre ci-dessus, avec ses propres records (ceux de la pointe sont à part).
 - **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;
   ni levier à l'écran, ni flèches du clavier, ni stick.
 - **Les notes du copilote** (« il faut les flèches pour savoir les virages qui arrivent ») : sous les

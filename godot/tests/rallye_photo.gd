@@ -1,6 +1,8 @@
 ## GRIP RALLYE en photos : le menu (la carte RALLYE), puis la spéciale, le pilote automatique au gaz jusqu'à
 ## la vitesse des virages ; une photo au départ, puis chaque fois que la voiture passe en travers
-## (au-delà de 12°), espacées d'au moins 4 s, jusqu'à GRIP_PHOTOS (6).
+## (au-delà de 12°, 30° avec la pointe aimantée), espacées d'au moins GRIP_ECART s (4), jusqu'à GRIP_PHOTOS (6).
+## GRIP_MODE=rallyold : l'ancienne conduite (la pointe aimantée sinon).
+## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
 extends Node
@@ -10,11 +12,18 @@ var photos := 0
 var derniere := -100.0
 var t := 0.0
 var maxi := 6
+var ecart := 4.0
+const Pilote := preload("res://tests/pointe.gd")
+var film := []
+var images := 0
+var filmT := 0.0
 
 
 func _ready() -> void:
 	if OS.get_cmdline_user_args().size(): dossier = OS.get_cmdline_user_args()[0]
 	if OS.get_environment("GRIP_PHOTOS") != "": maxi = int(OS.get_environment("GRIP_PHOTOS"))
+	if OS.get_environment("GRIP_ECART") != "": ecart = float(OS.get_environment("GRIP_ECART"))
+	if OS.get_environment("GRIP_FILM") != "": film = Array(OS.get_environment("GRIP_FILM").split(",")).map(func(x): return float(x))
 	var R: Dictionary = App.reglages
 	R.nomChoisi = true; R.nuit = false; R.voiture = "porsche991gt3r"; R.livree = 0; R.tours = 3
 	get_tree().create_timer(300.0, true, false, true).timeout.connect(func(): print("trop long"); get_tree().quit(1))
@@ -22,7 +31,7 @@ func _ready() -> void:
 	App.aller("accueil")
 	await get_tree().create_timer(2.0).timeout
 	await _photo("menu")
-	R.mode = "rally"
+	R.mode = OS.get_environment("GRIP_MODE") if OS.get_environment("GRIP_MODE") != "" else "rally"
 	App.aller("course")
 
 
@@ -39,16 +48,27 @@ func _process(dt: float) -> void:
 	var c: Course = jeu.course
 	var p: Voiture = c.player
 	t += dt
-	Course.aiThrottle(p, c.cars, c.dt, Catalogue.difficulte("hard"))
-	if p.v < p.aiAllow - 0.3: Input.action_press("gaz")
+	var gaz := false
+	if p.pointe: gaz = Pilote.pilote(p, 2.0)
+	else:
+		Course.aiThrottle(p, c.cars, c.dt, Catalogue.difficulte("hard"))
+		gaz = p.v < p.aiAllow - 0.3
+	if gaz: Input.action_press("gaz")
 	else: Input.action_release("gaz")
 	if c.state != "racing": return
+	if film.size() == 2:
+		if p.lap == 0 and p.s >= film[0] and p.s <= film[1] and t - filmT >= 0.1:
+			filmT = t; images += 1
+			_photo("film-%03d" % images)
+		elif images > 0 and (p.s > film[1] or p.lap > 0): get_tree().quit()
+		return
 	if photos == 0 and p.v > 25:
 		photos = 1; derniere = t
 		_photo("rallye-1")
 		return
-	if photos >= 1 and photos < maxi and t - derniere > 4 and absf(rad_to_deg(p.beta)) > 12:
+	var angle := rad_to_deg(p.derive if p.pointe else p.beta)
+	if photos >= 1 and photos < maxi and t - derniere > ecart and absf(angle) > (30 if p.pointe else 12):
 		photos += 1; derniere = t
-		print("  dérive %.0f° à %.0f km/h, %d m" % [rad_to_deg(p.beta), p.v * 3.6, p.s])
+		print("  dérive %.0f° à %.0f km/h, %d m" % [angle, p.v * 3.6, p.s])
 		_photo("rallye-%d" % photos)
 		if photos >= maxi: get_tree().create_timer(0.5).timeout.connect(func(): get_tree().quit())

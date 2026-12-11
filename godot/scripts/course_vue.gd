@@ -71,16 +71,22 @@ func _choix() -> void:
 	enLigne = App.enLigne
 	circuitId = Championnat.manche(App.championnatSolo).get("circuit", R.circuit)
 	# GRIP RALLYE : le contre-la-montre sur la terre, toujours sur la spéciale du rallye (Rallye)
-	if R.get("mode", "") == "rally": circuitId = Rallye.CIRCUIT
+	if String(R.get("mode", "")) in RALLYES: circuitId = Rallye.CIRCUIT
 	voitureId = R.voiture
 	if enLigne != null:
 		circuitId = String(enLigne.trackId)
 		voitureId = CourseEnLigne.voitureDe(enLigne, voitureId)
 
 
-## GRIP RALLYE : le contre-la-montre sur la terre (Rallye), pas en ligne.
+## GRIP RALLYE : le contre-la-montre sur la terre (Rallye), pas en ligne. « rally » : la pointe aimantée
+## (Voiture._pointe) ; « rallyold » : la première conduite, gardée pour comparer.
+const RALLYES := ["rally", "rallyold"]
 func rallye() -> bool:
-	return enLigne == null and String(App.reglages.get("mode", "")) == "rally"
+	return enLigne == null and String(App.reglages.get("mode", "")) in RALLYES
+
+
+func pointe() -> bool:
+	return rallye() and String(App.reglages.get("mode", "")) == "rally"
 
 
 func _nuit() -> bool:
@@ -195,9 +201,9 @@ func _depart() -> void:
 	if enLigne != null:
 		course = _courseEnLigne(modele, cat, h)
 	else: course = classe.new(piste, {
-		modele = modele, difficulte = Catalogue.difficulte(R.difficulte), mode = "timetrial" if R.mode in ["training", "rally"] or regler else R.mode, laps = int(manche.get("tours", R.tours)), phase = manche.get("phase", "course"), dureeSession = manche.get("duree", 0),
+		modele = modele, difficulte = Catalogue.difficulte(R.difficulte), mode = "timetrial" if R.mode in ["training", "rally", "rallyold"] or regler else R.mode, laps = int(manche.get("tours", R.tours)), phase = manche.get("phase", "course"), dureeSession = manche.get("duree", 0),
 		entrainement = R.mode == "training" and not regler, difficultes = Catalogue.donnees.difficultes,
-		degats = bool(R.get("degats", true)), rallye = rallye(),
+		degats = bool(R.get("degats", true)), rallye = rallye(), pointe = pointe(),
 		# le frein du couple circuit + voiture (la pastille FREINAGE), et le mode RÉGLER
 		frein = ReglageFrein.frein(circuitId, voitureId), reglage = reglageDemande,
 		nCars = n, roster = Catalogue.roster(maxi(n, 2), 0, cat, HasardGraine.new(int(programme.graine)) if not programme.is_empty() else h), livree = int(R.livree), nomJoueur = R.nom,
@@ -540,7 +546,8 @@ func _record() -> void:
 	# le rallye garde ses temps à part (recordsRallye), et ne va pas au tableau mondial des circuits
 	if course.rallye:
 		if not R.has("recordsRallye"): R.recordsRallye = {}
-		var cr: String = Rallye.CIRCUIT + "/" + R.voiture
+		# la pointe aimantée a ses propres temps ; l'ancienne conduite garde les premiers
+		var cr: String = Rallye.CIRCUIT + "/" + R.voiture + ("/pointe" if course.player.pointe else "")
 		if not R.recordsRallye.has(cr) or t < float(R.recordsRallye[cr]):
 			R.recordsRallye[cr] = t
 			App.sauve()

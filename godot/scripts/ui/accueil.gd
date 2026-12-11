@@ -140,6 +140,11 @@ func _ready() -> void:
 		elif m[4] == "rally": b.pressed.connect(func(): App.reglages.mode = "rally"; App.sauve(); App.aller("course"))
 		else: b.pressed.connect(func(): App.reglages.mode = m[4]; App.sauve(); App.aller("paddock", { mode = m[4] }))
 		modes.append(b)
+	# GRIP RALLYE : la première conduite de la terre, gardée à côté de la pointe aimantée pour comparer
+	var ancien := _carte("extra", Textes.t("rallyOld"), Color("#fff0d2"), Color("#171b19"))
+	ancien.icone = load("res://images/interface/rallye.svg")
+	ancien.pressed.connect(func(): App.reglages.mode = "rallyold"; App.sauve(); App.aller("course"))
+	extras.append(ancien)
 	var comment := _carte("extra", Textes.t("howto"), Color("#fff0d2"), Color("#171b19"))
 	comment.icone = Accueil._svg(SVG_AIDE)
 	comment.pressed.connect(func(): App.aller("comment"))

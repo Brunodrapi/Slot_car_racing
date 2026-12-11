@@ -183,6 +183,8 @@ func _buildGrid(opts: Dictionary) -> void:
 		for k in cars:
 			k.terre = true
 			k.gripBoost *= Rallye.GRIP
+		# la pointe aimantée (Rallye, Voiture._pointe) : la voiture du joueur
+		if bool(opts.get("pointe", false)): player.posePointe()
 	sansFantome = cars.filter(func(k): return k != fantome)
 
 
