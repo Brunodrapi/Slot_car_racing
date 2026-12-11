@@ -673,18 +673,29 @@ choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au menu), des
   (`FREIN_ARR`) : l'arrière part, la voiture pivote autour de son nez à l'entrée des épingles ; à fond, les
   roues arrière transmettent la poussée et tiennent moins de côté (l'ellipse d'adhérence, `TRACTION`,
   `MOTEUR`). Les roues avant suivent la trajectoire et contre-braquent d'elles-mêmes ; le pilote freine la
-  rotation de la caisse (`RATTRAPE`) sans choisir l'angle, pour qu'elle ne balance pas d'un côté à l'autre.
+  rotation de la caisse (`RATTRAPE`), pour qu'elle ne balance pas d'un côté à l'autre.
+- **Le virage qui vient** (Bruno : « il faut quand même prendre en compte le virage qui arrive pour préparer le
+  comportement adéquat de la voiture, sinon on n'aura pas des coups de frein à main quand il faut ») : le
+  pilote regarde la route sur une demi-seconde (`ANGLE_AVANCE`). Plus le virage qui vient est serré, plus il
+  veut la voiture en travers, de son côté (`ANGLE` : 52° devant une épingle, rien dans un virage à plus de
+  70 km/h) ; il fait tourner la caisse au rythme de la route qu'il voit venir (`ANTICIP_P`). Pied levé devant
+  une épingle, il tire le frein à main (`FM_PART`, `FM_DUREE`) : un coup sec, les roues arrière bloquent et
+  glissent, elles freinent dans le sens où elles glissent et ne tiennent plus de côté — c'est la force
+  centrifuge qui emmène l'arrière ; il le relâche la voiture assez en travers, ou dès qu'on remet les gaz.
+  Plus en travers que voulu de 15° (`ANGLE_MARGE`), dans un virage rapide pris pied levé à 190 km/h par
+  exemple, il contre-braque. Tout cela passe par le volant (un couple limité, `RATTRAPE`), jamais en posant
+  la caisse : si les pneus ne suivent pas, elle ne suit pas.
   En travers, les pneus qui glissent freinent et le moteur pousse de biais : trop de dérive coûte du temps.
   Le guide (les roues avant et l'aimant, `AIMANT`) a sa limite : dépassé, la pointe glisse vers l'extérieur ;
   trop loin (`LACHE`), en tête-à-queue ou dans un mur pris vite, elle décroche : la voiture glisse librement,
   puis le guide la reprend là où elle est et la ramène doucement sur la ligne — retournée, le commissaire la
   remet dans le bon sens, arrêtée (`RETOURNEE`). La jauge GRIP du tableau de bord montre ce que le guide retient.
   Mesuré sans rendu (`tests/pointe.gd`, un pilote qui ne fait que lever le pied et remettre les gaz ;
-  GRIP_POINTE pour d'autres réglages, GRIP_VISE pour un pilote plus ou moins osé) : prudent (1,0), 105 s,
-  15° de dérive moyenne en virage, 44° au plus fort des épingles ; 1,2 : 101 s, 18°, 55° ; 1,4 : 99,5 s,
-  19°, 70°, un décrochage ; le meilleur (1,7) : 98 s, 21°, 84° dans les épingles, deux décrochages par tour ;
-  trop osé (2,0), cinq décrochages et 100 s. Pareil avec une F1, une GT des années 70 ou un proto (aucune
-  voiture ne tourne en rond). L'ancienne conduite, pour comparer : 104 s, 7° de dérive moyenne.
+  GRIP_POINTE pour d'autres réglages, GRIP_VISE pour un pilote plus ou moins osé) : prudent (1,0), 103 s,
+  14° de dérive moyenne en virage, 40° au plus fort des épingles ; 1,2 : 97,6 s, 16°, 46° ; 1,4 : 93,4 s,
+  17°, 51° ; le meilleur (1,7) : 89 s, 19°, 58°, toujours sans décrochage ; trop osé (2,0), trois
+  décrochages et 90 s. Pareil avec une F1, une GT des années 60 ou 70, un proto : aucun décrochage à une
+  allure raisonnable. L'ancienne conduite, pour comparer : 104 s, 7° de dérive moyenne.
 - **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
   comparer : la physique de la terre ci-dessus, avec ses propres records (ceux de la pointe sont à part).
 - **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;

@@ -35,9 +35,13 @@ func _init() -> void:
 	var maxi := 0.0
 	var herbe := 0.0
 	var leve := 0.0
+	var fm := 0.0
+	var fmN := 0
+	var fmAvant := false
 	var ecartMax := 0.0
 	var entree := []
 	var auPlus := {}
+	var tVir := {}
 	var sAvant := -1.0
 	var trace := OS.get_environment("GRIP_TRACE") != ""
 	var n := 0
@@ -53,6 +57,9 @@ func _init() -> void:
 		dAvant = p.decroches
 		etat = "v %.1f gaz %d dérive %+.1f° charge %.2f k %+.4f w %+.2f" % [p.v, gaz, rad_to_deg(p.derive), p.usage, piste.lineCurv(p.s, 0), p.w]
 		if gaz == 0.0: leve += course.dt
+		if p.freinMain: fm += course.dt
+		if p.freinMain and not fmAvant: fmN += 1
+		fmAvant = p.freinMain
 		var b := absf(rad_to_deg(p.derive))
 		if absf(piste.lineCurv(p.s, 0)) > 0.004 and p.v > 8 and p.decroche == 0:
 			virage += course.dt; derive += b * course.dt
@@ -65,10 +72,12 @@ func _init() -> void:
 			var vg: Dictionary = lents[i]
 			if sAvant >= 0 and piste.diff(sAvant, vg.debut) > 0 and piste.diff(p.s, vg.debut) <= 0:
 				entree.append(rad_to_deg(p.derive) * vg.sens)
+			if p.lap == 0 and piste.diff(vg.debut - 60, p.s) >= 0 and piste.diff(p.s, vg.fin + 40) >= 0:
+				tVir[i] = tVir.get(i, 0.0) + course.dt
 			if piste.diff(vg.debut, p.s) >= 0 and piste.diff(p.s, vg.fin) >= 0:
 				auPlus[i] = maxf(auPlus.get(i, 0.0), rad_to_deg(p.derive) * vg.sens)
 		if trace and n % (int(OS.get_environment("GRIP_PAS")) if OS.get_environment("GRIP_PAS") != "" else 12) == 0 and p.lap == 0 and OS.get_environment("GRIP_TRACE") == "2":
-			print("  s %6.0f v %5.1f vl %+5.1f w %+5.2f km/h %4.0f gaz %d dérive %+5.1f° braq %+5.1f° charge %4.2f écart %+5.2f αF %+5.1f αR %+5.1f Ff %+5.1f Fr %+5.1f k %+.4f%s" % [p.s, p.v, p.vl, p.w, p.v * 3.6, gaz, rad_to_deg(p.derive), rad_to_deg(p.delta), p.usage, p.ecartNez, rad_to_deg(p.alphaF), rad_to_deg(p.alphaR), p.Ff, p.Fr, piste.lineCurv(p.s, 0), " DÉCROCHÉE" if p.decroche > 0 else ""])
+			print("  s %6.0f v %5.1f vl %+5.1f w %+5.2f km/h %4.0f gaz %d dérive %+5.1f° braq %+5.1f° charge %4.2f écart %+5.2f αF %+5.1f αR %+5.1f Ff %+5.1f Fr %+5.1f k %+.4f%s%s" % [p.s, p.v, p.vl, p.w, p.v * 3.6, gaz, rad_to_deg(p.derive), rad_to_deg(p.delta), p.usage, p.ecartNez, rad_to_deg(p.alphaF), rad_to_deg(p.alphaR), p.Ff, p.Fr, piste.lineCurv(p.s, 0), " DÉCROCHÉE" if p.decroche > 0 else "", " FREIN À MAIN" if p.freinMain else ""])
 		sAvant = p.s
 		if p.lap >= tours: break
 	var tps := ", ".join(p.lapTimes.map(func(t): return "%.2f" % t))
@@ -76,9 +85,9 @@ func _init() -> void:
 	for x in entree: e += x
 	var m := 0.0
 	for x in auPlus.values(): m += x
-	print("pointe %s · vise %.2f · tours %s s · dérive en virage %4.1f° (max %4.1f°) · >25° %5.1f s, >45° %4.1f s · épingles (%d) : %+4.1f° à l'entrée, %+4.1f° au plus fort · élargi %4.1f s (%.1f m au plus) · décrochages %d · chocs %d · herbe %4.1f s · pied levé %4.1f s" % [
-		[Rallye.AIMANT, Rallye.TRACTION, Rallye.MOTEUR, Rallye.TRANSFERT, Rallye.FREIN_ARR, Rallye.TENUE, Rallye.NEZ, Rallye.RATTRAPE], vise, tps,
-		derive / maxf(1e-3, virage), maxi, t25, t45, lents.size(), e / maxf(1, entree.size()), m / maxf(1, auPlus.size()), p.large, ecartMax, p.decroches, p.barrierHits, herbe, leve])
+	print("pointe %s · vise %.2f · tours %s s · dérive en virage %4.1f° (max %4.1f°) · >25° %5.1f s, >45° %4.1f s · épingles (%d) : %+4.1f° à l'entrée, %+4.1f° au plus fort · élargi %4.1f s (%.1f m au plus) · décrochages %d · chocs %d · herbe %4.1f s · pied levé %4.1f s · frein à main %d fois, %4.1f s · virages lents (1er tour) %s" % [
+		[Rallye.AIMANT, Rallye.TRACTION, Rallye.MOTEUR, Rallye.TRANSFERT, Rallye.FREIN_ARR, Rallye.TENUE, Rallye.NEZ, Rallye.RATTRAPE, Rallye.ANTICIP_P, Rallye.ANGLE, Rallye.ANGLE_G, Rallye.FM_PART, Rallye.FM_DUREE, Rallye.ANGLE_AVANCE, Rallye.ANGLE_MARGE], vise, tps,
+		derive / maxf(1e-3, virage), maxi, t25, t45, lents.size(), e / maxf(1, entree.size()), m / maxf(1, auPlus.size()), p.large, ecartMax, p.decroches, p.barrierHits, herbe, leve, fmN, fm, " ".join(tVir.keys().map(func(i): return "%.0f:%.2f" % [lents[i].debut, tVir[i]]))])
 
 
 ## Le pilote : le gaz tant que la voiture est sous la vitesse qu'il croit tenable (vise fois l'adhérence)

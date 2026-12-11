@@ -51,16 +51,30 @@ static func regle(valeurs: String) -> void:
 ## LA POINTE AIMANTÉE (Voiture._pointe ; Bruno : « aller vers du plus slot racing, avec une aimantation de la
 ## pointe avant de la voiture pour forcer les gros drifts ») : le mode « rally » du menu. La pointe tenue sur
 ## la trajectoire idéale comme le guide d'une voiture de slot, la caisse libre derrière elle : la dérive vient
-## de la force centrifuge et des pneus arrière, rien d'autre. L'ancienne conduite reste au menu (« rallyold »).
+## de la force centrifuge et des pneus arrière. Le pilote, lui, regarde le virage qui vient (« il faut quand même
+## prendre en compte le virage qui arrive… sinon on n'aura pas de coups de frein à main quand il faut ») : il
+## veut la voiture en travers devant une épingle, tire le frein à main, contre-braque quand elle en fait trop —
+## à la force du volant, jamais en poussant la caisse. L'ancienne conduite reste au menu (« rallyold »).
 static var NEZ := 0.42            # du centre de la voiture à sa pointe, en longueurs de voiture
 static var AIMANT := 0.6          # ce que l'aimant ajoute aux roues avant pour tenir la pointe, sur l'adhérence
 static var GUIDE_LENT := 1.0      # ce qu'il gagne à l'arrêt (sur l'adhérence), et perd jusqu'à 36 km/h
 static var TENUE := 12.0          # la pointe ramenée sur la ligne à ce rythme (rad/s), dans la limite du guide
 static var TRACTION := 2.0        # ce que les roues transmettent en long (poussée, frein), sur leur adhérence
 static var MOTEUR := 0.5          # l'adhérence de côté que l'arrière perd encore quand ses roues patinent ou bloquent
-static var TRANSFERT := 0.3      # pied levé, la part du poids qui passe de l'arrière à l'avant
-static var FREIN_ARR := 0.25       # la part du freinage sur les roues arrière (le frein moteur)
+static var TRANSFERT := 0.3       # pied levé, la part du poids qui passe de l'arrière à l'avant
+static var FREIN_ARR := 0.25      # la part du freinage sur les roues arrière (le frein moteur)
 static var RATTRAPE := 2.5        # le pilote freine la rotation de la caisse par rapport à la trajectoire (1/s)
+static var ANTICIP_P := 0.25      # … et la fait tourner au rythme de la route qu'il verra dans tant de secondes
+static var ANGLE_AVANCE := 0.5    # LE VIRAGE QUI VIENT : le pilote regarde la route sur tant de secondes…
+static var ANGLE := 0.9           # … et veut la voiture en travers de tant (rad) devant une épingle…
+const ANGLE_K0 := 0.03            # … rien dans un virage plus large que cela (courbure, 1/m : 70 km/h sur la terre)…
+const ANGLE_K1 := 0.15            # … tout dans un plus serré (une épingle, 30 km/h)
+static var ANGLE_G := 2.5         # il l'y met à ce rythme (1/s), dans la limite de RATTRAPE
+static var ANGLE_MARGE := 0.26    # plus en travers que cela au-delà de ce qu'il veut (rad), de n'importe quel côté : il contre-braque
+static var FM_PART := 0.6         # LE FREIN À MAIN : pied levé, quand il veut au moins cette part de l'angle (les épingles)…
+static var FM_DUREE := 0.35       # … un coup sec, jamais plus de tant de secondes
+static var FM_GLISSE := 0.85      # les roues bloquées glissent : ce qu'elles tiennent encore, sur leur adhérence
+const FM_V := 6.0                 # pas en dessous de cette vitesse (m/s)
 static var BRAQUAGE_P := 0.75     # les roues avant ne braquent pas plus (rad) pour suivre la trajectoire
 static var TETE_A_QUEUE := 2.0    # au-delà (rad), c'est le tête-à-queue : la pointe décroche
 const LACHE := 2.5                # la pointe a glissé de plus de tant de mètres hors de la ligne : elle décroche
@@ -73,7 +87,7 @@ const RETOURNEE := 1.75           # plus en travers que cela (rad) au moment de 
 const CHOC_V := 6.0               # un mur touché plus vite (m/s) fait décrocher la pointe
 const RACCROCHE_V := 10.0         # il la reprend quand elle est retombée sous cette vitesse
 
-## GRIP_POINTE="aimant,traction,moteur,transfert[,freinArr,tenue,nez,rattrape]" : d'autres réglages.
+## GRIP_POINTE="aimant,traction,moteur,transfert[,freinArr,tenue,nez,rattrape,anticip,angle,angleG,fmPart,fmDuree,angleAvance,angleMarge]" : d'autres réglages.
 static func reglePointe(valeurs: String) -> void:
 	var v := valeurs.split(",")
 	if v.size() < 4: return
@@ -82,6 +96,13 @@ static func reglePointe(valeurs: String) -> void:
 	if v.size() > 5: TENUE = float(v[5])
 	if v.size() > 6: NEZ = float(v[6])
 	if v.size() > 7: RATTRAPE = float(v[7])
+	if v.size() > 8: ANTICIP_P = float(v[8])
+	if v.size() > 9: ANGLE = float(v[9])
+	if v.size() > 10: ANGLE_G = float(v[10])
+	if v.size() > 11: FM_PART = float(v[11])
+	if v.size() > 12: FM_DUREE = float(v[12])
+	if v.size() > 13: ANGLE_AVANCE = float(v[13])
+	if v.size() > 14: ANGLE_MARGE = float(v[14])
 
 
 ## LES NOTES DU COPILOTE : les virages de la spéciale, sur la trajectoire idéale, dans l'ordre de la piste.

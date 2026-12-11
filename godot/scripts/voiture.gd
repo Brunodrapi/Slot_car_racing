@@ -275,6 +275,9 @@ var latPointe := 0.0         # où est la pointe, en travers de la piste
 var grillePointe := true     # la pointe suivait la place sur la grille
 var chargePointe := 0.0      # ce que le guide retient (m/s²)
 var decroche := 0.0          # > 0 : la pointe a décroché depuis tant de secondes
+var freinMain := false       # le pilote tire le frein à main (les roues arrière bloquent)
+var freinMainFait := false   # … il l'a tiré pour ce virage
+var freinMainT := 0.0        # … depuis tant de secondes
 var decroches := 0           # combien de fois
 
 
@@ -790,6 +793,7 @@ func posePointe() -> void:
 	derive = 0; decroche = 0; glissePointe = 0; ecartPointe = 0; ecartV = 0; large = 0
 	grillePointe = not is_nan(gridLat)
 	latPointe = _latLigne(s)
+	freinMain = false; freinMainFait = false; freinMainT = 0
 
 
 func _latLigne(ss: float) -> float:
@@ -805,7 +809,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var kk := pow(0.28 * c.length, 2) * (5 / c.laneK)
 	# hors de la route, dans l'herbe
 	var surface := Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else 1.0
-	var gTot := gripAt(absf(v)) * surface
+	var gTot := gripAt(Piste.hypot(v, vl)) * surface    # l'appui vient de la vitesse, en travers ou pas
 	if decroche > 0: decroche += dt
 	var libre := engineStopped or decroche > 0
 	var bx0 := x
@@ -895,6 +899,36 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var ell := Piste.hypot(FxR / maxf(1e-3, cxR), FyR / maxf(1e-3, gR)) if not loose else 0.0
 	if ell > 1:
 		FxR /= ell; FyR /= ell
+	# LE VIRAGE QUI VIENT : le pilote s'y prépare. Il regarde la route sur Rallye.ANGLE_AVANCE secondes : plus
+	# le virage qui vient est serré, plus il veut la voiture en travers, du côté du virage (Rallye.ANGLE) ;
+	# pied levé, devant une épingle, il tire le frein à main (Rallye.FM_*). Les roues arrière bloquent et
+	# glissent : elles freinent dans le sens où elles glissent et ne tiennent plus de côté — la force
+	# centrifuge emmène l'arrière. Il le relâche la voiture assez en travers, au bout d'un coup sec, ou dès
+	# qu'on remet les gaz ; il ne le retire qu'au virage suivant.
+	var tireFm := false
+	var angleVise := 0.0                         # l'angle qu'il veut maintenant (rad, du côté du virage)
+	var sensVir := 0.0
+	var enTravers := 0.0
+	if not libre and not grille and Vt > Rallye.FM_V:
+		var kPrep := 0.0
+		for q in 4:
+			var kq := T.lineCurv(sN + Vt * Rallye.ANGLE_AVANCE * (q + 1) / 4.0, 0)
+			if absf(kq) > absf(kPrep): kPrep = kq
+		sensVir = sgn(kPrep)
+		enTravers = derive * sensVir
+		angleVise = Rallye.ANGLE * Piste.clamp_((absf(kPrep) - Rallye.ANGLE_K0) / (Rallye.ANGLE_K1 - Rallye.ANGLE_K0), 0, 1)
+	if angleVise == 0.0: freinMainFait = false; freinMainT = 0.0
+	elif enTravers >= angleVise * 0.7 or freinMainT >= Rallye.FM_DUREE: freinMainFait = true
+	if not freinMainFait and angleVise >= Rallye.ANGLE * Rallye.FM_PART and gaz == 0.0 and not loose:
+		tireFm = true
+	freinMain = tireFm
+	if freinMain: freinMainT += dt
+	if freinMain:
+		var vRy := wl - w * b
+		var vR := maxf(1.0, Piste.hypot(u, vRy))
+		var glisse_ := gR * Rallye.FM_GLISSE
+		FxR = -glisse_ * u / vR
+		FyR = -glisse_ * vRy / vR
 	var Fx := FxR
 	var Fy := FyR
 	var tau := -b * FyR
@@ -925,8 +959,17 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 		Fx -= tire * u / sp; Fy -= tire * wl / sp
 	# le pilote rattrape la caisse au volant : il freine sa rotation par rapport à la trajectoire (il ne
 	# choisit pas l'angle, que les forces donnent ; il l'empêche de balancer d'un côté à l'autre)
+	# il regarde où va la route : il fait tourner la caisse au rythme du virage qui arrive, un peu en avance
+	# et, dans un virage lent, il la met en travers de l'angle qu'il veut (ou l'y ramène si elle en fait trop)
 	if not libre:
-		tau -= Rallye.RATTRAPE * (kk + dn * dn) * (w - Vt * Km * sensM)
+		var kVise := Km * sensM if grille else T.lineCurv(sN + maxf(0, Vt) * Rallye.ANTICIP_P, 0)
+		var wVise := Vt * kVise
+		# l'écart à l'angle qu'il veut (aucun hors des virages lents) : il met la voiture en travers dans les
+		# virages lents ; au-delà de Rallye.ANGLE_MARGE en trop, de n'importe quel côté, il contre-braque
+		var ecartA := derive - angleVise * sensVir
+		if angleVise > 0 and ecartA * sensVir < 0: wVise -= Rallye.ANGLE_G * ecartA
+		elif absf(ecartA) > Rallye.ANGLE_MARGE: wVise -= Rallye.ANGLE_G * (ecartA - sgn(ecartA) * Rallye.ANGLE_MARGE)
+		tau -= Rallye.RATTRAPE * (kk + dn * dn) * (w - wVise)
 	# le guide : la force de côté qu'il faut à la pointe pour suivre la ligne (et y revenir)
 	var G := 0.0
 	var Greq := 0.0
