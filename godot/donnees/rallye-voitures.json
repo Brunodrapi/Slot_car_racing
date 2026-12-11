@@ -9,12 +9,13 @@
     "grip": 15.2,
     "slipPeak": 0.125,
     "cliff": 0.18,
-    "length": 4.4,
+    "length": 4.405,
     "width": 1.77,
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 0.92,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.525
   },
   {
     "id": "lancia-stratos",
@@ -31,7 +32,8 @@
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 1,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.18
   },
   {
     "id": "mini-cooper-s",
@@ -48,7 +50,8 @@
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 1,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.036
   },
   {
     "id": "alpine-a110-1969",
@@ -78,11 +81,12 @@
     "slipPeak": 0.14,
     "cliff": 0.19,
     "length": 4.16,
-    "width": 1.8,
+    "width": 1.79,
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 0.65,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.224
   },
   {
     "id": "lancia-delta-s4-1986",
@@ -94,12 +98,13 @@
     "grip": 14.6,
     "slipPeak": 0.118,
     "cliff": 0.24,
-    "length": 4.0,
+    "length": 3.99,
     "width": 1.88,
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 0.94,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.44
   },
   {
     "id": "peugeot-205-turbo-16-1986",
@@ -111,12 +116,13 @@
     "grip": 14.8,
     "slipPeak": 0.127,
     "cliff": 0.21,
-    "length": 3.83,
-    "width": 1.67,
+    "length": 3.825,
+    "width": 1.674,
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 0.76,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.54
   },
   {
     "id": "bmw-m3-1987",
@@ -133,7 +139,8 @@
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 1,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.562
   },
   {
     "id": "bmw-m1-procar-rallye",
@@ -150,7 +157,8 @@
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 1,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.6
   },
   {
     "id": "ferrari-f40-rallye",
@@ -162,12 +170,13 @@
     "grip": 13.6,
     "slipPeak": 0.11,
     "cliff": 0.29,
-    "length": 4.36,
+    "length": 4.43,
     "width": 1.97,
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 0.63,
-    "dcHigh": 1
+    "dcHigh": 1,
+    "wheelbase": 2.45
   },
   {
     "id": "porsche-959-dakar",

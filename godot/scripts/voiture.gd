@@ -23,6 +23,7 @@ class Modele:
 	var rearBias: float
 	var cliff: float
 	var slipPeak: float
+	var wheelbase: float
 	var length: float
 	var width: float
 	var zoom: float
@@ -40,6 +41,7 @@ class Modele:
 			m.set(cle, d[cle])
 		m.id = d.id
 		m.nom = d.nom
+		m.wheelbase = float(d.get("wheelbase", m.length * 0.6))
 		m.frontDrive = float(d.get("frontDrive", 0.0))
 		if d.has("drivers"): m.drivers = int(d.drivers)
 		if d.has("cat"): m.cat = d.cat
@@ -872,8 +874,8 @@ func _latLigne(ss: float) -> float:
 func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var T := track
 	var c := cls
-	var a := c.length * 0.3                    # du centre aux roues avant, aux roues arrière
-	var b := c.length * 0.3
+	var a := c.wheelbase * 0.5  # centre de masse encore supposé à mi-empattement
+	var b := c.wheelbase * 0.5
 	var dn := c.length * Rallye.NEZ            # du centre à la pointe
 	var kk := pow(0.28 * c.length, 2) * (5 / c.laneK)
 	# hors de la route, dans l'herbe ; sur la route, son sol (Piste.adherence : la terre, l'asphalte, la neige,
