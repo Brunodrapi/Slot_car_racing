@@ -102,7 +102,7 @@ func _draw() -> void:
 	hb = 64.0 if tel else 65.0
 	_place()
 	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
-	draw_rect(Rect2(0, 0, W, H), FOND)
+	draw_rect(Rect2(0, 0, W, H), Paddock.PC_FEUILLE)
 	# les cartes, sous la barre du titre
 	draw_set_transform(Vector2(0, -defile * k), 0, Vector2(k, k))
 	for i in liste.size():
@@ -168,15 +168,13 @@ func _montre(r: Rect2) -> void:
 func _carteRallye(i: int, r: Rect2) -> void:
 	var R: Dictionary = liste[i]
 	var c := _couleurs(String(R.get("decor", "foret")))
-	var fond: Color = c[0]
-	var encre: Color = c[1]
-	Style.biseau(self, r, fond)
-	if i == choix: _cadre(r.grow(-3))
+	var encre := Paddock.PC_ENCRE
+	_cartePaddock(r, i == choix)
 	# la carte du rallye : ses spéciales à leur vraie place
 	var m := r.size.y - 20
 	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
-	draw_rect(carre, Color(0, 0, 0, 0.22))
-	_carteDesSpeciales(R, carre.grow(-7), encre)
+	draw_rect(carre, c[0])
+	_carteDesSpeciales(R, carre.grow(-7), c[1])
 	var x := carre.end.x + 14
 	var place := r.end.x - 14 - x
 	var fN := 24 if tel else 32
@@ -217,14 +215,12 @@ func _carteSpeciale(i: int, r: Rect2) -> void:
 	var S: Dictionary = liste[i]
 	var id := String(S.id)
 	var c := _couleurs(String(S.get("decor", rallye.get("decor", "foret"))))
-	var fond: Color = c[0]
-	var encre: Color = c[1]
-	Style.biseau(self, r, fond)
-	if i == choix: _cadre(r.grow(-3))
+	var encre := Paddock.PC_ENCRE
+	_cartePaddock(r, i == choix)
 	# le tracé, à gauche, dans un carré
 	var m := r.size.y - 20
 	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
-	draw_rect(carre, Color(0, 0, 0, 0.22))
+	draw_rect(carre, c[0])
 	_trace(S, carre.grow(-8))
 	var x := carre.end.x + 14
 	var place := r.end.x - 14 - x
@@ -257,7 +253,7 @@ func _carteSpeciale(i: int, r: Rect2) -> void:
 	# le record de cette spéciale avec ta voiture
 	var rec := _record(id)
 	var txt := Textes.t("stageRecord", Style.temps(rec)) if rec > 0 else Textes.t("stageNoRecord")
-	Style.texte(self, txt, Vector2(x, r.end.y - 12), fR, Style.LIGNE_JAUNE if rec > 0 and fond.get_luminance() < 0.5 else encre)
+	Style.texte(self, txt, Vector2(x, r.end.y - 12), fR, Paddock.PC_ROUGE if rec > 0 else encre)
 
 
 ## Le record de la spéciale `id` avec ta voiture (-1 : pas de temps).
@@ -284,12 +280,11 @@ func _pastilles(l: Array, x: float, y: float, droite: float, basMax: float) -> v
 
 
 ## Le cadre jaune de la carte choisie, au biseau de la carte (Style.biseau).
-func _cadre(r: Rect2) -> void:
-	var cut := minf(9, r.size.y * .23)
-	var x := r.position.x
-	var y := r.position.y
-	var pts := PackedVector2Array([Vector2(x + cut, y), Vector2(r.end.x, y), Vector2(r.end.x - cut, r.end.y), Vector2(x, r.end.y), Vector2(x + cut, y)])
-	draw_polyline(pts, Style.LIGNE_JAUNE, 3, true)
+func _cartePaddock(r: Rect2, selection: bool) -> void:
+	draw_rect(r, Paddock.PC_CREME)
+	draw_rect(r, Paddock.PC_ROUGE if selection else Paddock.PC_BORD, false, 3 if selection else 2)
+	if selection:
+		draw_rect(Rect2(r.position.x + 2, r.end.y - 6, r.size.x - 4, 4), Paddock.PC_ROUGE)
 
 
 ## `txt` coupé aux espaces en lignes d'au plus `place` points de large.

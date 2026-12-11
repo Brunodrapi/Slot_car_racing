@@ -1,13 +1,12 @@
 extends Control
 
 var colonne := VBoxContainer.new()
-var image := TextureRect.new()
-var selecteur := OptionButton.new()
+var grille := GridContainer.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var fond := ColorRect.new()
-	fond.color = Color("#192721")
+	fond.color = Color("#192721") if App.ecranNom == "classementRallye" else Paddock.PC_FEUILLE
 	add_child(fond)
 	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var scroll := ScrollContainer.new()
@@ -20,7 +19,9 @@ func _ready() -> void:
 	centre.add_child(colonne)
 	colonne.add_theme_constant_override("separation", 10)
 	if App.ecranNom == "classementRallye": _classement()
-	else: _garage()
+	else:
+		scroll.follow_focus = true
+		_garage()
 
 func _txt(fr: String, en: String) -> String:
 	return en if Textes.langue() == "en" else fr
@@ -42,29 +43,38 @@ func _bouton(t: String, action: Callable) -> Button:
 	return b
 
 func _garage() -> void:
-	_label(_txt("CHOIX DE LA VOITURE", "CHOOSE YOUR CAR"), 31)
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.custom_minimum_size = Vector2(280, 158)
-	colonne.add_child(image)
+	var titre := Tel.titre(_txt("CHOIX DE LA VOITURE", "CHOOSE YOUR CAR"), 30, Paddock.PC_ENCRE)
+	colonne.add_child(titre)
+	colonne.add_child(grille)
+	grille.add_theme_constant_override("h_separation", 6)
+	grille.add_theme_constant_override("v_separation", 6)
 	for v in Catalogue.voituresDe("rally"):
-		selecteur.add_item(v.nom)
-		var i := selecteur.item_count - 1
-		selecteur.set_item_metadata(i, v.id)
-		if v.id == Catalogue.rallyeChoisi(App.reglages): selecteur.select(i)
-	colonne.add_child(selecteur)
-	selecteur.custom_minimum_size.y = 44
-	selecteur.item_selected.connect(_affiche)
-	_affiche(selecteur.selected)
-	_bouton(Textes.t("rallyesTitle"), func():
-		App.reglages.voitureRallye = selecteur.get_item_metadata(selecteur.selected)
-		App.sauve()
-		App.aller("speciales"))
-	_bouton(Textes.t("backWord"), func(): App.aller("accueil"))
-	selecteur.grab_focus.call_deferred()
+		var carte := Bouton.new(v.nom, Paddock.PC_CREME, Paddock.PC_ENCRE, 15)
+		carte.custom_minimum_size = Vector2(165, 90)
+		carte.centre = true
+		carte.ligne = 74
+		carte.coupe = 0
+		carte.set_meta("voiture", v)
+		var sel: bool = v.id == Catalogue.rallyeChoisi(App.reglages)
+		carte.set_meta("sel", sel)
+		carte.dessinPlus = Paddock._carteVoiturePC.bind(carte, false)
+		carte.pressed.connect(_choisit.bind(v.id))
+		grille.add_child(carte)
+		if sel: carte.grab_focus.call_deferred()
+	var retour := Bouton.new(Textes.t("backWord"), Style.NUIT_PLEINE, Style.CREME)
+	retour.custom_minimum_size.y = 44
+	retour.pressed.connect(func(): App.aller("accueil"))
+	colonne.add_child(retour)
+	resized.connect(_colonnes)
+	_colonnes()
 
-func _affiche(i: int) -> void:
-	image.texture = load("res://images/vignettes/%s-0.png" % selecteur.get_item_metadata(i))
+func _colonnes() -> void:
+	grille.columns = clampi(int((size.x - 24) / 171), 1, 4)
+
+func _choisit(id: String) -> void:
+	App.reglages.voitureRallye = id
+	App.sauve()
+	App.aller("speciales")
 
 func _classement() -> void:
 	var r = App.epreuveRallye
