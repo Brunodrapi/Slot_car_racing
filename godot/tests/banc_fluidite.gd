@@ -113,6 +113,8 @@ func _ready() -> void:
 		ch.get("physique", 0) / 1000.0 / n, float(ch.get("pas", 0)) / n, ch.get("degats", 0) / 1000.0 / n, ch.get("mecanos", 0) / 1000.0 / n,
 		ch.get("effets", 0) / 1000.0 / n, ch.get("son", 0) / 1000.0 / n])
 	A.chronos = {}
+	for ov in jeu.get_children():
+		if ov is ObjetsVue: print("  objets : %d paquets dessinés sur %d, %d sommets, %d images avec un paquet visible pas encore dessiné" % [ov.faits, ov._paquets.size(), ov.sommets, ov.manques])
 	# GRIP_PHOTO=<fichier.png> : la course figée, une photo de ce qu'on voit
 	if OS.get_environment("GRIP_PHOTO") != "":
 		jeu.process_mode = Node.PROCESS_MODE_DISABLED

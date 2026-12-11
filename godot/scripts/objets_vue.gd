@@ -4,6 +4,9 @@
 ## Chaque paquet est un seul dessin (Lot : ses disques, polygones et traits en triangles, une seule liste) :
 ## dessinés forme par forme, les 3300 objets de la spéciale envoyaient 1400 dessins par image à la carte
 ## graphique, et la course ramait au téléphone (Bruno : « Ça lag pas mal »).
+## Et petit à petit (Bruno : « Pour les objets tu ne peux pas les afficher petit à petit ? ») : au chargement,
+## seulement les paquets autour du départ ; puis, en roulant, ceux qui approchent de l'écran (PORTEE), au plus
+## PAR_IMAGE par image, les plus proches d'abord ; ceux restés loin derrière (OUBLI) sont défaits.
 class_name ObjetsVue
 extends Node2D
 
@@ -15,9 +18,16 @@ const SAPIN := [Color("#1c3f26"), Color("#285634"), Color("#3c7140")]
 const PIERRE := [Color("#64615a"), Color("#8b8880"), Color("#b2aea4")]
 const BOIS := [Color("#5a3d25"), Color("#7a5634"), Color("#caa676"), Color("#9a774e")]
 
+const PORTEE := 120.0                             # un paquet à moins de tant (m) de l'écran est dessiné…
+const OUBLI := 260.0                              # … et défait une fois à plus de tant
+const PAR_IMAGE := 2                              # au plus tant de paquets dessinés par image
+
 var O: ObjetsRallye
-var sommets := 0                                  # combien de sommets en tout (les essais le lisent)
-var _maillages: Array[ArrayMesh] = []
+var sommets := 0                                  # combien de sommets dessinés en ce moment (les essais le lisent)
+var faits := 0                                    # combien de paquets dessinés en ce moment
+var manques := 0                                  # combien d'images ont montré un paquet pas encore dessiné (les essais)
+var _paquets: Array[Dictionary] = []              # debut, fin, zone (Rect2) ; noeuds (sol, cime) une fois dessiné
+var _cimes: Node2D
 
 
 ## Des formes pleines, en triangles, dans une seule liste : un seul dessin pour tout le paquet.
@@ -82,32 +92,83 @@ class Lot:
 func _init(piste: Piste) -> void:
 	O = ObjetsRallye.de(piste)
 	light_mask = 1 | Decor.LUMIERE_SOL
-	var cimes := Node2D.new()
-	cimes.z_index = 4
-	cimes.light_mask = 0
-	add_child(cimes)
+	_cimes = Node2D.new()
+	_cimes.z_index = 4
+	_cimes.light_mask = 0
+	add_child(_cimes)
 	for debut in range(0, O.x.size(), PAQUET):
 		var fin := mini(debut + PAQUET, O.x.size())
-		var bas := Lot.new()
-		var dessus := Lot.new()
+		var zone := Rect2(O.x[debut], O.y[debut], 0, 0)
 		for k in range(debut, fin):
-			_sol(bas, k)
-			_cime(dessus, k)
-		sommets += bas.v.size() + dessus.v.size()
-		var mBas := bas.maillage()
-		var mHaut := dessus.maillage()
-		if mBas:
-			_maillages.append(mBas)
-			var sol := Node2D.new()
-			sol.light_mask = light_mask
-			sol.draw.connect(func(): sol.draw_mesh(mBas, null))
-			add_child(sol)
-		if mHaut:
-			_maillages.append(mHaut)
-			var haut := Node2D.new()
-			haut.light_mask = 0
-			haut.draw.connect(func(): haut.draw_mesh(mHaut, null))
-			cimes.add_child(haut)
+			var e: float = O.taille[k] * 1.6 + O.r[k] + absf(O.ax[k]) + absf(O.ay[k])
+			zone = zone.merge(Rect2(O.x[k] - e, O.y[k] - e, 2 * e, 2 * e))
+		_paquets.append({ debut = debut, fin = fin, zone = zone })
+	# au départ, la première image est déjà complète
+	var s0 := piste.depart if piste.ouverte else 0.0
+	var P := piste.pos(s0, 0.0)
+	var autour := Rect2(P, Vector2.ZERO).grow(PORTEE + 60)
+	for q in _paquets:
+		if q.zone.intersects(autour): _fais(q)
+
+
+func _process(_dt: float) -> void:
+	var vue := _vue()
+	if vue.size == Vector2.ZERO: return
+	var proche := vue.grow(PORTEE)
+	var loin := vue.grow(OUBLI)
+	var centre := vue.get_center()
+	var attente: Array[Dictionary] = []
+	for q in _paquets:
+		if q.has("sol"):
+			if not q.zone.intersects(loin): _defais(q)
+		elif q.zone.intersects(proche):
+			attente.append(q)
+	if attente.is_empty(): return
+	attente.sort_custom(func(a, b): return a.zone.get_center().distance_squared_to(centre) < b.zone.get_center().distance_squared_to(centre))
+	for k in mini(PAR_IMAGE, attente.size()): _fais(attente[k])
+	for k in range(PAR_IMAGE, attente.size()):
+		if attente[k].zone.intersects(vue):
+			manques += 1
+			break
+
+
+## Ce que montre l'écran, en mètres du monde (la caméra tourne : le rectangle qui l'englobe).
+func _vue() -> Rect2:
+	if not is_inside_tree(): return Rect2()
+	var inv := get_viewport().get_canvas_transform().affine_inverse()
+	var taille := get_viewport().get_visible_rect().size
+	var r := Rect2(inv * Vector2.ZERO, Vector2.ZERO)
+	for coin in [Vector2(taille.x, 0), taille, Vector2(0, taille.y)]: r = r.expand(inv * coin)
+	return r
+
+
+func _fais(q: Dictionary) -> void:
+	var bas := Lot.new()
+	var dessus := Lot.new()
+	for k in range(q.debut, q.fin):
+		_sol(bas, k)
+		_cime(dessus, k)
+	q.sommets = bas.v.size() + dessus.v.size()
+	sommets += q.sommets
+	faits += 1
+	var mBas := bas.maillage()
+	var mHaut := dessus.maillage()
+	var sol := Node2D.new()
+	sol.light_mask = light_mask
+	if mBas: sol.draw.connect(func(): sol.draw_mesh(mBas, null))
+	add_child(sol)
+	var haut := Node2D.new()
+	haut.light_mask = 0
+	if mHaut: haut.draw.connect(func(): haut.draw_mesh(mHaut, null))
+	_cimes.add_child(haut)
+	q.sol = sol; q.haut = haut
+
+
+func _defais(q: Dictionary) -> void:
+	q.sol.queue_free(); q.haut.queue_free()
+	q.erase("sol"); q.erase("haut")
+	sommets -= int(q.sommets)
+	faits -= 1
 
 
 func _sol(c: Lot, i: int) -> void:

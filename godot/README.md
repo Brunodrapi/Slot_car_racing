@@ -761,6 +761,12 @@ voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au me
     dessin : 177 dessins par image, autant qu'une course à dix à Stand de frites (170). Dans Chromium sans
     carte graphique, en téléphone debout, la spéciale passe de 10 à 17-18 images par seconde.
     `tests/banc_fluidite.tscn` mesure le rallye (GRIP_RALLYE=rally ; GRIP_SANS=objets,foret,terre).
+    Et petit à petit (« Pour les objets tu ne peux pas les afficher petit à petit ? ») : au chargement,
+    seulement les 34 paquets autour du départ (38 ms au lieu de 117 pour les 165, sur PC) ; en roulant,
+    ceux qui arrivent à moins de 120 m de l'écran (`ObjetsVue.PORTEE`), deux par image au plus, les plus
+    proches d'abord ; ceux restés à plus de 260 m derrière sont défaits (`OUBLI`) : une cinquantaine de
+    paquets dessinés à la fois au lieu de 165. Mesuré sur 40 s de spéciale : aucune image n'a montré un
+    paquet pas encore dessiné (le banc le compte).
   - *Sortir dans l'herbe* ne fait plus de « tac » ni de secousse en rallye : seul le bruit des pneus change
     (le gravier). Un arbre, un rocher, un mur, si.
   - *Le retour sur la piste* (`Course.remetSurPiste`) : dès que la voiture est en peine depuis une seconde
