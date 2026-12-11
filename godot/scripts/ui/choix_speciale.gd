@@ -262,7 +262,7 @@ func _carteSpeciale(i: int, r: Rect2) -> void:
 
 ## Le record de la spéciale `id` avec ta voiture (-1 : pas de temps).
 func _record(id: String) -> float:
-	var cle := "%s/%s/pointe" % [id, String(App.reglages.get("voiture", ""))]
+	var cle := "%s/%s/pointe" % [id, Catalogue.rallyeChoisi(App.reglages)]
 	return float(App.reglages.get("recordsRallye", {}).get(cle, -1.0))
 
 
@@ -405,6 +405,10 @@ func _trace(S: Dictionary, r: Rect2) -> void:
 # ---------- les gestes ----------
 func _choisit(i: int) -> void:
 	if niveau == 0:
+		if App.rallyeEntier:
+			App.epreuveRallye = preload("res://scripts/rallye_complet.gd").new(liste[i], App.reglages.nom, Catalogue.rallyeChoisi(App.reglages))
+			App.epreuveRallye.depart()
+			return
 		_ouvre(liste[i])
 		queue_redraw()
 		return
@@ -420,7 +424,7 @@ func _recule() -> void:
 		_rallyes()
 		choix = maxi(0, liste.find(r))
 		queue_redraw()
-	else: App.aller("accueil")
+	else: App.aller("garageRallye")
 
 
 ## Le doigt (et la souris, que le jeu change aussi en doigt) : un appui sans glisser choisit ce qu'il

@@ -14,6 +14,7 @@
 class_name Titre
 extends Control
 
+var logo: Texture2D
 var paysage: Texture2D
 var portrait: Texture2D
 var _parti := false
@@ -38,8 +39,9 @@ var _boutonsHL: Array = []              # [[Rect2, action]]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	paysage = load("res://images/interface/affiche-titre-paysage.webp")
-	portrait = load("res://images/interface/affiche-titre-portrait.webp")
+	logo = load(Style.LOGO)
+	paysage = load("res://images/interface/rally-titre-pc.webp")
+	portrait = load("res://images/interface/rally-titre-tel.webp")
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	resized.connect(_mesure)
 	_mesure()
@@ -114,6 +116,9 @@ func _draw() -> void:
 	var t := Vector2(tex.get_width(), tex.get_height()) * e
 	var o := (size - t) * calage
 	draw_texture_rect(tex, Rect2(o, t), false)
+	var largeur := minf(size.x * (0.9 if debout else 0.58), size.y * 1.15)
+	var haut := largeur * logo.get_height() / logo.get_width()
+	draw_texture_rect(logo, Rect2((size.x - largeur) * 0.5, size.y * 0.09, largeur, haut), false)
 	# le voile du bas (.voile : 32 % de la hauteur, transparent puis 0,55 à mi-chemin, 0,8 en bas)
 	var hv := size.y * 0.32
 	var y0 := size.y - hv
@@ -126,7 +131,7 @@ func _draw() -> void:
 		var yb := y0 + hv * float(a1[0])
 		draw_polygon(PackedVector2Array([Vector2(0, ya), Vector2(size.x, ya), Vector2(size.x, yb), Vector2(0, yb)]),
 			PackedColorArray([Color(sombre, a0[1]), Color(sombre, a0[1]), Color(sombre, a1[1]), Color(sombre, a1[1])]))
-	var y_toit := o.y + (TOIT_PORTRAIT if debout else TOIT_PAYSAGE) * e
+	var y_toit := size.y * 0.79
 	# « APPUIE POUR COMMENCER » : jaune, cerclé de noir, qui s'éteint à moitié et revient (press-blink)
 	var ph := fmod(Time.get_ticks_msec() / 1000.0, 1.2) / 1.2
 	var a := 1.0 if ph < 0.55 else (lerpf(1.0, 0.22, (ph - 0.55) / 0.15) if ph < 0.7 else (0.22 if ph < 0.88 else lerpf(0.22, 1.0, (ph - 0.88) / 0.12)))

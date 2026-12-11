@@ -710,6 +710,7 @@ func _process(dt: float) -> void:
 		finieDepuis += dt
 		if finieDepuis > 2.5:
 			App.derniereCourse = course
+			if App.epreuveRallye != null: App.epreuveRallye.arrivee(course)
 			App.aller("resultats")
 			finieDepuis = -100.0
 

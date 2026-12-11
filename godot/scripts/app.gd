@@ -17,6 +17,9 @@ var ecranNom := ""                     # l'écran demandé à `aller`, et ses op
 var ecranOpts := {}
 var _telVu := false                    # l'écran a été fait pour le téléphone tenu debout (Tel.actif)
 var debout: Debout                     # un téléphone couché : « remets ton téléphone debout » (ui/debout.gd)
+var rallyeEntier := false
+const EpreuveRallye := preload("res://scripts/rallye_complet.gd")
+var epreuveRallye: EpreuveRallye
 var derniereCourse: Course = null      # pour l'écran des résultats
 var dernierTrophee := {}               # ce que la dernière course a rapporté au palmarès (Palmares.attribue)
 var programmeActif := false
@@ -367,9 +370,11 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 	if nom == "paddock" and String(opts.get("mode", "")) in ["rally", "rallyold"]:
 		nom = "speciales" if String(opts.mode) == "rally" else "accueil"
 		# (au choix des spéciales : celles du rallye d'où l'on vient)
-		opts = { retour = true } if nom == "speciales" else {}
+		opts = { retour = not rallyeEntier } if nom == "speciales" else {}
 	# pas de menu sans nom (js/ui.js, menu) : le menu est la porte par laquelle tout le monde repasse
 	if nom == "accueil" and not bool(reglages.get("nomChoisi", false)): nom = "nom"
+	if nom in ["accueil", "garageRallye", "speciales", "salon"]: epreuveRallye = null
+	if nom == "resultats" and epreuveRallye != null: nom = "classementRallye"
 	ecranNom = nom
 	ecranOpts = opts
 	_telVu = Tel.actif()
@@ -411,6 +416,7 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		"resultats": ecran = Resultats.new(derniereCourse, bool(opts.get("podium", false)))
 		"reglages": ecran = Reglages.new(String(opts.get("retour", "accueil")))
 		"comment": ecran = CommentJouer.new()
+		"garageRallye", "classementRallye": ecran = preload("res://scripts/ui/garage_rallye.gd").new()
 		"speciales": ecran = ChoixSpeciale.new()
 		"salon": ecran = Salon.new()
 		"programme": ecran = ProgrammeCourse.new()
