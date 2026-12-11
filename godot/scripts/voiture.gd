@@ -883,7 +883,8 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 		v = maxf(0, v - exces * Rallye.ELARGIT * dt)
 		large += dt
 	else:
-		var retour := -sgn(ecartPointe) * minf(absf(ecartPointe) / Rallye.RAPPEL, Rallye.RAPPEL_V)
+		# l'aimant la ramène en roulant : à l'arrêt (le départ), la voiture ne glisse pas de côté
+		var retour := -sgn(ecartPointe) * minf(absf(ecartPointe) / Rallye.RAPPEL, Rallye.RAPPEL_V * Piste.clamp_(vp / 8, 0, 1))
 		var reste := maxf(2.0, -exces)
 		ecartV += Piste.clamp_(retour - ecartV, -reste * dt, reste * dt)
 	ecartPointe += ecartV * dt
