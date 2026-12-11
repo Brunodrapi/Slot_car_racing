@@ -1,0 +1,53 @@
+{
+ "id": "portugal",
+ "nom": "Portugal",
+ "pays": "Portugal",
+ "decor": "eucalyptus",
+ "surface": "terre",
+ "carte": "1vnLiPdtaOJAEfQ7tikIZY0HXrjhNCU4",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Ervideiro",
+   "ligne": "Ervideiro",
+   "km": 7.72
+  },
+  {
+   "n": 2,
+   "nom": "Touca",
+   "ligne": "Touca",
+   "km": 7.4
+  },
+  {
+   "n": 3,
+   "nom": "Vila Boa",
+   "ligne": "Vila Boa",
+   "km": 7.6
+  },
+  {
+   "n": 4,
+   "nom": "Carrazedo",
+   "ligne": "Carrazedo / Anjos",
+   "km": 7.73
+  },
+  {
+   "n": 5,
+   "nom": "Barbosa",
+   "ligne": "Barbosa / Passos",
+   "km": 5.88
+  },
+  {
+   "n": 6,
+   "nom": "Moreira do Rei",
+   "ligne": "Moreira do Rei / Ruivães",
+   "km": 5.44
+  }
+ ],
+ "ordre": 6,
+ "nom_en": "Portugal",
+ "pays_en": "Portugal",
+ "demi": 3.6,
+ "sauts_km": 0.2,
+ "lieu": "Fafe et le Minho : la terre, les eucalyptus, les pins",
+ "lieu_en": "Fafe and Minho: gravel, eucalyptus and pines"
+}

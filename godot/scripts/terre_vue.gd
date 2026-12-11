@@ -35,6 +35,21 @@ const ASPECT := {
 	Rallye.NEIGE: { sombre = Color("#c9d3dc"), clair = Color("#f4f7f9"), cailloux = 0.004, caillou = Color("#9aa7b3"), orniere = Color(0.52, 0.58, 0.67, 0.50), bord = Color("#fbfcfd"), large = 2.8, ombre = 0.42 },
 	Rallye.GLACE: { sombre = Color("#7d93a3"), clair = Color("#cfe0ea"), cailloux = 0.02, caillou = Color("#ffffff"), orniere = Color(0.30, 0.40, 0.50, 0.38), bord = Color("#f2f6f9"), large = 2.2, ombre = 0.32 },
 }
+# LA TERRE DE CHAQUE PAYS (Piste.decor) : à la place de celle d'ASPECT, sa texture, ses bas-côtés, ses ornières,
+# et la poussière qu'elle soulève, la trace qu'elle garde (Effets)
+const TERRES := {
+	"savane": { sombre = Color("#8a4a2a"), clair = Color("#b5683c"), caillou = Color("#c98a5c"), bord = Color("#b07a52"), orniere = Color(0.36, 0.16, 0.08, 0.30), poussiere = Color8(217, 160, 118), trace = Color("#5a2e18") },
+	"jungle": { sombre = Color("#8e4528"), clair = Color("#b9603a"), caillou = Color("#cf8a62"), bord = Color("#a8603e"), orniere = Color(0.36, 0.14, 0.07, 0.32), poussiere = Color8(212, 150, 116), trace = Color("#5a2614") },
+	"grece": { sombre = Color("#a89f8c"), clair = Color("#d6cfbd"), caillou = Color("#efebe2"), bord = Color("#dcd5c6"), orniere = Color(0.40, 0.36, 0.30, 0.26), poussiere = Color8(236, 230, 216), trace = Color("#7a7262") },
+	"maquis": { sombre = Color("#a8875e"), clair = Color("#d2b68a"), caillou = Color("#e6d8bc"), bord = Color("#d8c39c"), poussiere = Color8(234, 220, 192), trace = Color("#6a5236") },
+	"pinede": { sombre = Color("#a88b62"), clair = Color("#d4b98e"), caillou = Color("#e6d6b8"), bord = Color("#d6c29e"), poussiere = Color8(234, 223, 198), trace = Color("#6a5638") },
+	"plaine": { sombre = Color("#9a7d58"), clair = Color("#c8aa7e"), caillou = Color("#ddc9a6"), bord = Color("#cdb48c"), poussiere = Color8(230, 214, 184), trace = Color("#5e4a32") },
+	"mexique": { sombre = Color("#9a6a3c"), clair = Color("#c69256"), caillou = Color("#ddb98a"), bord = Color("#c8a070"), poussiere = Color8(226, 196, 154), trace = Color("#5e3e20") },
+	"finlande": { sombre = Color("#7d705e"), clair = Color("#a99a82"), caillou = Color("#c4b8a4"), bord = Color("#b3a690"), poussiere = Color8(220, 210, 192), trace = Color("#4a4236") },
+	"norvege": { sombre = Color("#6e665a"), clair = Color("#9a907f"), caillou = Color("#b8b0a2"), bord = Color("#a49c8e"), poussiere = Color8(214, 208, 196), trace = Color("#433e36") },
+	"chili": { sombre = Color("#6a4632"), clair = Color("#94654a"), caillou = Color("#b38a6e"), bord = Color("#9a7058"), orniere = Color(0.26, 0.15, 0.09, 0.32), poussiere = Color8(201, 165, 138), trace = Color("#3a2214") },
+	"eucalyptus": { sombre = Color("#86674a"), clair = Color("#b5906a"), caillou = Color("#cdb898"), bord = Color("#bfa47e"), poussiere = Color8(220, 199, 166), trace = Color("#4e3826") },
+}
 const OMBRE_CONGERE := Color(0.36, 0.45, 0.62)
 const LIGNE := Color(0.95, 0.95, 0.93, 0.85)  # la peinture des lignes de l'asphalte
 const RIVE := 0.32                     # la rive, à tant du bord de la route (m)…
@@ -59,12 +74,14 @@ func _init(laPiste: Piste) -> void:
 		un.resize(n); un.fill(1.0)
 		poids[Rallye.TERRE] = un
 	else: poids = piste.poids
+	var aspects := {}
+	for code in Rallye.SOLS: aspects[code] = aspect(code, piste.decor)
 	var melange := func(i: int, cle: String) -> Variant:
 		var r: Variant = null
 		for code in poids:
 			var w: float = poids[code][i]
 			if w <= 0.0: continue
-			var v: Variant = ASPECT[code][cle]
+			var v: Variant = aspects[code][cle]
 			r = v * w if r == null else r + v * w
 		return r
 	# les dégagements du circuit (bitume peint, bacs à gravier) deviennent de l'herbe, en fondu sur le
@@ -116,7 +133,7 @@ func _init(laPiste: Piste) -> void:
 	for code in Rallye.SOLS:
 		if not poids.has(code): continue
 		var w: PackedFloat64Array = poids[code]
-		var a: Dictionary = ASPECT[code]
+		var a: Dictionary = aspects[code]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var alpha := func(i: int) -> float:
@@ -260,6 +277,12 @@ func _ajoute(maille: ArrayMesh, tex: Texture2D) -> void:
 
 ## La terre : deux bruits, un large pour les plaques plus claires ou plus sombres, un fin pour le grain,
 ## et des cailloux clairs semés. La texture se raccorde à elle-même (get_seamless_image).
+## L'aspect d'une surface (ASPECT), la terre à la couleur du pays (TERRES).
+static func aspect(code: int, decor: String) -> Dictionary:
+	if code == Rallye.TERRE and TERRES.has(decor): return (ASPECT[code] as Dictionary).merged(TERRES[decor], true)
+	return ASPECT[code]
+
+
 static func _texture(sombre: Color, clair: Color, cailloux: float, caillou := GRAVIER.lightened(0.15), graine := 11) -> Image:
 	var large := FastNoiseLite.new()
 	large.seed = graine; large.frequency = 0.012; large.fractal_octaves = 3

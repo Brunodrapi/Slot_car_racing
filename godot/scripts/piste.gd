@@ -97,6 +97,7 @@ var tremplins := PackedFloat64Array()
 static func charge(chemin: String) -> Piste:
 	var p := Piste.new()
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(chemin + ".json"))
+	if meta.has("compact"): return p._chargeCompact(meta, chemin)
 	var blob := FileAccess.get_file_as_bytes(chemin + ".bin").to_float64_array()
 	var lit := func(cle: String) -> PackedFloat64Array:
 		var r: Array = meta.index[cle]
@@ -148,6 +149,131 @@ static func charge(chemin: String) -> Piste:
 			p.alt = lit.call("alt"); p.pente = lit.call("pente")
 		p.tremplins = PackedFloat64Array(meta.get("tremplins", []))
 	return p
+
+
+## LE FORMAT COMPACT des vraies spéciales (outils/speciale.py, compacte) : un point tous les `pas` mètres de
+## chaque champ, en flottants 32 bits compressés (.binz). On les remet au mètre — la route par une courbe de
+## Catmull-Rom, le reste en ligne droite, la surface au plus proche — puis on recalcule ce que le fichier
+## n'a pas, comme outils/speciale.py le calcule : le cap et la courbure (cap_courbure), les normales, la
+## courbure des lignes (courbure_ligne), la pente.
+func _chargeCompact(meta: Dictionary, chemin: String) -> Piste:
+	var c: Dictionary = meta.compact
+	var pas := int(c.pas)
+	var M := int(c.n)
+	var q := int(c.points)
+	var f := FileAccess.get_file_as_bytes(chemin + ".binz").decompress_dynamic(-1, FileAccess.COMPRESSION_DEFLATE).to_float32_array()
+	var champs := {}
+	var o := 0
+	for champ in c.champs:
+		champs[champ] = f.slice(o, o + q)
+		o += q
+	var auMetre := func(v: PackedFloat32Array, mode: int) -> PackedFloat64Array:
+		var r := PackedFloat64Array()
+		r.resize(M)
+		for i in M:
+			var j := int(i / pas)
+			var t := float(i % pas) / pas
+			if j >= q - 1:
+				r[i] = v[q - 1]; continue
+			if mode == 2:
+				r[i] = v[j] if t < 0.5 else v[j + 1]
+			elif mode == 1:
+				var a := v[maxi(0, j - 1)]
+				var b := v[j]
+				var cc := v[j + 1]
+				var d := v[mini(q - 1, j + 2)]
+				var t2 := t * t
+				r[i] = 0.5 * (2.0 * b + (cc - a) * t + (2.0 * a - 5.0 * b + 4.0 * cc - d) * t2 + (3.0 * b - a - 3.0 * cc + d) * t2 * t)
+			else:
+				r[i] = v[j] + (v[j + 1] - v[j]) * t
+		return r
+	id = meta.id
+	nom = meta.nom
+	tours = 1
+	pays = meta.get("pays", "")
+	theme = meta.get("theme", "forest")
+	asphalte = false
+	n = M; ds = 1.0; length = float(M)
+	halfWidth = float(c.demi); barrierCell = 16.0; width = 2.0 * halfWidth
+	xs = auMetre.call(champs.xs, 1); ys = auMetre.call(champs.ys, 1)
+	hwL = auMetre.call(champs.hwL, 0); hwR = auMetre.call(champs.hwR, 0)
+	# le cap (np.gradient, déroulé), la courbure (sa dérivée, lissée sur ±2), les normales
+	var cap := PackedFloat64Array()
+	cap.resize(n)
+	for i in n:
+		var a := maxi(0, i - 1)
+		var b := mini(n - 1, i + 1)
+		cap[i] = atan2(ys[b] - ys[a], xs[b] - xs[a])
+		if i > 0: cap[i] = cap[i - 1] + wrapf(cap[i] - cap[i - 1], -PI, PI)
+	var dk := PackedFloat64Array()
+	dk.resize(n)
+	for i in n:
+		var a := maxi(0, i - 1)
+		var b := mini(n - 1, i + 1)
+		dk[i] = (cap[b] - cap[a]) / (b - a)
+	k = _lisseOuvert(dk, 2)
+	th.resize(n); nx.resize(n); ny.resize(n)
+	for i in n:
+		th[i] = wrapf(cap[i], -PI, PI)
+		nx[i] = sin(th[i]); ny[i] = -cos(th[i])
+	kerb = PackedFloat64Array(); kerb.resize(n)
+	for l in ["racing", "jaune", "bleu"]:
+		lines[l] = auMetre.call(champs["ligne_" + l], 0)
+		lineK[l] = _courbureLigne(lines[l])
+	for cote in ["L", "R"]:
+		var z := PackedFloat64Array(); z.resize(n)
+		asphaltW[cote] = z; bacW[cote] = z.duplicate()
+	crossings = PackedFloat64Array()
+	_chargeBarrieres(PackedFloat64Array(), 14)
+	freinagesIA = ZonesFreinage.prepare(self, [])
+	ouverte = true
+	depart = float(meta.depart); arrivee = float(meta.arrivee)
+	intermediaires = PackedFloat64Array(meta.get("intermediaires", []))
+	for cc in ["E_L", "G_L", "E_R", "G_R"]: foret[cc] = auMetre.call(champs["foret_" + cc], 0)
+	decor = meta.get("decor", "foret")
+	lieu = meta.get("lieu", "")
+	sol = auMetre.call(champs.sol, 2)
+	prepareSols()
+	alt = auMetre.call(champs.alt, 0)
+	pente.resize(n)
+	for i in n:
+		var a := maxi(0, i - 1)
+		var b := mini(n - 1, i + 1)
+		pente[i] = (alt[b] - alt[a]) / (b - a)
+	tremplins = PackedFloat64Array(meta.get("tremplins", []))
+	return self
+
+
+## Une moyenne glissante sur ±w (outils/speciale.py, lisse_ouvert) : la fenêtre se resserre aux bouts.
+static func _lisseOuvert(a: PackedFloat64Array, w: int) -> PackedFloat64Array:
+	var m := a.size()
+	var cumul := PackedFloat64Array()
+	cumul.resize(m + 1)
+	for i in m: cumul[i + 1] = cumul[i] + a[i]
+	var r := PackedFloat64Array()
+	r.resize(m)
+	for i in m:
+		var lo := maxi(0, i - w)
+		var hi := mini(m, i + w + 1)
+		r[i] = (cumul[hi] - cumul[lo]) / (hi - lo)
+	return r
+
+
+## La courbure d'une ligne (outils/speciale.py, courbure_ligne) : le cercle par trois points, lissé sur ±2.
+func _courbureLigne(lat: PackedFloat64Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(n)
+	for i in range(1, n - 1):
+		var ax := xs[i] + nx[i] * lat[i] - xs[i - 1] - nx[i - 1] * lat[i - 1]
+		var ay := ys[i] + ny[i] * lat[i] - ys[i - 1] - ny[i - 1] * lat[i - 1]
+		var bx := xs[i + 1] + nx[i + 1] * lat[i + 1] - xs[i] - nx[i] * lat[i]
+		var by := ys[i + 1] + ny[i + 1] * lat[i + 1] - ys[i] - ny[i] * lat[i]
+		var la := sqrt(ax * ax + ay * ay)
+		var lb := sqrt(bx * bx + by * by)
+		if la < 1e-4 or lb < 1e-4: continue
+		out[i] = 2.0 * wrapf(atan2(by, bx) - atan2(ay, ax), -PI, PI) / (la + lb)
+	out[0] = out[1]; out[n - 1] = out[n - 2]
+	return _lisseOuvert(out, 2)
 
 
 ## Les poids de chaque surface (fondus), et l'adhérence qui en vient (Rallye.ADHERENCES).

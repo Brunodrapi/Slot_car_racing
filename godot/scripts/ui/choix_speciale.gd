@@ -1,94 +1,222 @@
-## GRIP RALLYE : LE CHOIX DE LA SPÉCIALE (Bruno : « Il faut maintenant créer plusieurs spéciales avec plusieurs
-## environnement ») — la carte RALLYE du menu y mène. Une carte par spéciale (Rallye.SPECIALES) : son tracé,
-## coloré par surface (la terre, l'asphalte, la neige, la glace), le départ en vert, l'arrivée en rouge, les
-## intermédiaires en travers ; son nom, son décor en une phrase, sa longueur, ses surfaces, ton record avec
-## ta voiture. On la touche (ou Entrée), on part ; Échap ou RETOUR ramène au menu.
-## Dessiné d'un bloc, à l'échelle d'un téléphone de 390 points de large debout, ou d'un écran de 720 de haut.
+## GRIP RALLYE : LE CHOIX DU RALLYE, PUIS DE LA SPÉCIALE (Bruno : « tu peux me refaire les rally avec les
+## différentes spéciales. ça te donne aussi l'ambiance visuelle des spéciales ») — la carte RALLYE du menu y
+## mène. D'abord les rallyes (Rallye.rallyes : donnees/rallyes.json, outils/rallyes.py) : une carte par
+## rallye, à sa couleur, avec la carte de ses spéciales à leur vraie place, son nom, son pays, sa phrase (la
+## route, le décor), le nombre de spéciales et de kilomètres, tes temps. On en touche un : ses spéciales,
+## une carte chacune — son tracé coloré par surface (la terre, l'asphalte, la neige, la glace), le départ en
+## vert, l'arrivée en rouge, les intermédiaires en travers, les sauts ; son nom, sa longueur, ses surfaces,
+## son sommet, ton record avec ta voiture. On la touche (ou Entrée), on part. RETOUR (ou Échap) remonte
+## d'un cran ; au retour d'une spéciale, on retrouve les spéciales de son rallye.
+## Tout vient de l'index : l'écran ne charge aucune spéciale. La page défile (le doigt, la molette, les
+## flèches). Dessiné d'un bloc, à l'échelle d'un téléphone de 390 points de large debout, ou d'un écran de
+## 720 de haut.
 class_name ChoixSpeciale
 extends Control
 
 const FOND := Color("#1b201c")
-const COULEURS := { "foret": [Color("#2f4a2c"), Color("#f6eacf")], "montagne": [Color("#3f4a56"), Color("#f6eacf")], "neige": [Color("#dfe9f1"), Color("#14202c")] }
+# la couleur de chaque décor : [le fond de la carte, son encre]
+const COULEURS := {
+	"foret": [Color("#2f4a2c"), Color("#f6eacf")], "montagne": [Color("#3f4a56"), Color("#f6eacf")],
+	"neige": [Color("#dfe9f1"), Color("#14202c")], "savane": [Color("#8a4f2a"), Color("#fbe9cf")],
+	"maquis": [Color("#5b6a3c"), Color("#f6eacf")], "eucalyptus": [Color("#3d5a4a"), Color("#f6eacf")],
+	"plaine": [Color("#5f6f34"), Color("#f6eacf")], "pinede": [Color("#3a4f33"), Color("#f6eacf")],
+	"finlande": [Color("#2b4a3f"), Color("#f6eacf")], "grece": [Color("#c9b994"), Color("#2a2418")],
+	"chili": [Color("#4d5a2f"), Color("#f6eacf")], "centrale": [Color("#3b5233"), Color("#f6eacf")],
+	"japon": [Color("#2c4f47"), Color("#f6eacf")], "corse": [Color("#6a6446"), Color("#f6eacf")],
+	"mexique": [Color("#a3683a"), Color("#fff1d9")], "jungle": [Color("#1e4a2b"), Color("#f6eacf")],
+	"norvege": [Color("#2c4553"), Color("#f6eacf")], "croatie": [Color("#485c38"), Color("#f6eacf")],
+}
 const SOL_COULEUR := { Rallye.TERRE: Color("#b8875a"), Rallye.ASPHALTE: Color("#3b3d41"), Rallye.NEIGE: Color("#ffffff"), Rallye.GLACE: Color("#7cc8ff") }
-var selecteur := OptionButton.new()
-var pistes: Array[Piste] = []
-var cartes: Array[Rect2] = []
+# (le tracé de l'aperçu : l'asphalte en gris clair, pour se voir sur les cartes sombres)
+const SOL_TRACE := { Rallye.TERRE: Color("#c99a68"), Rallye.ASPHALTE: Color("#a4a9b0"), Rallye.NEIGE: Color("#ffffff"), Rallye.GLACE: Color("#7cc8ff") }
+const SOL_NOM := { Rallye.TERRE: "solTerre", Rallye.ASPHALTE: "solAsphalte", Rallye.NEIGE: "solNeige", Rallye.GLACE: "solGlace" }
+
+var niveau := 0                  # 0 : les rallyes ; 1 : les spéciales de `rallye`
+var rallye: Dictionary = {}
+var liste: Array = []            # ce que montrent les cartes : des rallyes, ou les spéciales de `rallye`
+var cartes: Array[Rect2] = []    # (dans la page, avant défilement)
 var retour := Rect2()
 var choix := 0
 var k := 1.0
 var W := 390.0
+var H := 720.0
+var hb := 64.0
 var tel := false
+var defile := 0.0
+var defileMax := 0.0
+var _doigt := {}                 # le doigt posé : départ, a-t-il glissé, sa vitesse
+var _elan := 0.0                 # la page qui file encore (points par seconde)
+var _voirChoix := true           # la prochaine mise en page amène la carte choisie à l'écran
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	focus_mode = Control.FOCUS_ALL
-	for id in Rallye.SPECIALES:
-		pistes.append(Piste.charge("res://donnees/circuits/" + id))
-	choix = maxi(0, Rallye.SPECIALES.find(Rallye.speciale(App.reglages)))
-	var id := Catalogue.rallyeChoisi(App.reglages)
-	for v in Catalogue.voituresDe("rally"):
-		var i := selecteur.item_count
-		selecteur.add_icon_item(load("res://images/vignettes/%s-0.png" % v.id), v.nom)
-		selecteur.set_item_metadata(i, v.id)
-		if v.id == id: selecteur.select(i)
-	selecteur.add_theme_constant_override("icon_max_width", 58)
-	selecteur.get_popup().add_theme_constant_override("icon_max_width", 58)
-	selecteur.item_selected.connect(func(i):
-		App.reglages.voitureRallye = selecteur.get_item_metadata(i)
-		App.sauve()
-		queue_redraw())
-	add_child(selecteur)
+	set_process(false)
+	var id := Rallye.speciale(App.reglages)
+	var r := Rallye.rallyeDe(id)
+	# au retour d'une spéciale (App.aller : « Quitter », « Paddock »), les spéciales de son rallye
+	if bool(App.ecranOpts.get("retour", false)) and not r.is_empty():
+		_ouvre(r)
+		choix = maxi(0, _rang(liste, id))
+	else:
+		_rallyes()
+		choix = maxi(0, liste.find(r))
 	resized.connect(queue_redraw)
 	grab_focus.call_deferred()
 
 
+func _rallyes() -> void:
+	niveau = 0
+	rallye = {}
+	liste = Rallye.rallyes()
+	defile = 0.0
+	_voirChoix = true
+
+
+func _ouvre(r: Dictionary) -> void:
+	niveau = 1
+	rallye = r
+	liste = r.speciales
+	choix = 0
+	defile = 0.0
+	_voirChoix = true
+
+
+static func _rang(l: Array, id: String) -> int:
+	for i in l.size():
+		if l[i].id == id: return i
+	return -1
+
+
+func _couleurs(decor: String) -> Array:
+	return COULEURS.get(decor, COULEURS["foret"])
+
+
+# ---------- le dessin ----------
 func _draw() -> void:
 	tel = Tel.actif()
 	k = size.x / 390.0 if tel else clampf(size.y / 720.0, 0.75, 2.0)
 	W = size.x / k
-	var H := size.y / k
+	H = size.y / k
+	hb = 64.0 if tel else 65.0
+	_place()
 	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
 	draw_rect(Rect2(0, 0, W, H), FOND)
+	# les cartes, sous la barre du titre
+	draw_set_transform(Vector2(0, -defile * k), 0, Vector2(k, k))
+	for i in liste.size():
+		var r := cartes[i]
+		if r.end.y < defile + hb or r.position.y > defile + H: continue
+		if niveau == 0: _carteRallye(i, r)
+		else: _carteSpeciale(i, r)
+	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
 	# la barre du titre et son retour
-	var hb := 64.0 if tel else 65.0
-	if tel: BarreTitre.tel(self, Rect2(0, 0, W, hb), Textes.t("stagesTitle"))
-	else: BarreTitre.pc(self, Rect2(0, 0, W, hb), Textes.t("stagesTitle"))
+	var titre := Textes.t("rallyesTitle") if niveau == 0 else Rallye.nomRallye(rallye)
+	if tel: BarreTitre.tel(self, Rect2(0, 0, W, hb), titre)
+	else: BarreTitre.pc(self, Rect2(0, 0, W, hb), titre)
 	retour = Rect2(0, 0, 73 if tel else 119, hb)
-	if tel: _retourTel()
-	else: _retourPC()
-	# les cartes, l'une sous l'autre
-	var marge := 14.0 if tel else 24.0
-	var lw := minf(W - 2 * marge, 820.0)
-	var x0 := (W - lw) / 2
-	var y := hb + marge
-	selecteur.position = Vector2(x0, y) * k
-	selecteur.size = Vector2(lw, 42) * k
-	y += 50
-	var hc := clampf((H - y - marge - (pistes.size() - 1) * 12) / pistes.size(), 120.0, 190.0)
-	cartes.clear()
-	for i in pistes.size():
-		var r := Rect2(x0, y, lw, hc)
-		cartes.append(r)
-		_carte(i, r)
-		y += hc + 12
+	if tel:
+		BarreTitre.fleche(self, Vector2(21.5, 33), Vector2(12.5, 33), BarreTitre.TEXTE, 1.4, 3.5)
+		Style.texte(self, Textes.t("backWord").to_upper(), Vector2(24, 37.3), 14, BarreTitre.TEXTE)
+	else:
+		BarreTitre.fleche(self, Vector2(36, 34), Vector2(20, 34), BarreTitre.TEXTE, 2.0, 5.0)
+		Style.texte(self, Textes.t("backWord").to_upper(), Vector2(40, 42), 22, BarreTitre.TEXTE)
+	# l'ascenseur, quand la page défile
+	if defileMax > 0:
+		var hv := H - hb
+		var hp := maxf(30.0, hv * hv / (hv + defileMax))
+		draw_rect(Rect2(W - 5, hb + (hv - hp) * defile / defileMax, 3, hp), Color(1, 1, 1, 0.25))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 
-func _retourTel() -> void:
-	BarreTitre.fleche(self, Vector2(21.5, 33), Vector2(12.5, 33), BarreTitre.TEXTE, 1.4, 3.5)
-	Style.texte(self, Textes.t("backWord").to_upper(), Vector2(24, 37.3), 14, BarreTitre.TEXTE)
+## La place des cartes : une colonne au téléphone ; à l'ordinateur trois colonnes de rallyes (deux sur un
+## écran étroit), deux colonnes de spéciales (une seule s'il y en a peu).
+func _place() -> void:
+	var marge := 14.0 if tel else 24.0
+	var ecart := 12.0
+	var cols := 1
+	var hc := 0.0
+	if niveau == 0:
+		cols = 1 if tel else (3 if W >= 1000 else 2)
+		hc = 128.0 if tel else 150.0
+	else:
+		cols = 1 if tel or liste.size() <= 3 else 2
+		var lignes := ceili(liste.size() / float(cols))
+		hc = 136.0 if tel else clampf((H - hb - 2 * marge - (lignes - 1) * ecart) / maxf(1, lignes), 150.0, 210.0)
+	var lw := minf(W - 2 * marge, 1240.0 if cols > 1 else 820.0)
+	var wc := (lw - (cols - 1) * ecart) / cols
+	var x0 := (W - lw) / 2
+	cartes.clear()
+	for i in liste.size():
+		cartes.append(Rect2(x0 + (i % cols) * (wc + ecart), hb + marge + (i / cols) * (hc + ecart), wc, hc))
+	var bas := (cartes[-1].end.y + marge) if cartes.size() else 0.0
+	defileMax = maxf(0.0, bas - H)
+	if _voirChoix and choix < cartes.size():
+		_voirChoix = false
+		_montre(cartes[choix])
+	defile = clampf(defile, 0.0, defileMax)
 
 
-func _retourPC() -> void:
-	BarreTitre.fleche(self, Vector2(36, 34), Vector2(20, 34), BarreTitre.TEXTE, 2.0, 5.0)
-	Style.texte(self, Textes.t("backWord").to_upper(), Vector2(40, 42), 22, BarreTitre.TEXTE)
+## La page défile juste assez pour montrer la carte `r`.
+func _montre(r: Rect2) -> void:
+	if r.position.y - 10 < defile + hb: defile = r.position.y - 10 - hb
+	elif r.end.y + 10 > defile + H: defile = r.end.y + 10 - H
+	defile = clampf(defile, 0.0, defileMax)
 
 
-func _carte(i: int, r: Rect2) -> void:
-	var T := pistes[i]
-	var id: String = Rallye.SPECIALES[i]
-	var c: Array = COULEURS.get(T.decor, COULEURS["foret"])
+func _carteRallye(i: int, r: Rect2) -> void:
+	var R: Dictionary = liste[i]
+	var c := _couleurs(String(R.get("decor", "foret")))
+	var fond: Color = c[0]
+	var encre: Color = c[1]
+	Style.biseau(self, r, fond)
+	if i == choix: _cadre(r.grow(-3))
+	# la carte du rallye : ses spéciales à leur vraie place
+	var m := r.size.y - 20
+	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
+	draw_rect(carre, Color(0, 0, 0, 0.22))
+	_carteDesSpeciales(R, carre.grow(-7), encre)
+	var x := carre.end.x + 14
+	var place := r.end.x - 14 - x
+	var fN := 24 if tel else 32
+	var nom := Rallye.nomRallye(R)
+	while fN > 14 and Style.largeur(nom, fN) > place: fN -= 1
+	var yy := r.position.y + 8 + fN
+	Style.texte(self, nom, Vector2(x, yy), fN, encre)
+	# le pays, les spéciales, les kilomètres
+	var km := 0.0
+	var temps := 0
+	for s in R.speciales:
+		km += float(s.km)
+		if _record(String(s.id)) > 0: temps += 1
+	var fL := 13 if tel else 16
+	var ligne := Textes.t("rallyStages" if R.speciales.size() > 1 else "rallyStage", R.speciales.size()) + " · %.0f KM" % km
+	var pays := Rallye.paysRallye(R)
+	if pays != "": ligne = pays.to_upper() + " · " + ligne
+	yy += fL + 6
+	Style.texte(self, ligne, Vector2(x, yy), fL, Color(encre, 0.9), HORIZONTAL_ALIGNMENT_LEFT, place)
+	# la phrase du rallye (la route, le décor), sur deux lignes au plus
+	var fP := 12 if tel else 15
+	var hp := 22.0 if tel else 26.0
+	var bas := r.end.y - 12 - hp - 4
+	for l in _lignes(Rallye.lieuRallye(R), fP, place).slice(0, 2):
+		if yy + fP + 4 > bas: break
+		yy += fP + 4
+		Style.texte(self, l, Vector2(x, yy), fP, Color(encre, 0.75))
+	# en pastilles : la surface du rallye, tes temps
+	var pastilles := []
+	var sol: int = { "terre": Rallye.TERRE, "asphalte": Rallye.ASPHALTE, "neige": Rallye.NEIGE, "glace": Rallye.GLACE }.get(String(R.get("surface", "terre")), Rallye.TERRE)
+	var fs: Color = SOL_COULEUR[sol]
+	pastilles.append([Textes.t(SOL_NOM[sol]), fs, Color("#14202c") if fs.get_luminance() > 0.5 else Color.WHITE])
+	if temps > 0: pastilles.append([Textes.t("rallyTimes", [temps, R.speciales.size()]), Style.LIGNE_JAUNE, Color("#2a2200")])
+	_pastilles(pastilles, x, r.end.y - 12 - hp, r.end.x - 10, r.end.y - 10)
+
+
+func _carteSpeciale(i: int, r: Rect2) -> void:
+	var S: Dictionary = liste[i]
+	var id := String(S.id)
+	var c := _couleurs(String(S.get("decor", rallye.get("decor", "foret"))))
 	var fond: Color = c[0]
 	var encre: Color = c[1]
 	Style.biseau(self, r, fond)
@@ -97,42 +225,62 @@ func _carte(i: int, r: Rect2) -> void:
 	var m := r.size.y - 20
 	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
 	draw_rect(carre, Color(0, 0, 0, 0.22))
-	_trace(T, carre.grow(-8))
-	# le nom, le décor, la longueur et les surfaces, le record
+	_trace(S, carre.grow(-8))
 	var x := carre.end.x + 14
 	var place := r.end.x - 14 - x
-	var fN := 26 if tel else 38
-	var nom := Textes.t("stage_" + id)
-	while fN > 14 and Style.largeur(nom, fN) > place: fN -= 1
-	var yy := r.position.y + 12 + fN
-	Style.texte(self, nom, Vector2(x, yy), fN, encre)
-	var fL := 13 if tel else 17
-	# la phrase du décor, coupée en lignes si la carte est étroite (au téléphone)
-	for ligne in _lignes(Textes.t("stage_" + id + "_lieu"), fL, place):
-		yy += fL + 4
-		Style.texte(self, ligne, Vector2(x, yy), fL, Color(encre, 0.8))
-	yy += 6
-	# la longueur et les surfaces, en pastilles
-	yy += 10
-	var km := "%.1f km" % ((T.arrivee - T.depart) / 1000.0)
+	# au-dessus du nom : la phrase des premières spéciales, le numéro des autres dans leur rallye (ES 1…)
+	var fL := 13 if tel else 16
+	var yy := r.position.y + 10 + fL
+	var premieres := String(rallye.get("id", "")) == "premieres"
+	Style.texte(self, Textes.t("stage_" + id + "_lieu") if premieres else Textes.t("stageNum", i + 1), Vector2(x, yy), fL, Color(encre, 0.75), HORIZONTAL_ALIGNMENT_LEFT, place)
+	var fN := 24 if tel else 34
+	var nom := Rallye.nomSpeciale(id)
+	var lignes := [nom]
+	while fN > 16 and Style.largeur(nom, fN) > place: fN -= 1
+	# (trop long même petit : sur deux lignes)
+	if Style.largeur(nom, fN) > place:
+		fN = 20 if tel else 26
+		lignes = _lignes(nom, fN, place).slice(0, 2)
+	for l in lignes:
+		yy += fN + 2
+		Style.texte(self, l, Vector2(x, yy), fN, encre, HORIZONTAL_ALIGNMENT_LEFT, place)
+	# la longueur, les surfaces, le sommet, les sauts, en pastilles
+	var pastilles := [["%.1f km" % float(S.km), Color(0, 0, 0, 0.3), encre]]
+	for sol in _surfaces(S):
+		var f: Color = SOL_COULEUR[sol]
+		pastilles.append([Textes.t(SOL_NOM[sol]), f, Color("#14202c") if f.get_luminance() > 0.5 else Color.WHITE])
+	if int(S.get("denivele", 0)) > 60: pastilles.append([Textes.t("stageSummit", Hud._metres(int(S.sommet))), Color(0, 0, 0, 0.3), encre])
+	var nb: int = S.sauts.size()
+	if nb > 0: pastilles.append([Textes.t("stageJumps" if nb > 1 else "stageJump", nb), Hud.SAUT, Color("#2a1600")])
+	var fR := 14 if tel else 18
+	_pastilles(pastilles, x, yy + 10, r.end.x - 10, r.end.y - 12 - fR - 6)
+	# le record de cette spéciale avec ta voiture
+	var rec := _record(id)
+	var txt := Textes.t("stageRecord", Style.temps(rec)) if rec > 0 else Textes.t("stageNoRecord")
+	Style.texte(self, txt, Vector2(x, r.end.y - 12), fR, Style.LIGNE_JAUNE if rec > 0 and fond.get_luminance() < 0.5 else encre)
+
+
+## Le record de la spéciale `id` avec ta voiture (-1 : pas de temps).
+func _record(id: String) -> float:
+	var cle := "%s/%s/pointe" % [id, String(App.reglages.get("voiture", ""))]
+	return float(App.reglages.get("recordsRallye", {}).get(cle, -1.0))
+
+
+## Des pastilles [texte, fond, encre] à partir de (x, y) ; à la ligne quand la place manque, tant qu'on
+## reste au-dessus de `basMax`.
+func _pastilles(l: Array, x: float, y: float, droite: float, basMax: float) -> void:
 	var xp := x
 	var hp := 22.0 if tel else 26.0
 	var fP := 12 if tel else 15
-	for t in [[km, Color(0, 0, 0, 0.3), encre]] + _surfaces(T) + _relief(T, encre):
+	for t in l:
 		var wp := Style.largeur(t[0], fP) + 16
-		# (trop large : à la ligne, s'il reste la place au-dessus du record)
-		if xp + wp > r.end.x - 10:
-			if xp == x or yy + 2 * hp + 6 > r.end.y - 14 - (14 if tel else 18) - 6: break
-			xp = x; yy += hp + 6
-		Style.biseau(self, Rect2(xp, yy, wp, hp), t[1])
-		Style.texte(self, t[0], Vector2(xp + 8, yy + hp * 0.5 + fP * 0.36), fP, t[2])
+		if xp + wp > droite:
+			if xp == x or y + 2 * hp + 6 > basMax: break
+			xp = x; y += hp + 6
+		if y + hp > basMax: break
+		Style.biseau(self, Rect2(xp, y, wp, hp), t[1])
+		Style.texte(self, t[0], Vector2(xp + 8, y + hp * 0.5 + fP * 0.36), fP, t[2])
 		xp += wp + 6
-	# le record de cette spéciale avec ta voiture
-	var cle := "%s/%s/pointe" % [id, Catalogue.rallyeChoisi(App.reglages)]
-	var rec := float(App.reglages.get("recordsRallye", {}).get(cle, -1.0))
-	var fR := 14 if tel else 18
-	var txt := Textes.t("stageRecord", Style.temps(rec)) if rec > 0 else Textes.t("stageNoRecord")
-	Style.texte(self, txt, Vector2(x, r.end.y - 12), fR, Style.LIGNE_JAUNE if rec > 0 and T.decor != "neige" else encre)
 
 
 ## Le cadre jaune de la carte choisie, au biseau de la carte (Style.biseau).
@@ -158,102 +306,204 @@ func _lignes(txt: String, f: int, place: float) -> Array:
 	return res
 
 
-## Les surfaces de la spéciale, dans l'ordre de la route : [texte, fond, encre] pour chaque pastille.
-func _surfaces(T: Piste) -> Array:
+## Les surfaces de la spéciale, chacune une fois, dans l'ordre où la route les rencontre (l'aperçu de
+## l'index : une surface par tronçon).
+func _surfaces(S: Dictionary) -> Array:
+	if S.has("surfaces"): return S.surfaces.map(func(x): return int(x))
 	var vus := []
-	if T.sol.is_empty(): vus.append(Rallye.TERRE)
+	var sols := String(S.get("sols", "0"))
+	for j in sols.length():
+		var c := int(sols[j])
+		if not c in vus: vus.append(c)
+	return vus
+
+
+## Les points de l'aperçu d'une spéciale (en mètres), décalés de `o`.
+static func _points(S: Dictionary, o := Vector2.ZERO) -> PackedVector2Array:
+	var t: Array = S.trace
+	var pts := PackedVector2Array()
+	for j in range(0, t.size() - 1, 2): pts.append(o + Vector2(t[j], t[j + 1]))
+	return pts
+
+
+## La carte d'un rallye dans `r` : toutes ses spéciales à leur vraie place (S.o), à l'encre du rallye, leur
+## départ en vert. Les premières spéciales n'ont pas de place sur une carte : chacune dans sa case.
+func _carteDesSpeciales(R: Dictionary, r: Rect2, encre: Color) -> void:
+	var sp: Array = R.speciales
+	if sp.is_empty(): return
+	var cases := []
+	# à leur vraie place ; mais des spéciales loin les unes des autres (Monte-Carlo, la Suède) n'y seraient
+	# que des points : alors chacune dans sa case
+	var tous := []
+	if sp[0].has("o"):
+		var tout := Rect2()
+		var grande := 0.0
+		for s in sp:
+			var pts := _points(s, Vector2(s.o[0], s.o[1]))
+			tous.append(pts)
+			var b := Rect2(pts[0], Vector2.ZERO)
+			for q in pts: b = b.expand(q)
+			grande = maxf(grande, maxf(b.size.x, b.size.y))
+			tout = b if tous.size() == 1 else tout.merge(b)
+		if grande < 0.3 * maxf(tout.size.x, tout.size.y): tous = []
+	if not tous.is_empty():
+		cases.append([tous, r])
 	else:
-		for i in range(int(T.depart), int(T.arrivee), 5):
-			var c := int(T.sol[i])
-			if vus.is_empty() or vus[-1] != c: vus.append(c)
-	var noms := { Rallye.TERRE: "solTerre", Rallye.ASPHALTE: "solAsphalte", Rallye.NEIGE: "solNeige", Rallye.GLACE: "solGlace" }
-	var res := []
-	for c in vus:
-		var f: Color = SOL_COULEUR[c]
-		res.append([Textes.t(noms[c]), f, Color("#14202c") if f.get_luminance() > 0.5 else Color.WHITE])
-	return res
+		var n := ceili(sqrt(sp.size()))
+		var w := r.size.x / n
+		for j in sp.size():
+			cases.append([[_points(sp[j])], Rect2(r.position + Vector2((j % n) * w, (j / n) * w), Vector2(w, w)).grow(-3)])
+	for cs in cases:
+		var traces: Array = cs[0]
+		var rc: Rect2 = cs[1]
+		var b := Rect2(traces[0][0], Vector2.ZERO)
+		for pts in traces:
+			for q in pts: b = b.expand(q)
+		var sc := minf(rc.size.x / maxf(1, b.size.x), rc.size.y / maxf(1, b.size.y))
+		var o := rc.position + (rc.size - b.size * sc) / 2
+		for pts in traces:
+			var p := PackedVector2Array()
+			for q in pts: p.append(o + (q - b.position) * sc)
+			draw_polyline(p, Color(0, 0, 0, 0.5), 4, true)
+			draw_polyline(p, Color(encre, 0.9), 2, true)
+		for pts in traces: draw_circle(o + (pts[0] - b.position) * sc, 3, Color("#3cc84b"))
 
 
-## Le relief de la spéciale (Piste.alt, Piste.tremplins) en pastilles : son point le plus haut quand elle
-## grimpe vraiment (plus de 60 m), et ses sauts.
-func _relief(T: Piste, encre: Color) -> Array:
-	var res := []
-	if T.alt.size():
-		var lo := INF
-		var hi := -INF
-		for i in range(int(T.depart), int(T.arrivee), 5):
-			lo = minf(lo, T.alt[i]); hi = maxf(hi, T.alt[i])
-		if hi - lo > 60.0: res.append([Textes.t("stageSummit", Hud._metres(roundi(hi))), Color(0, 0, 0, 0.3), encre])
-	var nb := T.tremplins.size()
-	if nb > 0: res.append([Textes.t("stageJumps" if nb > 1 else "stageJump", nb), Hud.SAUT, Color("#2a1600")])
-	return res
-
-
-## Le tracé de la spéciale dans `r`, coloré par surface : le départ, les intermédiaires, l'arrivée.
-func _trace(T: Piste, r: Rect2) -> void:
-	var b := Rect2(T.xs[0], T.ys[0], 0, 0)
-	for i in range(0, T.n, 8): b = b.expand(Vector2(T.xs[i], T.ys[i]))
+## Le tracé de la spéciale dans `r`, coloré par surface : le départ, les intermédiaires, les sauts, l'arrivée.
+func _trace(S: Dictionary, r: Rect2) -> void:
+	var pts := _points(S)
+	if pts.size() < 2: return
+	var b := Rect2(pts[0], Vector2.ZERO)
+	for q in pts: b = b.expand(q)
 	var sc := minf(r.size.x / maxf(1, b.size.x), r.size.y / maxf(1, b.size.y))
 	var o := r.position + (r.size - b.size * sc) / 2
-	var P := func(s: float) -> Vector2:
-		var q := T.pos(s, 0.0)
-		return o + (q - b.position) * sc
-	var pts := PackedVector2Array()
-	for i in range(0, T.n, 6): pts.append(P.call(i * T.ds))
-	draw_polyline(pts, Color(0, 0, 0, 0.55), 6, true)
-	var cour := PackedVector2Array()
-	var sol := -1
-	for i in range(0, T.n, 6):
-		var c := T.solAt(i * T.ds)
-		if c != sol and cour.size():
-			cour.append(P.call(i * T.ds))
-			if cour.size() > 1: draw_polyline(cour, SOL_COULEUR[sol], 3, true)
-			cour = PackedVector2Array()
-		sol = c
-		cour.append(P.call(i * T.ds))
-	if cour.size() > 1: draw_polyline(cour, SOL_COULEUR[sol], 3, true)
-	for si in T.intermediaires:
-		var c: Vector2 = P.call(si)
-		var nrm := Vector2(-sin(T.headingAt(si)), cos(T.headingAt(si))) * 6
-		draw_line(c - nrm, c + nrm, Color("#c9ccd1"), 2)
-	for j in T.tremplins:
-		var c: Vector2 = P.call(j)
+	var P := PackedVector2Array()
+	for q in pts: P.append(o + (q - b.position) * sc)
+	draw_polyline(P, Color(0, 0, 0, 0.55), 6, true)
+	var sols := String(S.get("sols", ""))
+	var cour := PackedVector2Array([P[0]])
+	var sol := int(sols[0]) if sols.length() else 0
+	for j in range(1, P.size()):
+		cour.append(P[j])
+		var suivant := int(sols[j]) if j < sols.length() else sol
+		if suivant != sol or j == P.size() - 1:
+			draw_polyline(cour, SOL_TRACE.get(sol, SOL_TRACE[Rallye.TERRE]), 3, true)
+			cour = PackedVector2Array([P[j]])
+			sol = suivant
+	for j in S.inters:
+		var a := P[maxi(0, j - 1)]
+		var c := P[mini(P.size() - 1, j + 1)]
+		var nrm := (c - a).normalized().orthogonal() * 6
+		draw_line(P[j] - nrm, P[j] + nrm, Color("#c9ccd1"), 2)
+	for j in S.sauts:
+		var c := P[j]
 		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0)]), Hud.SAUT)
-	draw_circle(P.call(T.depart), 5, Color("#3cc84b"))
-	draw_circle(P.call(T.arrivee), 5, Color("#e0342c"))
+	draw_circle(P[0], 5, Color("#3cc84b"))
+	draw_circle(P[-1], 5, Color("#e0342c"))
 
 
-func _part(i: int) -> void:
-	App.reglages.speciale = Rallye.SPECIALES[i]
+# ---------- les gestes ----------
+func _choisit(i: int) -> void:
+	if niveau == 0:
+		_ouvre(liste[i])
+		queue_redraw()
+		return
+	App.reglages.speciale = String(liste[i].id)
 	App.reglages.mode = "rally"
 	App.sauve()
 	App.aller("course")
 
 
+func _recule() -> void:
+	if niveau == 1:
+		var r := rallye
+		_rallyes()
+		choix = maxi(0, liste.find(r))
+		queue_redraw()
+	else: App.aller("accueil")
+
+
+## Le doigt (et la souris, que le jeu change aussi en doigt) : un appui sans glisser choisit ce qu'il
+## touche ; un glissé fait défiler la page, qui file encore un peu une fois lâchée.
 func _gui_input(e: InputEvent) -> void:
-	var p := Vector2(-1, -1)
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: p = e.position
-	elif e is InputEventScreenTouch and e.pressed: p = e.position
-	if p.x < 0: return
-	p /= k
-	accept_event()
+	if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_DOWN or e.button_index == MOUSE_BUTTON_WHEEL_UP):
+		_elan = 0.0
+		_defile(60.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -60.0)
+		accept_event()
+	elif e is InputEventScreenTouch:
+		accept_event()
+		if e.pressed:
+			_elan = 0.0
+			_doigt = { depart = e.position, glisse = false, t = Time.get_ticks_usec(), v = 0.0 }
+		elif not _doigt.is_empty():
+			var d := _doigt
+			_doigt = {}
+			if d.glisse:
+				_elan = float(d.v) if Time.get_ticks_usec() - int(d.t) < 100000 else 0.0
+				set_process(_elan != 0.0)
+			else: _touche(e.position / k)
+	elif e is InputEventScreenDrag and not _doigt.is_empty():
+		accept_event()
+		if not _doigt.glisse and (e.position - _doigt.depart).length() < 8.0 * k: return
+		_doigt.glisse = true
+		var maintenant := Time.get_ticks_usec()
+		var dt := maxf(0.004, (maintenant - int(_doigt.t)) / 1e6)
+		_doigt.t = maintenant
+		_doigt.v = lerpf(float(_doigt.v), -e.relative.y / k / dt, 0.6)
+		_defile(-e.relative.y / k)
+
+
+func _touche(p: Vector2) -> void:
 	if retour.has_point(p):
-		App.aller("accueil")
+		_recule()
 		return
+	if p.y < hb: return
+	var q := p + Vector2(0, defile)
 	for i in cartes.size():
-		if cartes[i].has_point(p):
-			_part(i)
+		if cartes[i].has_point(q):
+			choix = i
+			_choisit(i)
 			return
 
 
+func _defile(d: float) -> void:
+	var avant := defile
+	defile = clampf(defile + d, 0.0, defileMax)
+	if defile != avant: queue_redraw()
+	elif d != 0.0: _elan = 0.0
+
+
+func _process(dt: float) -> void:
+	if _elan == 0.0:
+		set_process(false)
+		return
+	_defile(_elan * dt)
+	_elan *= pow(0.135, dt)
+	if absf(_elan) < 20: _elan = 0.0
+
+
 func _unhandled_input(e: InputEvent) -> void:
+	if liste.is_empty() and not e.is_action_pressed("ui_cancel"): return
+	# (les colonnes : les cartes de la première ligne)
+	var cols := 0
+	for r in cartes:
+		if r.position.y == cartes[0].position.y: cols += 1
+	cols = maxi(1, cols)
 	if e.is_action_pressed("ui_cancel"):
-		App.aller("accueil")
+		_recule()
 	elif e.is_action_pressed("ui_down"):
-		choix = (choix + 1) % pistes.size(); queue_redraw()
+		if choix + cols < liste.size(): choix += cols
 	elif e.is_action_pressed("ui_up"):
-		choix = (choix - 1 + pistes.size()) % pistes.size(); queue_redraw()
+		if choix - cols >= 0: choix -= cols
+	elif e.is_action_pressed("ui_right"):
+		choix = (choix + 1) % liste.size()
+	elif e.is_action_pressed("ui_left"):
+		choix = (choix - 1 + liste.size()) % liste.size()
 	elif e.is_action_pressed("ui_accept"):
-		_part(choix)
+		get_viewport().set_input_as_handled()
+		_choisit(choix)
+		return
 	else: return
+	_voirChoix = true
+	queue_redraw()
 	get_viewport().set_input_as_handled()

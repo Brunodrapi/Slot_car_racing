@@ -1,0 +1,48 @@
+{
+ "id": "sardaigne",
+ "nom": "Sardaigne",
+ "pays": "Italie",
+ "decor": "maquis",
+ "surface": "terre",
+ "carte": "1VKNNiiVVd8vGSiQiD2PFkTDQ1zKzAa4",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Li Pinnenti",
+   "ligne": "Li Pinnenti / Malti",
+   "km": 7.83
+  },
+  {
+   "n": 2,
+   "nom": "Bassacutena",
+   "ligne": "Bassacutena",
+   "km": 6.93
+  },
+  {
+   "n": 3,
+   "nom": "Bortigiadas",
+   "ligne": "Bortigiadas",
+   "km": 9.26
+  },
+  {
+   "n": 4,
+   "nom": "Sa Mela",
+   "ligne": "Sa Mela",
+   "km": 9.32
+  },
+  {
+   "n": 5,
+   "nom": "Monte Muvri",
+   "ligne": "Monte Muvri / Monte Acuto",
+   "km": 7.77
+  }
+ ],
+ "ordre": 7,
+ "nom_en": "Sardinia",
+ "pays_en": "Italy",
+ "demi": 3.3,
+ "sauts_km": 0.15,
+ "foret": false,
+ "lieu": "La côte est : la terre claire, le granite, le maquis",
+ "lieu_en": "The east coast: pale gravel, granite, scrubland"
+}

@@ -1,0 +1,47 @@
+{
+ "id": "europe-centrale",
+ "nom": "Europe centrale",
+ "pays": "Tchéquie",
+ "decor": "centrale",
+ "surface": "asphalte",
+ "carte": "1BOeGwEocyIxHIYM68Le5DdqHMphQbEk",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Raztoka",
+   "ligne": "Raztoka / Žabárna",
+   "km": 16.2
+  },
+  {
+   "n": 2,
+   "nom": "Provodovice",
+   "ligne": "Provodovice / Chvalčov",
+   "km": 16.81
+  },
+  {
+   "n": 3,
+   "nom": "Vítová",
+   "ligne": "Vítová / Brusné",
+   "km": 9.43
+  },
+  {
+   "n": 4,
+   "nom": "Libosváry",
+   "ligne": "Libosváry / Rusava",
+   "km": 14.65
+  },
+  {
+   "n": 5,
+   "nom": "Osičko",
+   "ligne": "Osičko / Přikazy",
+   "km": 9.3
+  }
+ ],
+ "ordre": 14,
+ "nom_en": "Central Europe",
+ "pays_en": "Czechia",
+ "demi": 3.3,
+ "clairieres": 0.8,
+ "lieu": "La Moravie : l'asphalte, les forêts, les champs",
+ "lieu_en": "Moravia: tarmac, forests, fields"
+}

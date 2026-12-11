@@ -145,6 +145,7 @@ func _ready() -> void:
 	Nuit.eclaireGalerie(piste, decor)
 	effets = Effets.new()
 	effets.terre = rallye()
+	if rallye(): effets.pays(piste.decor)
 	add_child(effets)
 	degatsVue = DegatsVue.new()
 	degatsVue.jeu = self

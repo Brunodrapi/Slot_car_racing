@@ -41,6 +41,11 @@ static func sections() -> Array:
 			[t.call("Les quatorze tracés sont relevés dans OpenStreetMap : © les contributeurs d'OpenStreetMap.",
 				"The fourteen layouts are surveyed from OpenStreetMap: © OpenStreetMap contributors."), false],
 			[t.call("Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0).", "Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0)."), true]]],
+		[t.call("RALLYES", "RALLIES"), [
+			[t.call("Les routes des spéciales sont relevées dans OpenStreetMap : © les contributeurs d'OpenStreetMap (Open Database License 1.0). Là où la route y manque, elle suit des cartes de fans des spéciales.",
+				"The stage roads are surveyed from OpenStreetMap: © OpenStreetMap contributors (Open Database License 1.0). Where a road is missing there, it follows fan maps of the stages."), false],
+			[t.call("Les altitudes viennent d'OpenTopoData (opentopodata.org) : EU-DEM (produit avec des données Copernicus financées par l'Union européenne), SRTM (NASA) et ASTER GDEM (METI et NASA).",
+				"Elevations come from OpenTopoData (opentopodata.org): EU-DEM (produced using Copernicus data funded by the European Union), SRTM (NASA) and ASTER GDEM (METI and NASA)."), true]]],
 		[t.call("POLICE", "FONT"), [
 			[t.call("Barlow Condensed, © 2017 The Barlow Project Authors (github.com/jpt/barlow).", "Barlow Condensed, © 2017 The Barlow Project Authors (github.com/jpt/barlow)."), false],
 			[t.call("SIL Open Font License 1.1.", "SIL Open Font License 1.1."), true]]],

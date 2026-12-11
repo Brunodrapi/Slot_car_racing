@@ -1,0 +1,54 @@
+{
+ "id": "mexique",
+ "nom": "Mexique",
+ "pays": "Mexique",
+ "decor": "mexique",
+ "surface": "terre",
+ "carte": "1sKTOg6aqfavrmWfFz7j2bF6jNX21w7k",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Derramadero",
+   "ligne": "Derramadero",
+   "km": 7.53
+  },
+  {
+   "n": 2,
+   "nom": "El Brinco",
+   "ligne": "El Brinco",
+   "km": 10.81
+  },
+  {
+   "n": 3,
+   "nom": "Alfaro",
+   "ligne": "Alfaro",
+   "km": 8.3
+  },
+  {
+   "n": 4,
+   "nom": "Mesa Cuata",
+   "ligne": "Mesa Cuata",
+   "km": 9.54
+  },
+  {
+   "n": 5,
+   "nom": "San Diego",
+   "ligne": "San Diego",
+   "km": 6.08
+  },
+  {
+   "n": 6,
+   "nom": "El Mosquito",
+   "ligne": "El Mosquito",
+   "km": 7.31
+  }
+ ],
+ "ordre": 4,
+ "nom_en": "Mexico",
+ "pays_en": "Mexico",
+ "demi": 3.8,
+ "sauts_km": 0.15,
+ "foret": false,
+ "lieu": "Le Guanajuato : la terre ocre, les cactus, la montagne sèche",
+ "lieu_en": "Guanajuato: ochre gravel, cacti, dry mountains"
+}

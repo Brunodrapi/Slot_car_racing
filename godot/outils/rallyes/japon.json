@@ -1,0 +1,44 @@
+{
+ "id": "japon",
+ "nom": "Japon",
+ "pays": "Japon",
+ "decor": "japon",
+ "surface": "asphalte",
+ "carte": "1Cpi5BDyLWkq17Z4EsB2dBgg4osoajBw",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Oninotaira",
+   "ligne": "Oninotaira / Okuwacho",
+   "km": 12.23
+  },
+  {
+   "n": 2,
+   "nom": "Habu Dam",
+   "ligne": "Habu Dam / Habucho",
+   "km": 10.42
+  },
+  {
+   "n": 3,
+   "nom": "Higashino",
+   "ligne": "Higashino / Hokono Lake",
+   "km": 7.33
+  },
+  {
+   "n": 4,
+   "nom": "Nenoue Highlands",
+   "ligne": "Nenoue Highlands / Nakatsugawa",
+   "km": 7.25
+  }
+ ],
+ "ordre": 15,
+ "nom_en": "Japan",
+ "pays_en": "Japan",
+ "demi": 3.0,
+ "lisiere": [
+  4.0,
+  9.0
+ ],
+ "lieu": "Aichi et Gifu : l'asphalte étroit sous les cèdres",
+ "lieu_en": "Aichi and Gifu: narrow tarmac under the cedars"
+}

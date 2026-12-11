@@ -1,0 +1,54 @@
+{
+ "id": "grece",
+ "nom": "Acropole",
+ "pays": "Grèce",
+ "decor": "grece",
+ "surface": "terre",
+ "carte": "1cSFVXWpgY1gGcdG_TnTIDV86Qj-q7fI",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Viniani",
+   "ligne": "Viniani / Delphi",
+   "km": 11.49
+  },
+  {
+   "n": 2,
+   "nom": "Eptalofos",
+   "ligne": "Eptalofos / Lilea",
+   "km": 10.69
+  },
+  {
+   "n": 3,
+   "nom": "Parnassós",
+   "ligne": "Parnassós / Bauxites",
+   "km": 6.07
+  },
+  {
+   "n": 4,
+   "nom": "Drosochori",
+   "ligne": "Drosochori / Amfissa",
+   "km": 9.13
+  },
+  {
+   "n": 5,
+   "nom": "Drosopigi - Aghia Triada",
+   "ligne": "Drosopigi - Aghia Triada / Perachora",
+   "km": 8.53
+  },
+  {
+   "n": 6,
+   "nom": "Irini - Schinos",
+   "ligne": "Irini - Schinos / Posidonia",
+   "km": 8.51
+  }
+ ],
+ "ordre": 12,
+ "nom_en": "Acropolis",
+ "pays_en": "Greece",
+ "demi": 3.6,
+ "sauts_km": 0.1,
+ "foret": false,
+ "lieu": "Le Parnasse : la pierre, la poussière, les oliviers",
+ "lieu_en": "Mount Parnassus: rocks, dust, olive trees"
+}

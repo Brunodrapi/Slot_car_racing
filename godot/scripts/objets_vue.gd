@@ -22,6 +22,10 @@ const NEIGE := [Color("#dfe7ee"), Color("#f2f6f9"), Color("#ffffff")]
 const OMBRE_NEIGE := Color(0.30, 0.38, 0.55, 0.30)
 const MUR := [Color("#6f6b63"), Color("#8f8b82"), Color("#aca79c")]
 const BORNE_ROUGE := Color("#c8281f")
+# les buissons, les cactus (et les agaves, les raquettes), les palmes ; le reste à la couleur du pays (ForetVue.DECORS)
+const BUISSON := [Color("#3a5a2c"), Color("#4f7238"), Color("#6a8c4c")]
+const CACTUS := [Color("#3c5a3a"), Color("#56784c"), Color("#7d9c6a"), Color("#8aa3a0"), Color("#e0a040")]
+const PALME := [Color("#2f5a24"), Color("#4a8030"), Color("#6fa840"), Color("#5a4a30")]
 
 const PORTEE := 120.0                             # un paquet à moins de tant (m) de l'écran est dessiné…
 const OUBLI := 260.0                              # … et défait une fois à plus de tant
@@ -34,6 +38,11 @@ var manques := 0                                  # combien d'images ont montré
 var _paquets: Array[Dictionary] = []              # debut, fin, zone (Rect2) ; noeuds (sol, cime) une fois dessiné
 var _cimes: Node2D
 var decor := ""                                   # Piste.decor : la neige se pose sur ce qui est dehors
+var enneige := false                              # (la montagne, la neige)
+var feuillu: Array = FEUILLU                      # les couleurs du pays (ForetVue.DECORS)
+var pierre: Array = PIERRE
+var buisson: Array = BUISSON
+var forme := ""                                   # des feuillus : « acacia », « olivier », ronds sinon
 
 
 ## Des formes pleines, en triangles, dans une seule liste : un seul dessin pour tout le paquet.
@@ -98,6 +107,14 @@ class Lot:
 func _init(piste: Piste) -> void:
 	O = ObjetsRallye.de(piste)
 	decor = piste.decor
+	enneige = decor == "montagne" or decor == "neige"
+	var d: Dictionary = ForetVue.DECORS.get(decor, {})
+	var couleurs := func(cle: String, defaut: Array) -> Array:
+		return Array(d[cle]).map(func(c): return Color(c)) if d.has(cle) else defaut
+	feuillu = couleurs.call("feuillu", FEUILLU)
+	pierre = couleurs.call("pierre", PIERRE)
+	buisson = couleurs.call("buisson", BUISSON)
+	forme = d.get("forme", "")
 	light_mask = 1 | Decor.LUMIERE_SOL
 	_cimes = Node2D.new()
 	_cimes.z_index = 4
@@ -184,8 +201,22 @@ func _sol(c: Lot, i: int) -> void:
 	var h := RandomNumberGenerator.new()
 	h.seed = O.graine[i]
 	match O.sorte[i]:
-		ObjetsRallye.ARBRE, ObjetsRallye.SAPIN:
-			c.disque(p + OMBRE_DECALE * t, t * 0.95, OMBRE, 12)
+		ObjetsRallye.ARBRE, ObjetsRallye.SAPIN, ObjetsRallye.PALMIER:
+			c.disque(p + OMBRE_DECALE * t, t * (1.05 if forme == "acacia" else 0.95), OMBRE, 12)
+		ObjetsRallye.CACTUS:
+			c.disque(p + OMBRE_DECALE * t * 0.8, t * 0.75, OMBRE, 10)
+		ObjetsRallye.BUISSON:
+			# un buisson : des boules serrées, la plus claire en haut à gauche
+			c.disque(p + OMBRE_DECALE * t * 0.5, t, OMBRE, 12)
+			var n := 4 + h.randi() % 3
+			for k in n:
+				var a := k * TAU / n + O.angle[i]
+				c.disque(p + Vector2(cos(a), sin(a)) * t * 0.42, t * (0.5 + 0.12 * h.randf()), buisson[0], 10)
+			c.disque(p, t * 0.6, buisson[0], 12)
+			for k in 3:
+				var a := O.angle[i] + k * 2.1
+				c.disque(p - Vector2(0.18, 0.22) * t + Vector2(cos(a), sin(a)) * t * 0.25, t * 0.3, buisson[1], 8)
+			c.disque(p - Vector2(0.3, 0.34) * t, t * 0.15, buisson[2], 6)
 		ObjetsRallye.ROCHER:
 			var pts := PackedVector2Array()
 			for k in 8:
@@ -194,14 +225,14 @@ func _sol(c: Lot, i: int) -> void:
 			var ombre := PackedVector2Array()
 			for q in pts: ombre.append(q + OMBRE_DECALE * t * 0.5)
 			c.polygone(ombre, OMBRE)
-			c.polygone(pts, PIERRE[1])
+			c.polygone(pts, pierre[1])
 			# la face éclairée, vers la lumière
 			var face := PackedVector2Array()
 			for q in pts: face.append(p + (q - p) * 0.55 - Vector2(0.22, 0.28) * t)
-			c.polygone(face, PIERRE[2] if decor != "neige" else NEIGE[1])
+			c.polygone(face, pierre[2] if decor != "neige" else NEIGE[1])
 			var tour := pts.duplicate()
 			tour.append(pts[0])
-			c.ligne(tour, PIERRE[0], 0.07)
+			c.ligne(tour, pierre[0], 0.07)
 		ObjetsRallye.TRONC:
 			var u := Vector2(O.ax[i], O.ay[i])
 			var d := u.normalized()
@@ -251,7 +282,7 @@ func _sol(c: Lot, i: int) -> void:
 				var dec := nrm * rr * (0.35 if k % 2 else -0.35)
 				c.barre(q + dec - nrm * rr * 0.32, q + dec + nrm * rr * 0.32, MUR[0], 0.05)
 			c.barre(p - u * 0.98 - nrm * rr * 0.05, p + u * 0.98 - nrm * rr * 0.05, MUR[2], 0.06)
-			if decor != "foret": c.barre(p - u * 0.9 + nrm * rr * 0.2, p + u * 0.7 + nrm * rr * 0.2, NEIGE[1], rr * 0.5)
+			if enneige: c.barre(p - u * 0.9 + nrm * rr * 0.2, p + u * 0.7 + nrm * rr * 0.2, NEIGE[1], rr * 0.5)
 		ObjetsRallye.BORNE:
 			# une borne blanche (vue d'en haut, son chapeau), et son catadioptre rouge
 			c.disque(p + OMBRE_DECALE * 0.5, 0.2, OMBRE, 8)
@@ -279,17 +310,88 @@ func _cime(c: Lot, i: int) -> void:
 	var h := RandomNumberGenerator.new()
 	h.seed = O.graine[i] + 1
 	match O.sorte[i]:
+		ObjetsRallye.ARBRE when forme == "acacia":
+			# un acacia : une cime plate et large, découpée, éclairée par plaques
+			var pts := PackedVector2Array()
+			for k in 16:
+				var a := k * TAU / 16
+				pts.append(p + Vector2(cos(a) * 1.15, sin(a) * 0.85).rotated(O.angle[i]) * t * (0.8 + 0.25 * h.randf()))
+			c.polygone(pts, feuillu[0])
+			for k in 8:
+				var a := h.randf() * TAU
+				var r := sqrt(h.randf()) * t * 0.65
+				c.disque(p + Vector2(cos(a), sin(a)) * r - Vector2(0.1, 0.12) * t, t * (0.2 + 0.1 * h.randf()), feuillu[2] if k % 2 else feuillu[1], 8)
+			for k in 3:
+				var a := h.randf() * TAU
+				c.disque(p - Vector2(0.3, 0.3) * t + Vector2(cos(a), sin(a)) * t * 0.25, t * 0.1, feuillu[3], 6)
+		ObjetsRallye.ARBRE when forme == "olivier":
+			# un olivier : des bouquets argentés séparés, le tronc noueux au milieu
+			var n := 3 + h.randi() % 2
+			for k in n:
+				var a := O.angle[i] + k * TAU / n
+				var q := p + Vector2(cos(a), sin(a)) * t * 0.42
+				c.disque(q, t * 0.5, feuillu[0], 10)
+				c.disque(q - Vector2(0.1, 0.13) * t, t * 0.32, feuillu[1], 8)
+				c.disque(q - Vector2(0.18, 0.22) * t, t * 0.16, feuillu[2], 6)
+			c.disque(p, t * 0.13, BOIS[0], 6)
+			c.disque(p - Vector2(0.3, 0.35) * t, t * 0.1, feuillu[3], 6)
 		ObjetsRallye.ARBRE:
 			# un feuillu : des touffes autour d'un cœur sombre, éclairées d'en haut à gauche
-			c.disque(p, t, FEUILLU[0], 16)
+			c.disque(p, t, feuillu[0], 16)
 			var n := 6 + h.randi() % 3
 			for k in n:
 				var a := k * TAU / n + h.randf() * 0.6 + O.angle[i]
-				c.disque(p + Vector2(cos(a), sin(a)) * t * 0.6, t * (0.36 + 0.1 * h.randf()), FEUILLU[1], 10)
-			c.disque(p - Vector2(0.2, 0.26) * t, t * 0.46, FEUILLU[2], 12)
+				c.disque(p + Vector2(cos(a), sin(a)) * t * 0.6, t * (0.36 + 0.1 * h.randf()), feuillu[1], 10)
+			c.disque(p - Vector2(0.2, 0.26) * t, t * 0.46, feuillu[2], 12)
 			for k in 3:
 				var a := h.randf() * TAU
-				c.disque(p - Vector2(0.3, 0.35) * t + Vector2(cos(a), sin(a)) * t * 0.22, t * 0.14, FEUILLU[3], 6)
+				c.disque(p - Vector2(0.3, 0.35) * t + Vector2(cos(a), sin(a)) * t * 0.22, t * 0.14, feuillu[3], 6)
+		ObjetsRallye.PALMIER:
+			# un palmier : des palmes effilées en étoile depuis le cœur, leur nervure claire
+			var n := 7 + h.randi() % 3
+			for k in n:
+				var a := O.angle[i] + k * TAU / n + (h.randf() - 0.5) * 0.3
+				var u := Vector2(cos(a), sin(a))
+				var o := u.orthogonal()
+				var L := t * (0.85 + 0.2 * h.randf())
+				c.polygone(PackedVector2Array([p, p + u * L * 0.45 + o * t * 0.17, p + u * L, p + u * L * 0.5 - o * t * 0.12]), PALME[0])
+				c.polygone(PackedVector2Array([p, p + u * L * 0.45 + o * t * 0.1, p + u * L * 0.9]), PALME[1] if u.dot(Vector2(-0.6, -0.8)) < 0.3 else PALME[2])
+				c.barre(p + u * t * 0.1, p + u * L * 0.92, PALME[2], 0.06)
+			c.disque(p, t * 0.12, PALME[3], 8)
+		ObjetsRallye.CACTUS:
+			var v := h.randf()
+			if v < 0.45:
+				# un cactus cierge vu d'en haut : le fût, ses bras, leurs côtes éclairées, une fleur
+				c.disque(p, t * 0.34, CACTUS[0], 10)
+				for k in 2 + h.randi() % 3:
+					var a := O.angle[i] + k * TAU / 3.2 + h.randf() * 0.4
+					var u := Vector2(cos(a), sin(a))
+					c.barre(p, p + u * t * 0.75, CACTUS[0], t * 0.34)
+					c.disque(p + u * t * 0.75, t * 0.17, CACTUS[1], 8)
+					c.disque(p + u * t * 0.75 - Vector2(0.04, 0.05) * t, t * 0.08, CACTUS[2], 6)
+				c.disque(p - Vector2(0.06, 0.08) * t, t * 0.24, CACTUS[1], 10)
+				c.disque(p - Vector2(0.1, 0.12) * t, t * 0.1, CACTUS[2] if h.randf() < 0.7 else CACTUS[4], 6)
+			elif v < 0.75:
+				# une raquette (le nopal) : des palettes ovales serrées
+				for k in 4 + h.randi() % 3:
+					var a := O.angle[i] + k * 1.3
+					var u := Vector2(cos(a), sin(a))
+					var q := p + u * t * (0.2 + 0.4 * h.randf())
+					var pts := PackedVector2Array()
+					for j in 10:
+						var b := j * TAU / 10
+						pts.append(q + (u * cos(b) * 0.42 + u.orthogonal() * sin(b) * 0.28) * t)
+					c.polygone(pts, CACTUS[1] if k % 2 else CACTUS[0])
+					c.disque(q - Vector2(0.08, 0.1) * t, t * 0.1, CACTUS[2], 6)
+			else:
+				# un agave : une rosette de feuilles pointues, bleutées
+				for etage in 2:
+					var pts := PackedVector2Array()
+					var nb := 10
+					for k in nb * 2:
+						var a := O.angle[i] + etage * 0.3 + k * PI / nb
+						pts.append(p + Vector2(cos(a), sin(a)) * t * (1.0 - 0.35 * etage) * (1.0 if k % 2 == 0 else 0.3))
+					c.polygone(pts, CACTUS[3].darkened(0.25) if etage == 0 else CACTUS[3])
 		ObjetsRallye.SAPIN:
 			# un sapin : des étages d'aiguilles en étoile, du plus large au plus clair
 			# (sous la neige : les étages du dessus blancs ; en montagne, le dernier poudré)
@@ -305,4 +407,4 @@ func _cime(c: Lot, i: int) -> void:
 					var a := a0 + k * PI / nb
 					pts.append(p + Vector2(cos(a), sin(a)) * (R if k % 2 == 0 else R * 0.62))
 				c.polygone(pts, couleurs[etage])
-			c.disque(p, t * 0.1, SAPIN[2].lightened(0.15) if decor == "foret" or decor == "" else SAPIN[1], 8)
+			c.disque(p, t * 0.1, SAPIN[1] if enneige else SAPIN[2].lightened(0.15), 8)

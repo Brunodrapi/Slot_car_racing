@@ -17,6 +17,19 @@ const TRACE_TERRE := Color("#4a3522")
 const GERBE := { Rallye.TERRE: POUSSIERE, Rallye.NEIGE: Color8(246, 249, 252), Rallye.GLACE: Color8(232, 242, 248) }
 const TRACE := { Rallye.TERRE: TRACE_TERRE, Rallye.NEIGE: Color("#7f8c99"), Rallye.GLACE: Color("#f4f8fb") }
 const GERBE_TAILLE := { Rallye.TERRE: 1.0, Rallye.NEIGE: 1.35, Rallye.GLACE: 0.6 }
+# la terre du pays (TerreVue.TERRES : la latérite rouge du Kenya, la poussière blanche de Grèce…)
+var gerbes := GERBE
+var traces := TRACE
+var horsPiste := Color8(190, 160, 110)
+
+
+## La poussière et les traces de la terre de ce pays (Piste.decor).
+func pays(decor: String) -> void:
+	var t: Dictionary = TerreVue.TERRES.get(decor, {})
+	if t.is_empty(): return
+	gerbes = GERBE.duplicate(); gerbes[Rallye.TERRE] = t.poussiere
+	traces = TRACE.duplicate(); traces[Rallye.TERRE] = t.trace
+	horsPiste = (t.bord as Color).darkened(0.15)
 
 
 func vide() -> void:
@@ -58,7 +71,7 @@ func ajoute(course: Course, dt: float) -> void:
 				var b: Vector2 = roue.call(-1.0 if randf() < 0.5 else 1.0)
 				_bouffee(b.x - cs * 0.9 + (randf() - 0.5) * 0.8, b.y - sn * 0.9 + (randf() - 0.5) * 0.8,
 					-cs * (2 + v * 0.15) - cote * lx * car.slide * 3 + (randf() - 0.5) * 2, -sn * (2 + v * 0.15) - cote * ly * car.slide * 3 + (randf() - 0.5) * 2,
-					(0.6 + slip * 0.6 + randf() * 0.5) * gros, 0.9 + slip * 0.6 + randf() * 0.4, GERBE.get(sol, POUSSIERE), 0.6 if sol != Rallye.NEIGE else 0.75)
+					(0.6 + slip * 0.6 + randf() * 0.5) * gros, 0.9 + slip * 0.6 + randf() * 0.4, gerbes.get(sol, POUSSIERE), 0.6 if sol != Rallye.NEIGE else 0.75)
 		elif slip > 0.08 and v > 0.5:
 			for w in [-1.0, 1.0]:
 				var b: Vector2 = roue.call(w)
@@ -74,7 +87,7 @@ func ajoute(course: Course, dt: float) -> void:
 			# hors de la route : la terre, ou la neige des bas-côtés
 			var horsNeige := terre and course.track.decor == "neige"
 			for i in 2:
-				_bouffee(car.x + (randf() - 0.5) * 3, car.y + (randf() - 0.5) * 3, (randf() - 0.5) * 6, (randf() - 0.5) * 6, 1.2, 0.9, Color8(246, 249, 252) if horsNeige else Color8(190, 160, 110))
+				_bouffee(car.x + (randf() - 0.5) * 3, car.y + (randf() - 0.5) * 3, (randf() - 0.5) * 6, (randf() - 0.5) * 6, 1.2, 0.9, Color8(246, 249, 252) if horsNeige else horsPiste)
 	for p in fumee:
 		p.x += p.vx * dt; p.y += p.vy * dt
 		p.vx -= p.vx * dt * 1.4; p.vy -= p.vy * dt * 1.4
@@ -92,7 +105,7 @@ func _retombee(car: Voiture, sol: int) -> void:
 	var cs := cos(car.th)
 	var sn := sin(car.th)
 	var force := clampf(car.atterrissage / 6.0, 0.3, 1.5)
-	var col: Color = GERBE.get(sol, POUSSIERE) if sol != Rallye.ASPHALTE else Color8(222, 222, 226)
+	var col: Color = gerbes.get(sol, POUSSIERE) if sol != Rallye.ASPHALTE else Color8(222, 222, 226)
 	for i in int(10 + 14 * force):
 		var a := randf() * TAU
 		var r := randf() * car.cls.length * 0.5
@@ -112,7 +125,7 @@ func _gomme(p: Vector2, a: float, l: float, glisse: float, sol := -1) -> void:
 	var cle := "%d,%d,%d,%d" % [int(floor(p.x / 40)), int(floor(p.y / 40)), bande, sol]
 	if not gomme.has(cle):
 		var noeud := Gomme.new()
-		if sol >= 0: noeud.couleur = TRACE.get(sol, TRACE_TERRE)
+		if sol >= 0: noeud.couleur = traces.get(sol, TRACE_TERRE)
 		noeud.modulate = Color(1, 1, 1, RUBBER[bande] * (0.8 if sol >= 0 else 1.0) * (1.6 if sol == Rallye.GLACE else 1.0))
 		add_child(noeud)
 		move_child(noeud, 0)

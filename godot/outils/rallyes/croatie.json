@@ -1,0 +1,46 @@
+{
+ "id": "croatie",
+ "nom": "Croatie",
+ "pays": "Croatie",
+ "decor": "croatie",
+ "surface": "asphalte",
+ "carte": "15mmEu0pVmvRhrvFs2RgsXOaNWQARe-s",
+ "speciales": [
+  {
+   "n": 1,
+   "nom": "Vrbno",
+   "ligne": "Vrbno / Zagorska Sela",
+   "km": 13.03
+  },
+  {
+   "n": 2,
+   "nom": "Kumrovec",
+   "ligne": "Kumrovec / Grdanjci",
+   "km": 13.62
+  },
+  {
+   "n": 3,
+   "nom": "Stojdraga",
+   "ligne": "Stojdraga / Mali Lipovec",
+   "km": 10.67
+  },
+  {
+   "n": 4,
+   "nom": "Hartje",
+   "ligne": "Hartje / Konstanjevac",
+   "km": 10.67
+  },
+  {
+   "n": 5,
+   "nom": "Krašić",
+   "ligne": "Krašiс́ / Petruš Vrh",
+   "km": 9.54
+  }
+ ],
+ "ordre": 5,
+ "nom_en": "Croatia",
+ "pays_en": "Croatia",
+ "demi": 3.4,
+ "lieu": "Au nord de Zagreb : l'asphalte étroit, les bois, les villages",
+ "lieu_en": "North of Zagreb: narrow tarmac, woods, villages"
+}

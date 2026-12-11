@@ -26,8 +26,8 @@
 #   - changer de surface en route (surfaces : [[où, "asphalte" | "terre" | "neige" | "glace"], …]) : la
 #     surface de chaque point est écrite (sol : 0 terre, 1 asphalte, 2 neige, 3 glace), l'adhérence qui va
 #     avec est celle de Rallye.ADHERENCES ;
-#   - choisir son décor (decor : "foret", "montagne", "neige"), sa largeur (demi), son lissage (lisse) et ce
-#     qui reste de route après l'arrivée (apres).
+#   - choisir son décor (decor : "foret", "montagne", "neige", ou celui d'un rallye, ForetVue.DECORS : "savane",
+#     "maquis", "grece"…), sa largeur (demi), son lissage (lisse) et ce qui reste de route après l'arrivée (apres).
 #
 # L'ALTITUDE ET LES TREMPLINS (Bruno : « Pour monte Carlo il faudrait une gestion de l'altitude pour monter.
 # De la même manière il faudrait aussi pouvoir sauter avec des tremplins comme en rally ») :
@@ -37,7 +37,18 @@
 #     `hauteur` mètres sur `montée` mètres, une lèvre franche, puis redescend sur `descente` mètres ; lancée,
 #     la voiture décolle à la lèvre (Voiture._vol). Leurs abscisses (la lèvre) vont dans la fiche (tremplins).
 # Les « où » sont des mètres du tracé à la tortue, ou de la route finale pour un croquis.
-import json, math, os, sys
+#
+# LES RALLYES SUR DE VRAIES ROUTES (outils/rallyes.py ; Bruno : « tu peux me refaire les rally avec les
+# différentes spéciales ») : `speciale.py <rallye>-<n°>` lit la route (outils/rallyes/routes/<id>.json : les
+# points d'OpenStreetMap tous les 10 m, leur altitude) et la fiche du rallye (outils/rallyes/<rallye>.json :
+# le décor, la surface, la largeur, les sauts…). La route y est la vraie : on ne fait que l'adoucir là où une
+# épingle est plus serrée que K_MAX, la prolonger tout droit avant le départ (AVANT) et après l'arrivée.
+# L'altitude est celle du terrain (lissée), les intermédiaires partagent la spéciale en parts égales, les
+# sauts (sauts_km par km) vont sur les lignes droites, de préférence sur une crête ; à Monte-Carlo, le
+# verglas (verglas : au-dessus de tant de mètres, des plaques de glace et de neige). Écrit en COMPACT
+# (donnees/circuits/<id>.json et .binz) : un point tous les PAS_COMPACT mètres, en flottants 32 bits
+# compressés, sans ce que Piste.charge recalcule (le cap, la courbure, les normales, la pente).
+import json, math, os, sys, zlib
 import numpy as np
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +57,9 @@ ID = sys.argv[1] if len(sys.argv) > 1 else 'croquis'
 
 LISSE = 7.0          # le lissage du trait (écart type, m) : les tremblements de la main disparaissent
 K_MAX = 1 / 13.0     # la courbure la plus forte (1/m) : une épingle de 13 m de rayon au centre de la route
+K_MAX_REEL = 1 / 5.5 # … sur une vraie route, celle de ses épingles (5,5 m de rayon au centre au plus serré) :
+                     # quelques lissages locaux seulement, sinon l'épingle se rétracte et disparaît
+K_DUR_REEL = 1 / 4.6 # … et jamais plus serré que cela (un angle de carrefour d'OpenStreetMap, adouci de près)
 DEMI = 4.1           # la demi-largeur moyenne de la route (m) : une route forestière de 8 m
 DEMI_VAR = 0.35      # … qui varie d'autant
 MARGE = 1.7          # la trajectoire idéale reste à tant du bord (comme js/track.js)
@@ -56,6 +70,14 @@ FORET_MAX = 110.0    # et s'étend au plus jusqu'à tant du centre de la route
 COUTURE = 1.5        # chaque pan de forêt déborde d'autant sur son voisin : pas de fente d'herbe entre eux
 ALT_LISSE = 15.0     # le profil, lissé sur tant de mètres (écart type) : pas de cassure entre deux pentes
 TREMPLIN = (1.2, 16.0, 14.0)  # un tremplin par défaut : sa hauteur, sa montée, sa descente (m)
+AVANT = 90.0         # une vraie route : la ligne droite avant le départ (m)
+ALT_LISSE_REEL = 60.0  # … son altitude : le terrain sous la route, lissé sur tant de mètres (le modèle de
+                       # terrain mêle le talus à la route : des pentes de 60 % sur une route qui en fait 8)…
+PENTE_MAX = 0.13       # … une pente qui ne dépasse pas cela…
+BOMBE_MAX = 0.003      # … et des bosses assez rondes (la courbure du profil, 1/m) pour qu'on ne décolle pas
+                       # avant 200 km/h : on ne vole que sur les tremplins
+PAS_COMPACT = 4      # le format compact : un point tous les tant de mètres
+REEL = os.path.join(ICI, 'rallyes')
 
 
 SOLS = {'terre': 0, 'asphalte': 1, 'neige': 2, 'glace': 3}
@@ -81,8 +103,49 @@ def tortue(ops, pas=0.5):
     return np.array(pts), np.array(cum)
 
 
+def lit_reel():
+    """Une vraie route (outils/rallyes.py) : ses points en mètres (x vers l'est, y vers le sud : le haut de
+    l'écran est le nord), la ligne droite d'avant le départ, et ce que dit la fiche du rallye."""
+    r = json.load(open(os.path.join(REEL, 'routes', ID + '.json'), encoding='utf-8'))
+    f = json.load(open(os.path.join(REEL, r['rallye'] + '.json'), encoding='utf-8'))
+    P = np.array([[q[0], q[1]] for q in r['points']])
+    la0, lo0 = P[0]
+    xy = np.stack([(P[:, 1] - lo0) * 111320.0 * math.cos(math.radians(la0)), -(P[:, 0] - la0) * 110540.0], 1)
+    t0 = xy[min(3, len(xy) - 1)] - xy[0]
+    t0 /= np.hypot(*t0)
+    avant = np.array([xy[0] - t0 * (AVANT - j) for j in range(int(AVANT))])
+    pts = np.concatenate([avant, xy])
+    cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
+    au = lambda m: [float(np.interp(m, cum, pts[:, 0])), float(np.interp(m, cum, pts[:, 1]))]
+    L = cum[-1]
+    d = {k: v for k, v in f.items() if k not in ('speciales', 'id', 'nom', 'carte')}
+    d['nom'] = next((s['nom'] for s in f['speciales'] if s['n'] == r['n']), r['nom'])
+    d['rallye'] = r['rallye']
+    d['lieu'] = f['nom'] + ' · ' + f.get('pays', '')
+    d['source'] = r['source']
+    d['depart_m'] = AVANT; d['arrivee_m'] = L
+    km = (L - AVANT) / 1000
+    parts = 4 if km > 6 else 3
+    d['intermediaires'] = [au(AVANT + (L - AVANT) * k / parts) for k in range(1, parts)]
+    d['depart'] = au(AVANT); d['arrivee'] = au(L)
+    d['surfaces'] = [[au(0), f.get('surface', 'terre')]]
+    # de quoi s'arrêter après l'arrivée : une vraie spéciale peut finir dans une ligne droite à 250 km/h (il
+    # faut alors 165 m sur la terre, le Kenya tapait le tronc du bout) ; sur la neige, le verglas, on freine
+    # moins (le STOP lui-même reste à Rallye.stop : on le dépasse un peu, lancé)
+    if 'apres' not in d: d['apres'] = 480 if f.get('surface') in ('neige', 'glace') or 'verglas' in f else 330
+    A = [q for q in r['altitudes'] if q[1] is not None]
+    d['altitudes'] = [[0.0, A[0][1]]] + [[AVANT + s * (L - AVANT) / r['longueur'], h] for s, h in A]
+    d['_au'] = au
+    d['_brut'] = (pts, cum)
+    d['_reel'] = True
+    d['_longueur'] = L
+    return d, 1.0, pts
+
+
 def lit():
     """Le tracé (en mètres) et ses marques (départ, arrivée, intermédiaires, surfaces), en points du tracé."""
+    if not os.path.exists(os.path.join(ICI, 'speciales', ID + '.json')) and os.path.exists(os.path.join(REEL, 'routes', ID + '.json')):
+        return lit_reel()
     d = json.load(open(os.path.join(ICI, 'speciales', ID + '.json'), encoding='utf-8'))
     if 'tortue' in d:
         pts, cum = tortue(d['tortue'])
@@ -218,6 +281,89 @@ def lisiere(xs, ys, nx, ny, E):
     return G
 
 
+def lisiere_vite(xs, ys, nx, ny):
+    """Comme lisiere, sans marcher le long de la normale : la cellule de Voronoï du point i s'arrête, le long
+    de sa normale n, au premier point j lointain (|j - i| > 6) dont elle croise la médiatrice, à
+    t = |d|² / (2 n·d) (d = Pj - Pi, n·d > 0). Par blocs de points, avec les seuls voisins à portée."""
+    N = len(xs)
+    P = np.stack([xs, ys], 1)
+    G = {'L': np.full(N, FORET_MAX), 'R': np.full(N, FORET_MAX)}
+    B = 256
+    for i0 in range(0, N, B):
+        i1 = min(N, i0 + B)
+        lo = P[i0:i1].min(0) - 2 * FORET_MAX - 2; hi = P[i0:i1].max(0) + 2 * FORET_MAX + 2
+        J = np.nonzero((P[:, 0] > lo[0]) & (P[:, 0] < hi[0]) & (P[:, 1] > lo[1]) & (P[:, 1] < hi[1]))[0]
+        ii = np.arange(i0, i1)
+        dx = P[J, 0][None, :] - P[ii, 0][:, None]
+        dy = P[J, 1][None, :] - P[ii, 1][:, None]
+        loin = np.abs(J[None, :] - ii[:, None]) > 6
+        d2 = dx * dx + dy * dy
+        for cote, nom in [(1.0, 'L'), (-1.0, 'R')]:
+            nd = cote * (nx[ii][:, None] * dx + ny[ii][:, None] * dy)
+            ok = loin & (nd > 1e-6)
+            tt = np.where(ok, d2 / (2 * np.where(ok, nd, 1.0)), np.inf)
+            G[nom][ii] = np.minimum(FORET_MAX, tt.min(1) + COUTURE)
+    return G
+
+
+def profil(brut, pente_max):
+    """Le profil d'une vraie route, d'après le terrain sous elle : lissé (ALT_LISSE_REEL), sa pente bornée
+    (pente_max, d'un bout à l'autre puis en revenant), adouci, puis ses bosses arrondies (BOMBE_MAX)."""
+    a = gauss(brut, ALT_LISSE_REEL)
+    for _ in range(3):
+        for i in range(1, len(a)): a[i] = min(max(a[i], a[i - 1] - pente_max), a[i - 1] + pente_max)
+        for i in range(len(a) - 2, -1, -1): a[i] = min(max(a[i], a[i + 1] - pente_max), a[i + 1] + pente_max)
+        a = gauss(a, 12.0)
+    for _ in range(60):
+        c = np.gradient(np.gradient(a))
+        trop = c < -BOMBE_MAX
+        if not trop.any(): break
+        poids = np.clip(gauss(trop.astype(float), 10) * 3, 0, 1)
+        a = a * (1 - poids) + gauss(a, 10.0) * poids
+    return a
+
+
+def sauts(N, k, alt, i0, i1, nombre, graine):
+    """Où poser `nombre` tremplins : sur une ligne droite (pas de virage à 60 m de part et d'autre), de
+    préférence sur une crête du terrain, à 350 m au moins l'un de l'autre."""
+    if nombre <= 0: return []
+    ak = np.abs(k)
+    droit = np.array([ak[max(0, i - 60):i + 60].max() for i in range(N)])
+    crete = -np.gradient(np.gradient(gauss(alt, 25.0)))
+    h = np.random.default_rng(graine)
+    note = np.where(droit < 1 / 90.0, 1.0, -1e9) + crete * 4000 + h.uniform(0, 0.4, N)
+    note[:i0 + 200] = -1e9; note[i1 - 150:] = -1e9
+    pris = []
+    for i in np.argsort(-note):
+        if note[i] < 0 or len(pris) >= nombre: break
+        if all(abs(i - j) >= 350 for j in pris): pris.append(int(i))
+    return sorted(pris)
+
+
+def verglas(sol, alt, seuil, graine):
+    """Monte-Carlo : au-dessus de `seuil` mètres, des plaques de glace et de neige entre l'asphalte sec, de
+    plus en plus à mesure qu'on monte (un quart de la route au seuil, jusqu'à 60 % 300 m plus haut ; un
+    peu plus de glace que de neige)."""
+    h = np.random.default_rng(graine)
+    i = 0
+    N = len(sol)
+    voulu = fait = 0.0     # (ce qui devrait glisser jusqu'ici, ce qui glisse : le hasard ne s'en écarte pas trop)
+    while i < N:
+        l = int(h.uniform(90, 320))
+        a = alt[min(N - 1, i + l // 2)]
+        if a > seuil:
+            glisse = min(0.6, 0.25 + 0.35 * (a - seuil) / 300.0)
+            voulu += glisse * l
+            t = h.random()
+            if fait - voulu > 250: t = 1.0
+            elif voulu - fait > 250: t = h.random() * glisse
+            if t < glisse * 0.55: sol[i:i + l] = SOLS['glace']
+            elif t < glisse: sol[i:i + l] = SOLS['neige']
+            if t < glisse: fait += l
+        i += l
+    return sol
+
+
 def bosse(N, i0, h, montee, descente):
     """Un tremplin dont la lèvre est au point i0 : la pente monte en douceur jusqu'à sa valeur, la tient
     jusqu'à la lèvre, bascule d'un coup, descend et se raplanit ; la hauteur est exactement h."""
@@ -237,21 +383,56 @@ def bosse(N, i0, h, montee, descente):
     return np.interp(np.arange(N) - i0, x, z, left=0.0, right=0.0)
 
 
+CHAMPS_COMPACT = ['xs', 'ys', 'hwL', 'hwR', 'ligne_racing', 'ligne_jaune', 'ligne_bleu', 'foret_E_L', 'foret_G_L', 'foret_E_R', 'foret_G_R', 'sol', 'alt']
+
+
+def compacte(d, N, xs, ys, hwL, hwR, lignes, foret, sol, alt, hw, iDep, iArr, inters, tremplins):
+    """Le format compact (Piste.charge, _litCompact) : un point tous les PAS_COMPACT mètres de chaque champ
+    de CHAMPS_COMPACT, l'un après l'autre, en flottants 32 bits, le tout compressé (deflate)."""
+    q = (N - 1) // PAS_COMPACT
+    M = q * PAS_COMPACT + 1
+    v = {'xs': xs, 'ys': ys, 'hwL': hwL, 'hwR': hwR, 'sol': sol, 'alt': alt}
+    for n in ['racing', 'jaune', 'bleu']: v['ligne_' + n] = lignes[n]
+    for c in ['E_L', 'G_L', 'E_R', 'G_R']: v['foret_' + c] = foret[c]
+    blob = b''.join(np.asarray(v[c][:M:PAS_COMPACT], '<f4').tobytes() for c in CHAMPS_COMPACT)
+    meta = {
+        'id': ID, 'nom': d['nom'], 'pays': d.get('pays', ''), 'drapeau': '', 'theme': 'forest', 'tours': 1, 'asphalte': False,
+        'compact': {'pas': PAS_COMPACT, 'n': M, 'points': q + 1, 'champs': CHAMPS_COMPACT, 'demi': round(float(hw.mean()), 4)},
+        'bornes': {'minX': float(xs.min()), 'minY': float(ys.min()), 'maxX': float(xs.max()), 'maxY': float(ys.max())},
+        'ouverte': True, 'depart': float(iDep), 'arrivee': float(iArr), 'intermediaires': [float(i) for i in inters],
+        'decor': d.get('decor', 'foret'), 'lieu': d.get('lieu', ''), 'tremplins': sorted(tremplins),
+        'rallye': d.get('rallye', ''), 'source': d.get('source', ''),
+    }
+    os.makedirs(SORTIE, exist_ok=True)
+    open(os.path.join(SORTIE, ID + '.binz'), 'wb').write(zlib.compress(blob, 9))
+    open(os.path.join(SORTIE, ID + '.json'), 'w', encoding='utf-8').write(json.dumps(meta, ensure_ascii=False) + '\n')
+
+
 def main():
     global DEMI, APRES
     d, e, brut = lit()
     DEMI = float(d.get('demi', DEMI))
     APRES = float(d.get('apres', APRES))
+    reel = bool(d.get('_reel'))
+    graine = zlib.crc32(ID.encode())
     # le trait, au mètre, lissé ; puis la courbure bornée par des lissages locaux
     p, _ = reechantillonne(brut, 1.0)
-    p = gauss(p, float(d.get('lisse', LISSE)))
-    for _ in range(40):
+    p = gauss(p, float(d.get('lisse', 2.0 if reel else LISSE)))
+    for _ in range(6 if reel else 40):
         p, _ = reechantillonne(p, 1.0)
         th, k = cap_courbure(p)
-        trop = np.abs(k) > K_MAX
+        trop = np.abs(k) > (K_MAX_REEL if reel else K_MAX)
         if not trop.any(): break
         poids = np.clip(gauss(trop.astype(float), 6) * 3, 0, 1)[:, None]
         p = p * (1 - poids) + gauss(p, 4) * poids
+    # (une vraie route : ce qui reste trop serré, un angle de carrefour, adouci de près, sans toucher au reste)
+    for _ in range(25 if reel else 0):
+        p, _ = reechantillonne(p, 1.0)
+        th, k = cap_courbure(p)
+        trop = np.abs(k) > K_DUR_REEL
+        if not trop.any(): break
+        poids = np.clip(gauss(trop.astype(float), 3) * 3, 0, 1)[:, None]
+        p = p * (1 - poids) + gauss(p, 2.5) * poids
     # le départ, l'arrivée et les intermédiaires : le point du trait le plus proche de chaque marque
     proche = lambda m: int(np.argmin(np.hypot(p[:, 0] - m[0] * e, p[:, 1] - m[1] * e)))
     iDep, iArr = proche(d['depart']), proche(d['arrivee'])
@@ -262,7 +443,7 @@ def main():
     t0 = th[-1]
     rallonge = [p[-1] + np.array([math.cos(t0), math.sin(t0)]) * (j + 1) for j in range(int(APRES))]
     p = np.concatenate([p, np.array(rallonge)])
-    p = gauss(p, 3)
+    p = gauss(p, 1.5 if reel else 3)
     p, longueur = reechantillonne(p, 1.0)
     N = len(p)
     xs, ys = p[:, 0].copy(), p[:, 1].copy()
@@ -279,14 +460,46 @@ def main():
         sol[m:] = SOLS[nom]
     # l'altitude : le profil, droit d'une marque à l'autre, lissé ; puis les tremplins posés dessus
     ou = (lambda m: proche(d['_au'](m))) if '_au' in d else (lambda m: int(round(m)))
+    if reel:
+        # une vraie route : chaque marque cherchée près de là où elle doit être (pas sur l'autre bras d'une épingle)
+        rap = iArr / d['arrivee_m']
+        def ou(m):
+            c = int(m * rap); a0 = max(0, c - 90); a1 = min(N, c + 91)
+            q = d['_au'](m)
+            return a0 + int(np.argmin(np.hypot(xs[a0:a1] - q[0], ys[a0:a1] - q[1])))
     alt = np.zeros(N)
-    if d.get('altitudes'):
+    if reel:
+        # chaque point de la route finale retrouve sa place sur la route d'origine en avançant (jamais sur
+        # l'autre bras d'une épingle) ; l'altitude y est lue, puis lissée (ALT_LISSE_REEL : les modèles de
+        # terrain ont des marches de quelques mètres, une route n'a pas de cassure)
+        brut, cumb = d['_brut']
+        s1 = np.arange(0, cumb[-1], 1.0)
+        bx, by = np.interp(s1, cumb, brut[:, 0]), np.interp(s1, cumb, brut[:, 1])
+        sb = np.zeros(N)
+        j = 0
+        for i in range(N):
+            a1 = min(len(s1), j + 40)
+            if j >= len(s1) - 1:
+                sb[i] = s1[-1] + (i - iPrec); continue
+            jj = j + int(np.argmin((bx[j:a1] - xs[i]) ** 2 + (by[j:a1] - ys[i]) ** 2))
+            j = jj; iPrec = i
+            sb[i] = s1[jj]
+        m_ = np.array([q[0] for q in d['altitudes']]); h_ = np.array([float(q[1]) for q in d['altitudes']])
+        alt = profil(np.interp(sb, m_, h_), float(d.get('pente_max', PENTE_MAX)))
+    elif d.get('altitudes'):
         marques = sorted((ou(m), float(a)) for m, a in d['altitudes'])
         alt = gauss(np.interp(np.arange(N), [q[0] for q in marques], [q[1] for q in marques]), float(d.get('alt_lisse', ALT_LISSE)))
+    if d.get('verglas'): sol = verglas(sol, alt, float(d['verglas']), graine)
+    if d.get('sauts_km'):
+        nb = int(round(float(d['sauts_km']) * (iArr - iDep) / 1000))
+        h = np.random.default_rng(graine + 1)
+        d['tremplins'] = list(d.get('tremplins', [])) + [[i, round(float(h.uniform(0.8, 1.35)), 2)] for i in sauts(N, k, alt, iDep, iArr, nb, graine)]
+        ou_t = lambda m: int(m)
+    else: ou_t = ou
     tremplins = []
     for t in d.get('tremplins', []):
         h, montee, descente = (list(t[1:]) + list(TREMPLIN)[len(t) - 1:])[:3]
-        i0 = ou(t[0])
+        i0 = ou_t(t[0])
         alt = alt + bosse(N, i0, float(h), float(montee), float(descente))
         tremplins.append(float(i0))
     pente = np.gradient(alt)
@@ -303,14 +516,23 @@ def main():
     lignes = {'racing': racing, 'jaune': jaune, 'bleu': bleu}
     lineK = {n: courbure_ligne(xs, ys, nx, ny, a) for n, a in lignes.items()}
     # la forêt : sa lisière, à une distance du bord qui varie, plus loin dans quelques clairières
-    G = lisiere(xs, ys, nx, ny, None)
+    G = lisiere_vite(xs, ys, nx, ny) if reel else lisiere(xs, ys, nx, ny, None)
     foret = {}
+    lis = d.get('lisiere', LISIERE)
     for c, (hwc, g0) in {'L': (hwL, 11), 'R': (hwR, 12)}.items():
-        f = LISIERE[0] + (LISIERE[1] - LISIERE[0]) * (0.5 + 0.5 * bruit(N, 90, g0))
-        clair = np.clip(bruit(N, 260, g0 + 10) * 3 - 1.6, 0, 1)
-        E = hwc + f + clair * (CLAIRIERE - f)
+        f = lis[0] + (lis[1] - lis[0]) * (0.5 + 0.5 * bruit(N, 90, g0))
+        clair = np.clip(bruit(N, 260, g0 + 10) * 3 - float(d.get('clairieres', 1.6)), 0, 1)
+        E = hwc + f + clair * (float(d.get('clairiere', CLAIRIERE)) - f)
+        if d.get('foret') is False: E = np.full(N, FORET_MAX + 10.0)
         foret['E_' + c] = E
         foret['G_' + c] = G[c]
+    if reel:
+        compacte(d, N, xs, ys, hwL, hwR, lignes, foret, sol, alt, hw, iDep, iArr, inters, tremplins)
+        ak = np.abs(k)
+        print(f'{ID} : {d["nom"]}, spéciale de {(iArr - iDep) / 1000:.2f} km, rayon mini {1 / ak.max():.1f} m, {np.sum(ak > 0.05)} m sous 20 m de rayon ; '
+              f'altitude {alt[iDep]:.0f} → {alt[iArr]:.0f} m (de {alt[iDep:iArr].min():.0f} à {alt[iDep:iArr].max():.0f}) ; '
+              f'sauts {[int(q) for q in tremplins]} ; surfaces ' + ', '.join(f'{nom} {np.sum(sol[iDep:iArr] == c):.0f} m' for nom, c in SOLS.items() if np.any(sol[iDep:iArr] == c)))
+        return
     # les données, dans le format de tools/godot-exporte.js
     morceaux, index, pos = [], {}, 0
     def pose(nom, v):

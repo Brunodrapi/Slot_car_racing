@@ -7,7 +7,7 @@
 class_name ObjetsRallye
 extends RefCounted
 
-enum { ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, BORNE, CONGERE }
+enum { ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, BORNE, CONGERE, BUISSON, CACTUS, PALMIER }
 const CASE := 8.0                 # la grille qui range les objets (m) : on ne regarde que les cases voisines
 const PAS_MIN := 3.5              # d'un objet au suivant, le long d'un bord (m)…
 const PAS_MAX := 10.0
@@ -21,13 +21,35 @@ const LISIERE_PAS := [2.3, 3.1]   # d'un arbre de la lisière au suivant (m)
 const LISIERE_ECART := 0.7        # entre deux arbres de la lisière (au lieu d'ECART)
 const BOUT := 6.0                 # aux deux bouts de la route, une barrière de troncs et de rochers
 # SELON LE DÉCOR DE LA SPÉCIALE (Piste.decor) : ce qu'on trouve au bord (la part de chaque sorte, dans l'ordre
-# ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, CONGERE), la part de sapins dans la lisière ; la montagne a ses
-# bornes blanches tous les BORNE_PAS mètres, la neige ses congères le long de la route (CONGERES)
+# de SORTES), la part de sapins et de palmiers dans la lisière, jusqu'où les objets s'éloignent de la route
+# là où il n'y a pas de forêt (PROFONDS, m, au lieu de PROFOND : la savane, le maquis) ; la montagne et les
+# routes d'asphalte ont leurs bornes blanches tous les BORNE_PAS mètres (BORNES), la neige ses congères le
+# long de la route (CONGERES)
+const SORTES := [ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, CONGERE, BUISSON, CACTUS, PALMIER]
 const BORDS := {
 	"montagne": [0.0, 0.30, 0.36, 0.08, 0.06, 0.20, 0.0],
 	"neige": [0.0, 0.50, 0.14, 0.10, 0.04, 0.0, 0.22],
+	"norvege": [0.12, 0.38, 0.22, 0.14, 0.08, 0.0, 0.0, 0.06],
+	"savane": [0.30, 0.0, 0.22, 0.04, 0.06, 0.0, 0.0, 0.38],
+	"eucalyptus": [0.34, 0.14, 0.16, 0.18, 0.10, 0.0, 0.0, 0.08],
+	"maquis": [0.14, 0.0, 0.26, 0.02, 0.04, 0.10, 0.0, 0.44],
+	"plaine": [0.24, 0.28, 0.12, 0.18, 0.10, 0.0, 0.0, 0.08],
+	"pinede": [0.12, 0.42, 0.12, 0.18, 0.10, 0.0, 0.0, 0.06],
+	"finlande": [0.14, 0.40, 0.22, 0.12, 0.08, 0.0, 0.0, 0.04],
+	"grece": [0.22, 0.0, 0.36, 0.02, 0.04, 0.12, 0.0, 0.24],
+	"chili": [0.28, 0.30, 0.14, 0.16, 0.08, 0.0, 0.0, 0.04],
+	"centrale": [0.36, 0.18, 0.12, 0.10, 0.06, 0.06, 0.0, 0.12],
+	"japon": [0.30, 0.40, 0.14, 0.08, 0.04, 0.0, 0.0, 0.04],
+	"corse": [0.14, 0.0, 0.26, 0.02, 0.02, 0.24, 0.0, 0.32],
+	"mexique": [0.16, 0.0, 0.24, 0.02, 0.04, 0.0, 0.0, 0.28, 0.26],
+	"jungle": [0.30, 0.0, 0.08, 0.10, 0.04, 0.0, 0.0, 0.22, 0.0, 0.26],
+	"croatie": [0.30, 0.10, 0.18, 0.06, 0.04, 0.20, 0.0, 0.12],
 }
-const LISIERE_SAPINS := { "foret": 0.45, "montagne": 1.0, "neige": 1.0 }
+const LISIERE_SAPINS := { "foret": 0.45, "montagne": 1.0, "neige": 1.0, "norvege": 0.8, "eucalyptus": 0.3, "plaine": 0.7,
+	"pinede": 0.85, "finlande": 0.75, "chili": 0.55, "centrale": 0.4, "japon": 0.7, "croatie": 0.2, "jungle": 0.0 }
+const LISIERE_PALMIERS := { "jungle": 0.5 }
+const PROFONDS := { "savane": 24.0, "maquis": 12.0, "grece": 18.0, "corse": 12.0, "mexique": 20.0 }
+const BORNES := ["montagne", "croatie", "centrale", "japon"]
 const BORNE_PAS := 50.0
 const CONGERES := [1.8, 2.8]      # d'une congère à la suivante, le long du bord (m)
 const CONGERES_TROU := [0.05, 18.0, 45.0]   # par mètre, la chance d'une trouée, et sa longueur (m)
@@ -76,11 +98,14 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 				var i := T.idx(sc)
 				var E := o._lisiere(T, i, cote)
 				if E > 0:
-					var sapin := h.random() < float(LISIERE_SAPINS.get(T.decor, 0.45))
-					var rr := (0.5 + 0.15 * h.random()) if sapin else (0.55 + 0.2 * h.random())
-					var vu := (1.6 + 0.8 * h.random()) if sapin else (1.9 + 1.0 * h.random())
+					var t := h.random()
+					var sapins := float(LISIERE_SAPINS.get(T.decor, 0.45))
+					var so := SAPIN if t < sapins else (PALMIER if t < sapins + float(LISIERE_PALMIERS.get(T.decor, 0.0)) else ARBRE)
+					var rr := (0.5 + 0.15 * h.random()) if so == SAPIN else (0.55 + 0.2 * h.random())
+					var vu := (1.6 + 0.8 * h.random()) if so == SAPIN else (1.9 + 1.0 * h.random())
+					if so == PALMIER: rr = 0.35 + 0.08 * h.random(); vu = 2.6 + 0.9 * h.random()
 					var P := T.pos2(sc, cote * (E + rr + 0.4 + 1.4 * h.random()))
-					o._ajoute(T, route, SAPIN if sapin else ARBRE, P, rr, vu, 0.0, h.random() * TAU, sc, h, LISIERE_ECART)
+					o._ajoute(T, route, so, P, rr, vu, 0.0, h.random() * TAU, sc, h, LISIERE_ECART)
 				sc += LISIERE_PAS[0] + h.random() * (LISIERE_PAS[1] - LISIERE_PAS[0])
 		for bout in [2.0, T.length - 3.0]:
 			var i := T.idx(bout)
@@ -96,7 +121,7 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 	# la neige : les congères le long des deux bords, molles (on s'y appuie), avec des trouées ; la montagne :
 	# ses bornes blanches
 	if T.decor == "neige": o._congeres(T, route, h, fin)
-	if T.decor == "montagne": o._bornes(T, route, h, fin)
+	if T.decor in BORNES: o._bornes(T, route, h, fin)
 	var parts: Array = BORDS.get(T.decor, [])
 	for cote in [1.0, -1.0]:
 		var sc := h.random() * PAS_MAX + (BOUT if T.ouverte else 0.0)
@@ -118,10 +143,13 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 				SOUCHE: rr = 0.4 + 0.16 * h.random(); vu = rr
 				MURET: demi = 1.4 + 1.6 * h.random(); rr = 0.32; vu = rr; an = T.headingAt(sc) + (h.random() - 0.5) * 0.12
 				CONGERE: rr = 0.8 + 0.5 * h.random(); vu = rr * 1.15
+				BUISSON: vu = 0.8 + 0.6 * h.random(); rr = vu * 0.8
+				CACTUS: rr = 0.4 + 0.15 * h.random(); vu = 1.2 + 0.5 * h.random()
+				PALMIER: rr = 0.35 + 0.08 * h.random(); vu = 2.4 + 0.9 * h.random()
 			# ce qu'il prend en travers de la route (un tronc, selon son angle)
 			var travers := rr + demi * absf(sin(an - T.headingAt(sc)))
 			# la spéciale : en deçà de la lisière, là où la forêt commence
-			var profond := PROFOND
+			var profond: float = PROFONDS.get(T.decor, PROFOND)
 			var E := o._lisiere(T, i, cote)
 			if E > 0: profond = clampf(E - edge - BORD_MIN - travers - 1.0, 0.0, PROFOND)
 			var gap := BORD_MIN + travers + pow(h.random(), 1.6) * profond
@@ -136,11 +164,13 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 
 ## La sorte tirée, d'après les parts de BORDS (t entre 0 et 1).
 func _tire(parts: Array, t: float) -> int:
-	var sortes := [ARBRE, SAPIN, ROCHER, TRONC, SOUCHE, MURET, CONGERE]
 	var cumul := 0.0
 	for k in parts.size():
 		cumul += parts[k]
-		if t < cumul: return sortes[k]
+		if t < cumul: return SORTES[k]
+	# (t au-delà de la somme arrondie : la dernière sorte du décor)
+	for k in range(parts.size() - 1, -1, -1):
+		if parts[k] > 0: return SORTES[k]
 	return SAPIN
 
 
@@ -162,7 +192,7 @@ func _congeres(T: Piste, route: Dictionary, h: Hasard, fin: float) -> void:
 			sc += CONGERES[0] + h.random() * (CONGERES[1] - CONGERES[0])
 
 
-## Les bornes de la montagne : un poteau blanc tous les BORNE_PAS mètres, de chaque côté, au bord de la route.
+## Les bornes de la montagne et des routes d'asphalte (BORNES) : un poteau blanc tous les BORNE_PAS mètres, de chaque côté, au bord de la route.
 func _bornes(T: Piste, route: Dictionary, h: Hasard, fin: float) -> void:
 	for cote in [1.0, -1.0]:
 		var sc := BOUT + h.random() * BORNE_PAS
@@ -283,6 +313,6 @@ func matiere(id: int) -> String:
 	return "bois"
 
 
-## Une congère est molle : on la percute comme une pile de pneus (Voiture._choc).
+## Une congère, un buisson sont mous : on les percute comme une pile de pneus (Voiture._choc).
 func mou(id: int) -> bool:
-	return sorte[id] == CONGERE
+	return sorte[id] == CONGERE or sorte[id] == BUISSON
