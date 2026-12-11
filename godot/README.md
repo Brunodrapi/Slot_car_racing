@@ -850,6 +850,31 @@ au choix des spéciales, l'ancien rallye au menu), des records à part pour chaq
   redessinés en entier à chaque image ; chacun est maintenant un petit morceau (`TerreVue.Morceau`), dessiné
   seulement à l'écran. Dessins par image (`tests/banc_fluidite.tscn`, GRIP_RALLYE=rally GRIP_SPECIALE=…,
   GRIP_SANS=…,panneaux,marquages,routes) : la forêt 169 → 128, Monte-Carlo 248 → 123, la neige 275 → 153.
+- **L'altitude** (Bruno : « Pour monte Carlo il faudrait une gestion de l'altitude pour monter ») : chaque
+  spéciale a son profil (`outils/speciale.py`, `altitudes` : des marques droites d'une à l'autre, lissées sur
+  15 m), écrit point par point avec sa pente (`alt`, `pente` ; `Piste.altAt`, `Piste.penteAt`). Monte-Carlo
+  part à 1 507 m, monte à 4 % dans la vallée, à 9 % dans les lacets, passe le col à 1 607 m (son panneau
+  brun, « COL 1607 m ») et redescend à 6 % sur la glace ; la forêt et la neige ondulent de 30 à 40 m. Dans
+  `Voiture._pointe`, le poids de la voiture tire vers le bas de la route (g·pente, avant le guide) : la
+  montée freine, la descente pousse — et le STOP de l'arrivée en tient compte (`Course._versStop`). Au
+  tableau de bord, sous la carte (au téléphone, en bas à gauche, la carte y touchant les notes) : le profil
+  de la spéciale du départ à l'arrivée, la voiture dessus, l'altitude où l'on est et la pente autour
+  (▲ 9 %, ▼ 6 %). L'écran des spéciales montre le sommet d'une spéciale qui grimpe de plus de 60 m.
+- **Les sauts** (« il faudrait aussi pouvoir sauter avec des tremplins comme en rally ») : des tremplins
+  posés sur le profil (`tremplins` : la route monte de 1,2 m sur 16 m, une lèvre franche, redescend sur
+  14 m) — trois dans la forêt, trois dans la neige, un petit dans la vallée de Monte-Carlo. Là où la route
+  tombe plus vite que la voiture ne retomberait, elle garde son élan vers le haut et décolle
+  (`Voiture._decolle`) ; en l'air (`Voiture._vol`), ni adhérence, ni guide, ni frein : elle garde sa vitesse
+  et sa rotation, le moteur s'emballe. Elle retombe : plus de 2,5 m/s vers la route, elle perd de l'élan
+  (3 % par m/s, 25 % au plus), et retombée de travers (plus de 0,45 rad), la pointe décroche. Vue d'en haut,
+  la voiture grossit en l'air et son ombre s'en détache ; la rampe est claire, la descente après la lèvre à
+  l'ombre ; la retombée fait une gerbe, un bruit sourd et une secousse. Un panneau jaune (la bosse et la
+  voiture qui s'envole) 70 m avant, « ATTENTION SAUT » sous les notes à 160 m, un losange orange sur la
+  carte, le profil et l'écran des spéciales (« 3 SAUTS » ; ses pastilles passent à la ligne au téléphone).
+  Sur la neige et la glace, l'ombre de la descente est bleutée et plus légère.
+  Mesuré (`tests/pointe.gd`, qui relève chaque saut) : de 16 à 47 m de vol, jusqu'à 1,5 m de haut, retombées
+  à 4,5–5,5 m/s, aucun décrochage ; la forêt en 93,96 s (92,67 à plat), la neige 81,85 s (80,54),
+  Monte-Carlo 101,21 s (100,67).
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
   (`window.GRIP_DECORS`) et un cache de service worker à son nom.

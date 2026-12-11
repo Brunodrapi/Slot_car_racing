@@ -332,6 +332,8 @@ func _versStop(car: Voiture) -> float:
 	var reste := Rallye.stop(track) - car.s
 	if reste <= 1.0: return 0.0
 	var a := 1.5 + car.cls.brake * Rallye.GRIP * track.adherenceAt(car.s) * 0.75
+	# (en descente, la pente freine moins ; en montée, elle aide)
+	a = maxf(0.5, a + Rallye.GRAVITE * track.penteAt(car.s))
 	if car.v * car.v / (2 * a) >= reste - 4.0: return 0.0
 	return 1.0 if car.v < 11.0 else 1e-4
 
@@ -397,7 +399,11 @@ func _simulate(gaz: float) -> void:
 		var hitsBefore := car.barrierHits
 		var lapBefore := car.lap
 		var intersAvant := car.inters.size()
+		var retombeesAvant := car.atterrissages
 		car.update(dt, thr, time)
+		# un saut (Voiture._vol) : la retombée, et sa force, pour le son et la secousse
+		if car.atterrissages != retombeesAvant:
+			evenements.append({ type = "atterrit", car = car, force = car.atterrissage })
 		if car.inters.size() != intersAvant:
 			evenements.append({ type = "inter", car = car, n = car.inters.size(), temps = car.inters[-1] })
 		if car.barrierHits > hitsBefore or (not wasOff and car.herbe):

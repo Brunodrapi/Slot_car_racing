@@ -276,6 +276,15 @@ var latPointe := 0.0         # où est la pointe, en travers de la piste
 var grillePointe := true     # la pointe suivait la place sur la grille
 var chargePointe := 0.0      # ce que le guide retient (m/s²)
 var decroche := 0.0          # > 0 : la pointe a décroché depuis tant de secondes
+# GRIP RALLYE, L'ALTITUDE ET LES SAUTS (Piste.alt, Rallye.GRAVITE) : la hauteur de la voiture (m, celle de la
+# route quand elle y roule), sa vitesse verticale (m/s), en l'air ou pas, depuis combien de temps
+var z := 0.0
+var vz := 0.0
+var enLair := false
+var vol := 0.0
+var sauts := 0               # combien de fois elle a décollé
+var atterrissage := 0.0      # la vitesse du dernier atterrissage, vers la route (m/s), pour le son et la secousse
+var atterrissages := 0       # combien de fois elle est retombée
 var freinMain := false       # le pilote tire le frein à main (les roues arrière bloquent)
 var freinMainFait := false   # … il l'a tiré pour ce virage
 var freinMainT := 0.0        # … depuis tant de secondes
@@ -390,6 +399,7 @@ func place(s0: float, lat0: float, v0: float) -> void:
 	selS = sel; selV = 0; accroche = true; aimantF = 0; ecartAv = NAN
 	patine = 0; patineFx = 0; glisseArr = 0
 	engineCut = 0; engineStopped = false
+	z = T.altAt(s); vz = 0; enLair = false; vol = 0
 
 
 static func wrapAngle(a: float) -> float:
@@ -645,6 +655,8 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var off := not inPit and (lat > hwLs + kb + marge or lat < -(hwRs + kb + marge))
 	# sur la terre (le rallye), les dégagements sont de l'herbe : hors de la route, tout est meuble
 	var loose := off and (terre or not T.runoffAsphaltAt(s, lat))
+	# en l'air, ni herbe ni sortie : on verra où elle retombe
+	if enLair: off = false; loose = false
 	surKerb = horsRoute and not off
 	if off: _leaveTrack()
 	if not off and not engineStopped: herbe = false
@@ -880,6 +892,9 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	if manoeuvre:
 		_manoeuvre(dt, raceTime)
 		return
+	if enLair:
+		_vol(dt, raceTime)
+		return
 	var libre := engineStopped or decroche > 0
 	var bx0 := x
 	var by0 := y
@@ -1041,6 +1056,13 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	if loose and sp > 0.1:
 		var tire := Rallye.HERBE_FREIN + Rallye.HERBE_FREIN_V * sp
 		Fx -= tire * u / sp; Fy -= tire * wl / sp
+	# LA PENTE : son poids tire la voiture vers le bas de la route (avant le guide, qui en tient compte)
+	var pt := T.penteAt(s)
+	if pt != 0.0:
+		var hd := T.headingAt(s)
+		var gp := Rallye.GRAVITE * pt / sqrt(1 + pt * pt)
+		Fx -= gp * cos(th - hd)
+		Fy -= gp * sin(hd - th)
 	# le pilote rattrape la caisse au volant : il freine sa rotation par rapport à la trajectoire (il ne
 	# choisit pas l'angle, que les forces donnent ; il l'empêche de balancer d'un côté à l'autre)
 	# il regarde où va la route : il fait tourner la caisse au rythme du virage qui arrive, un peu en avance
@@ -1117,6 +1139,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 			if absf(wrapAngle(manoeuvreCap - _capRoute())) > Rallye.MANOEUVRE: manoeuvreCap = NAN
 		return
 	_suitPiste(dt, raceTime)
+	if _decolle(dt): return
 	# la pointe décroche : trop loin de la ligne, ou la voiture en tête-à-queue
 	if not libre and (glissePointe > Rallye.LACHE or absf(derive) > Rallye.TETE_A_QUEUE):
 		decroche = 1e-3; decroches += 1; glissePointe = 0
@@ -1128,6 +1151,74 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 			if sp < Rallye.RACCROCHE_V: manoeuvre = true
 		else:
 			_reprendPointe()
+
+
+## Sur la route : la voiture la suit en hauteur, sauf là où la route tombe plus vite qu'elle ne retomberait
+## (la lèvre d'un tremplin) : elle garde alors sa hauteur et son élan vers le haut, et, plus haut que la route
+## de Rallye.DECOLLE, elle vole. Vrai si elle vient de décoller.
+func _decolle(dt: float) -> bool:
+	var T := track
+	if T.alt.is_empty(): return false
+	var zRoute := T.altAt(s)
+	var hd := T.headingAt(s)
+	var vRoute := v * cos(th - hd) + vl * sin(th - hd)    # la vitesse le long de la route
+	var zLibre := z + vz * dt - 0.5 * Rallye.GRAVITE * dt * dt
+	# (bien plus haut que la route : elle a été déplacée, remise sur la route, manœuvrée ; elle y est)
+	if zLibre > zRoute and zLibre < zRoute + 0.3 and vRoute > Rallye.DECOLLE_V:
+		z = zLibre; vz -= Rallye.GRAVITE * dt
+		if z > zRoute + Rallye.DECOLLE:
+			enLair = true; vol = 0.0; sauts += 1
+			return true
+		return false
+	z = zRoute
+	vz = vRoute * T.penteAt(s)
+	return false
+
+
+## EN L'AIR : ni adhérence, ni guide, ni frein ; la caisse garde son élan et sa rotation, le moteur s'emballe.
+## Elle retombe sur la route : un atterrissage dur coûte de l'élan, un atterrissage en travers fait
+## décrocher la pointe.
+func _vol(dt: float, raceTime: float) -> void:
+	var T := track
+	var bx0 := x
+	var by0 := y
+	var bth0 := th
+	var cs := cos(th)
+	var sn := sin(th)
+	var vx := v * cs + vl * sn                    # la vitesse dans le monde, qui ne change pas en l'air
+	var vy := v * sn - vl * cs
+	vol += dt
+	th = wrapAngle(th + w * dt)
+	cs = cos(th); sn = sin(th)
+	v = vx * cs + vy * sn
+	vl = vx * sn - vy * cs
+	x += vx * dt; y += vy * dt
+	vz -= Rallye.GRAVITE * dt
+	z += vz * dt
+	delta += Piste.clamp_(-delta, -4 * dt, 4 * dt)
+	# les roues tournent dans le vide : le moteur s'emballe sous les gaz
+	patine = 1.0 if throttle > 0 else 0.0
+	patineFx += (patine - patineFx) * (1 - exp(-dt / 0.05))
+	usage = 0; chargePointe = 0; ressenti = 0; slide = 0
+	if (T.nBarrieres and _barrierContact(bx0, by0, bth0, raceTime)) or (T.objets != null and _objetContact(raceTime)):
+		enLair = false; z = T.altAt(s); vz = 0
+		decroche = maxf(decroche, 1e-3)
+		return
+	_suitPiste(dt, raceTime)
+	var zRoute := T.altAt(s)
+	if z > zRoute: return
+	# elle retombe
+	var hd := T.headingAt(s)
+	var vRoute := v * cos(th - hd) + vl * sin(th - hd)
+	atterrissage = maxf(0.0, vRoute * T.penteAt(s) - vz)
+	atterrissages += 1
+	enLair = false
+	z = zRoute; vz = vRoute * T.penteAt(s)
+	var perte := minf(Rallye.ATTERRIT_PERTE_MAX, Rallye.ATTERRIT_PERTE * maxf(0.0, atterrissage - Rallye.ATTERRIT_DOUX))
+	v *= 1 - perte; vl *= 1 - perte
+	derive = -atan2(-vl, v) if Piste.hypot(v, vl) > 2 else 0.0
+	if absf(derive) > Rallye.ATTERRIT_TRAVERS and decroche == 0:
+		decroche = 1e-3; decroches += 1
 
 
 ## La pointe reprise là où elle est : la ligne visée passe sous elle et part avec elle (sa vitesse de côté),

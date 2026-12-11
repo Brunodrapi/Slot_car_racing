@@ -36,13 +36,17 @@ func ajoute(course: Course, dt: float) -> void:
 		var ly := sin(h + PI / 2)
 		var roue := func(w: float) -> Vector2: return Vector2(car.x - cs * c.length * 0.35 + lx * w * c.width * 0.4, car.y - sn * c.length * 0.35 + ly * w * c.width * 0.4)
 		var cote: float = signf(car.beta) if car.beta != 0 else 1.0
-		var surRoute: bool = roule and (not car.herbe or car.runoffAsphalt())
+		# en l'air (un saut, Voiture._vol) : ni trace, ni poussière ; retombée, une gerbe
+		var surRoute: bool = roule and (not car.herbe or car.runoffAsphalt()) and not car.enLair
+		if car.atterrissages != int(_retombees.get(car, 0)):
+			_retombees[car] = car.atterrissages
+			if terre: _retombee(car, course.track.solAt(car.s))
 		var spin: float = clampf(car.patineFx, 0, 1) if surRoute else 0.0
 		var slip: float = 1 - (1 - clampf(car.slide, 0, 1)) * (1 - spin * 0.85) if surRoute else 0.0
 		var v := absf(car.v)
 		var sol := course.track.solAt(car.s) if terre else -1
 		var meuble := terre and sol != Rallye.ASPHALTE
-		if meuble and roule and not car.herbe and v > 3:
+		if meuble and surRoute and not car.herbe and v > 3:
 			# sur la terre, la neige, la glace : une trace légère à chaque passage, plus marquée en glisse
 			for w in [-1.0, 1.0]:
 				var b: Vector2 = roue.call(w)
@@ -78,6 +82,23 @@ func ajoute(course: Course, dt: float) -> void:
 		p.r += p.grow * dt
 	fumee = fumee.filter(func(p): return p.life > 0)
 	queue_redraw()
+
+
+## LA RETOMBÉE D'UN SAUT : une gerbe sous les quatre roues, d'autant plus grosse qu'elle est retombée fort.
+var _retombees := {}
+
+
+func _retombee(car: Voiture, sol: int) -> void:
+	var cs := cos(car.th)
+	var sn := sin(car.th)
+	var force := clampf(car.atterrissage / 6.0, 0.3, 1.5)
+	var col: Color = GERBE.get(sol, POUSSIERE) if sol != Rallye.ASPHALTE else Color8(222, 222, 226)
+	for i in int(10 + 14 * force):
+		var a := randf() * TAU
+		var r := randf() * car.cls.length * 0.5
+		_bouffee(car.x + cs * r * cos(a) - sn * r * sin(a), car.y + sn * r * cos(a) + cs * r * sin(a),
+			cos(a) * (3 + 4 * force) + cs * car.v * 0.2, sin(a) * (3 + 4 * force) + sn * car.v * 0.2,
+			(0.8 + randf() * 0.7) * (0.8 + 0.5 * force), 0.9 + randf() * 0.6, col, 0.65)
 
 
 func _bouffee(x: float, y: float, vx: float, vy: float, r: float, vie: float, col: Color, opacite := 0.42) -> void:

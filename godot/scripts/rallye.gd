@@ -93,6 +93,16 @@ static func signalisation(T: Piste) -> Dictionary:
 	paire.call(st, "stop", "STOP")
 	var iS := T.idx(st)
 	tentes.append({ pos = T.pos(st + 4.0, T.hwL[iS] + TENTE_RECUL), cap = T.headingAt(st), couleur = 1 })
+	# les tremplins : le panneau jaune du saut, SAUT_PANNEAU mètres avant la lèvre
+	for j in T.tremplins: paire.call(j - SAUT_PANNEAU, "saut")
+	# le sommet d'une spéciale qui grimpe vraiment (plus de COL_MIN mètres) : le panneau du col, son altitude
+	if T.alt.size():
+		var iH := int(T.depart)
+		var lo := INF
+		for i in range(int(T.depart), int(T.arrivee)):
+			lo = minf(lo, T.alt[i])
+			if T.alt[i] > T.alt[iH]: iH = i
+		if T.alt[iH] - lo > COL_MIN: paire.call(iH * T.ds, "col", "COL %d m" % roundi(T.alt[iH]))
 	return { panneaux = panneaux, lignes = lignes, tentes = tentes }
 static var GRIP := 0.70
 static var PIC := 2.0
@@ -170,6 +180,20 @@ const RECUL_CAP := 0.8            # … en tournant de tant (rad), et repart de 
 const BLOQUE_T := 4.0             # coincée (un mur, un arbre) gaz ouverts tant de secondes : le commissaire la remet sur la route
 const CHOC_V := 6.0               # un mur touché plus vite (m/s) fait décrocher la pointe
 const RACCROCHE_V := 10.0         # il la reprend quand elle est retombée sous cette vitesse
+# L'ALTITUDE ET LES SAUTS (Piste.alt, Piste.tremplins ; Bruno : « Pour monte Carlo il faudrait une gestion de
+# l'altitude pour monter », « pouvoir sauter avec des tremplins comme en rally ») : la pente pousse la
+# voiture vers le bas de la route ; là où la route tombe plus vite que la voiture ne retombe (la lèvre d'un
+# tremplin), elle décolle, vole sans adhérence ni guide, et retombe (Voiture._vol).
+const GRAVITE := 9.81
+const DECOLLE := 0.03             # en chute libre, plus haut que la route de tant (m) : elle vole
+const DECOLLE_V := 5.0            # pas en dessous de cette vitesse (m/s)
+const ATTERRIT_DOUX := 2.5        # retombée plus vite que cela (m/s, vers la route) : elle perd de l'élan…
+const ATTERRIT_PERTE := 0.03      # … tant de sa vitesse par m/s de plus…
+const ATTERRIT_PERTE_MAX := 0.25  # … au plus
+const ATTERRIT_TRAVERS := 0.45    # retombée plus en travers que cela (rad) : la pointe décroche
+const SAUT_ANNONCE := 160.0       # le copilote annonce le saut tant de mètres avant (Hud)…
+const SAUT_PANNEAU := 70.0        # … et le panneau jaune du saut est planté tant de mètres avant sa lèvre
+const COL_MIN := 60.0             # une spéciale qui grimpe de plus que cela (m) a son panneau de col au sommet
 
 ## GRIP_POINTE="aimant,traction,moteur,transfert[,freinArr,tenue,nez,rattrape,anticip,angle,angleG,fmPart,fmDuree,angleAvance,angleMarge]" : d'autres réglages.
 static func reglePointe(valeurs: String) -> void:

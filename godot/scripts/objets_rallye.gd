@@ -68,7 +68,7 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 	# barrière des deux bouts
 	if T.ouverte:
 		var sig := Rallye.signalisation(T)
-		for m in sig.panneaux: o.libres.append([m.pos, PANNEAU_LIBRE])
+		for m in sig.panneaux: o.libres.append([m.pos, PANNEAU_LIBRE + (0.65 if m.sorte == "col" else 0.0)])
 		for m in sig.tentes: o.libres.append([m.pos, TENTE_LIBRE])
 		for cote in [1.0, -1.0]:
 			var sc := h.random() * LISIERE_PAS[1]

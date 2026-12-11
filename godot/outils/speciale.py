@@ -28,6 +28,15 @@
 #     avec est celle de Rallye.ADHERENCES ;
 #   - choisir son décor (decor : "foret", "montagne", "neige"), sa largeur (demi), son lissage (lisse) et ce
 #     qui reste de route après l'arrivée (apres).
+#
+# L'ALTITUDE ET LES TREMPLINS (Bruno : « Pour monte Carlo il faudrait une gestion de l'altitude pour monter.
+# De la même manière il faudrait aussi pouvoir sauter avec des tremplins comme en rally ») :
+#   - altitudes : [[où, mètres], …] le profil de la route, droit d'une marque à l'autre puis lissé
+#     (ALT_LISSE) ; écrit point par point (alt, en mètres) avec sa pente (pente, en m par m) ;
+#   - tremplins : [[où, hauteur, montée, descente], …] une bosse posée sur le profil : la route monte de
+#     `hauteur` mètres sur `montée` mètres, une lèvre franche, puis redescend sur `descente` mètres ; lancée,
+#     la voiture décolle à la lèvre (Voiture._vol). Leurs abscisses (la lèvre) vont dans la fiche (tremplins).
+# Les « où » sont des mètres du tracé à la tortue, ou de la route finale pour un croquis.
 import json, math, os, sys
 import numpy as np
 
@@ -45,6 +54,8 @@ LISIERE = (7.0, 15.0)  # la forêt commence entre tant et tant de mètres du bor
 CLAIRIERE = 26.0     # … plus loin dans les clairières
 FORET_MAX = 110.0    # et s'étend au plus jusqu'à tant du centre de la route
 COUTURE = 1.5        # chaque pan de forêt déborde d'autant sur son voisin : pas de fente d'herbe entre eux
+ALT_LISSE = 15.0     # le profil, lissé sur tant de mètres (écart type) : pas de cassure entre deux pentes
+TREMPLIN = (1.2, 16.0, 14.0)  # un tremplin par défaut : sa hauteur, sa montée, sa descente (m)
 
 
 SOLS = {'terre': 0, 'asphalte': 1, 'neige': 2, 'glace': 3}
@@ -79,6 +90,7 @@ def lit():
         d['depart'] = au(d['depart_m']); d['arrivee'] = au(d['arrivee_m'])
         d['intermediaires'] = [au(m) for m in d.get('intermediaires_m', [])]
         d['surfaces'] = [[au(m), sol] for m, sol in d.get('surfaces', [])]
+        d['_au'] = au
         return d, 1.0, pts
     e = float(d['echelle'])
     pts = np.array(d['trace'], float) * e
@@ -206,6 +218,25 @@ def lisiere(xs, ys, nx, ny, E):
     return G
 
 
+def bosse(N, i0, h, montee, descente):
+    """Un tremplin dont la lèvre est au point i0 : la pente monte en douceur jusqu'à sa valeur, la tient
+    jusqu'à la lèvre, bascule d'un coup, descend et se raplanit ; la hauteur est exactement h."""
+    pas = 0.05
+    x = np.arange(-montee - 2, descente + 2, pas)
+    p = np.zeros(len(x))
+    u = (x + montee) / montee
+    m = (u >= 0) & (x < 0)
+    p[m] = np.minimum(1, u[m] / 0.3)
+    v = x / descente
+    m2 = (x >= 0) & (v < 1)
+    p[m2] = -np.minimum(1, (1 - v[m2]) / 0.3)
+    haut = np.cumsum(np.where(p > 0, p, 0)) * pas
+    bas = np.cumsum(np.where(p < 0, p, 0)) * pas
+    z = haut / haut[-1] * h + bas / -bas[-1] * h
+    z = gauss(z, 1.0 / pas)                     # la lèvre arrondie sur un mètre : elle reste franche
+    return np.interp(np.arange(N) - i0, x, z, left=0.0, right=0.0)
+
+
 def main():
     global DEMI, APRES
     d, e, brut = lit()
@@ -246,6 +277,19 @@ def main():
     sol = np.zeros(N)
     for m, nom in sorted(((proche(m), nom) for m, nom in d.get('surfaces', [])), key=lambda q: q[0]):
         sol[m:] = SOLS[nom]
+    # l'altitude : le profil, droit d'une marque à l'autre, lissé ; puis les tremplins posés dessus
+    ou = (lambda m: proche(d['_au'](m))) if '_au' in d else (lambda m: int(round(m)))
+    alt = np.zeros(N)
+    if d.get('altitudes'):
+        marques = sorted((ou(m), float(a)) for m, a in d['altitudes'])
+        alt = gauss(np.interp(np.arange(N), [q[0] for q in marques], [q[1] for q in marques]), float(d.get('alt_lisse', ALT_LISSE)))
+    tremplins = []
+    for t in d.get('tremplins', []):
+        h, montee, descente = (list(t[1:]) + list(TREMPLIN)[len(t) - 1:])[:3]
+        i0 = ou(t[0])
+        alt = alt + bosse(N, i0, float(h), float(montee), float(descente))
+        tremplins.append(float(i0))
+    pente = np.gradient(alt)
     # la route : un peu plus large par endroits
     hw = DEMI + DEMI_VAR * bruit(N, 120, 3)
     hwL = hw + 0.15 * bruit(N, 60, 4)
@@ -287,6 +331,7 @@ def main():
     for c in ['L', 'R']:
         pose('foret_E_' + c, foret['E_' + c]); pose('foret_G_' + c, foret['G_' + c])
     pose('sol', sol)
+    pose('alt', alt); pose('pente', pente)
     BF = ['ax', 'ay', 'bx', 'by', 'tx', 'ty', 'nx', 'ny', 'len', 'half', 's', 'side', 'level']
     meta = {
         'id': ID, 'nom': d['nom'], 'pays': '', 'drapeau': '', 'theme': 'forest', 'tours': 1, 'asphalte': False,
@@ -294,7 +339,7 @@ def main():
         'bornes': {'minX': float(xs.min()), 'minY': float(ys.min()), 'maxX': float(xs.max()), 'maxY': float(ys.max())},
         'index': index, 'projecteurs': [], 'tunnels': [],
         'ouverte': True, 'depart': float(iDep), 'arrivee': float(iArr), 'intermediaires': [float(i) for i in inters],
-        'decor': d.get('decor', 'foret'), 'lieu': d.get('lieu', ''),
+        'decor': d.get('decor', 'foret'), 'lieu': d.get('lieu', ''), 'tremplins': sorted(tremplins),
     }
     os.makedirs(SORTIE, exist_ok=True)
     open(os.path.join(SORTIE, ID + '.bin'), 'wb').write(b''.join(morceaux))
@@ -304,6 +349,9 @@ def main():
     print(f'  courbure max {ak.max():.3f} (rayon {1 / ak.max():.1f} m), {np.sum(ak > 0.05)} m sous 20 m de rayon')
     noms = {v: k for k, v in SOLS.items()}
     print('  surfaces : ' + ', '.join(f'{noms[int(c)]} {np.sum(sol[iDep:iArr] == c):.0f} m' for c in sorted(set(sol[iDep:iArr]))))
+    if d.get('altitudes') or tremplins:
+        a = alt[iDep:iArr]
+        print(f'  altitude : {alt[iDep]:.0f} m au départ, {alt[iArr]:.0f} m à l\'arrivée, de {a.min():.0f} à {a.max():.0f} m ; pente de {pente[iDep:iArr].min() * 100:.1f} à {pente[iDep:iArr].max() * 100:.1f} %' + (f' ; tremplins à {[int(q) for q in tremplins]}' if tremplins else ''))
     print(f'  forêt : présente sur {np.mean(foret["G_L"] > foret["E_L"] + 2) * 100:.0f} % à gauche, {np.mean(foret["G_R"] > foret["E_R"] + 2) * 100:.0f} % à droite')
 
 

@@ -561,6 +561,12 @@ func _sons(evts: Array) -> void:
 				couleur = Color("#9be38a") if ecart < 0 else Color("#ffb4a2")
 			hud.annonce(texte, couleur)
 		elif e.type == "finish" and e.car == course.player: son.joue("arrivee")
+		elif e.type == "atterrit" and e.car == course.player:
+			# la retombée d'un saut : la caisse tape, d'autant plus fort qu'elle tombe vite
+			var f := float(e.force)
+			if f > Rallye.ATTERRIT_DOUX * 0.6:
+				son.joue("thud")
+				secousse = maxf(secousse, clampf(f / 7.0, 0.3, 1.0))
 		elif e.type == "remise" and e.car == course.player:
 			son.joue("clac-")
 			hud.annonce(Textes.t("trackBackDone", int(e.penalite)), Color("#ffb4a2"))
@@ -653,7 +659,7 @@ func _process(dt: float) -> void:
 			var k := piste.idx(c.s)
 			for over in pont:
 				if ((k - (int(over) - 16)) % piste.n + piste.n) % piste.n <= 36: z = 3
-		vues[i].place(Vector2(x, y), th, c.delta, z)
+		vues[i].place(Vector2(x, y), th, c.delta, z, maxf(0.0, c.z - piste.altAt(c.s)) if c.enLair else 0.0)
 		# une épave reste six secondes, fumante, puis s'efface en deux : les commissaires l'ont enlevée
 		# (celle d'un autre écran : son temps compte ici, depuis que le réseau l'a dite)
 		if c.abandon and c.netRemote and not enPause: c.abandonT += dt

@@ -86,6 +86,12 @@ var lieu := ""
 var sol := PackedFloat64Array()
 var poids := {}          # surface → PackedFloat64Array
 var adherence := PackedFloat64Array()
+# L'ALTITUDE D'UNE SPÉCIALE (outils/speciale.py, altitudes, tremplins) : celle de chaque point (alt, en
+# mètres) et sa pente (pente, en m par m) ; les tremplins (leur lèvre, en mètres). Sans altitude (les
+# circuits) : tout à plat.
+var alt := PackedFloat64Array()
+var pente := PackedFloat64Array()
+var tremplins := PackedFloat64Array()
 
 
 static func charge(chemin: String) -> Piste:
@@ -138,6 +144,9 @@ static func charge(chemin: String) -> Piste:
 		p.lieu = meta.get("lieu", "")
 		if (meta.index as Dictionary).has("sol"): p.sol = lit.call("sol")
 		p.prepareSols()
+		if (meta.index as Dictionary).has("alt"):
+			p.alt = lit.call("alt"); p.pente = lit.call("pente")
+		p.tremplins = PackedFloat64Array(meta.get("tremplins", []))
 	return p
 
 
@@ -183,6 +192,24 @@ func adherenceAt(s: float) -> float:
 func solAt(s: float) -> int:
 	if sol.is_empty(): return Rallye.TERRE
 	return int(sol[idx(s)])
+
+
+## L'altitude de la route en s (m), entre deux points ; 0 sans altitude.
+func altAt(s: float) -> float:
+	return _entre(alt, s)
+
+
+## La pente de la route en s (m par m : 0,09 pour 9 %, > 0 en montée), entre deux points ; 0 sans altitude.
+func penteAt(s: float) -> float:
+	return _entre(pente, s)
+
+
+func _entre(a: PackedFloat64Array, s: float) -> float:
+	if a.is_empty(): return 0.0
+	var f := clampf(s / ds, 0.0, n - 1.0)
+	var i := mini(int(f), n - 2)
+	var t := f - i
+	return a[i] * (1 - t) + a[i + 1] * t
 
 
 func _chargeBarrieres(a: PackedFloat64Array, largeur: int) -> void:

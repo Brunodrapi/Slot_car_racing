@@ -57,6 +57,14 @@ func _init() -> void:
 	var envers := 0.0
 	var enversN := 0
 	var enversAvant := false
+	# les sauts (Voiture._vol) : où elle décolle, à quelle vitesse, combien de temps et de mètres en l'air,
+	# la hauteur au plus haut, le choc à l'atterrissage, et si la pointe a décroché
+	var vols: Array = []
+	var volS := 0.0
+	var volV := 0.0
+	var volH := 0.0
+	var volD := 0
+	var enLairAvant := false
 	for k in 120 * 60 * 8:
 		var gaz := 1.0 if pilote(p, vise) else 0.0
 		course.step(gaz)
@@ -109,9 +117,16 @@ func _init() -> void:
 				enversN += 1
 				if OS.get_environment("GRIP_ENVERS") != "": print("  À L'ENVERS à s %.0f lat %+.1f : %.0f km/h, décroche %.2f, cap %+.0f°, repris %d" % [p.s, p.lat, p.v * 3.6, p.decroche, rad_to_deg(Voiture.wrapAngle(p.th - piste.headingAt(p.s))), p.rejoined])
 		enversAvant = aLEnvers
+		if p.enLair and not enLairAvant:
+			volS = p.s; volV = p.v; volH = 0.0; volD = p.decroches
+		if p.enLair: volH = maxf(volH, p.z - piste.altAt(p.s))
+		if enLairAvant and not p.enLair:
+			vols.append("%.0f m à %.0f km/h : %.2f s, %.0f m, %.1f m de haut, retombée à %.1f m/s%s" % [volS, volV * 3.6, p.vol, p.s - volS, volH, p.atterrissage, " — DÉCROCHE" if p.decroches > volD else ""])
+		enLairAvant = p.enLair
 		sAvant = p.s
 		if p.lap >= tours: break
 	print("à l'envers %d fois, %.1f s" % [enversN, envers])
+	if piste.alt.size(): print("altitude %.0f → %.0f m ; %d sauts%s" % [piste.altAt(piste.depart), piste.altAt(piste.arrivee), vols.size(), "".join(vols.map(func(q): return "\n  saut " + q))])
 	if OS.get_environment("GRIP_SORTIES") != "": print("sorties dans l'herbe (s:durée) ", " ".join(sorties))
 	var O := piste.objets
 	if O != null:

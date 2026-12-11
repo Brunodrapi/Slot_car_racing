@@ -101,9 +101,12 @@ func _carte(i: int, r: Rect2) -> void:
 	var xp := x
 	var hp := 22.0 if tel else 26.0
 	var fP := 12 if tel else 15
-	for t in [[km, Color(0, 0, 0, 0.3), encre]] + _surfaces(T):
+	for t in [[km, Color(0, 0, 0, 0.3), encre]] + _surfaces(T) + _relief(T, encre):
 		var wp := Style.largeur(t[0], fP) + 16
-		if xp + wp > r.end.x - 10: break
+		# (trop large : à la ligne, s'il reste la place au-dessus du record)
+		if xp + wp > r.end.x - 10:
+			if xp == x or yy + 2 * hp + 6 > r.end.y - 14 - (14 if tel else 18) - 6: break
+			xp = x; yy += hp + 6
 		Style.biseau(self, Rect2(xp, yy, wp, hp), t[1])
 		Style.texte(self, t[0], Vector2(xp + 8, yy + hp * 0.5 + fP * 0.36), fP, t[2])
 		xp += wp + 6
@@ -154,6 +157,21 @@ func _surfaces(T: Piste) -> Array:
 	return res
 
 
+## Le relief de la spéciale (Piste.alt, Piste.tremplins) en pastilles : son point le plus haut quand elle
+## grimpe vraiment (plus de 60 m), et ses sauts.
+func _relief(T: Piste, encre: Color) -> Array:
+	var res := []
+	if T.alt.size():
+		var lo := INF
+		var hi := -INF
+		for i in range(int(T.depart), int(T.arrivee), 5):
+			lo = minf(lo, T.alt[i]); hi = maxf(hi, T.alt[i])
+		if hi - lo > 60.0: res.append([Textes.t("stageSummit", Hud._metres(roundi(hi))), Color(0, 0, 0, 0.3), encre])
+	var nb := T.tremplins.size()
+	if nb > 0: res.append([Textes.t("stageJumps" if nb > 1 else "stageJump", nb), Hud.SAUT, Color("#2a1600")])
+	return res
+
+
 ## Le tracé de la spéciale dans `r`, coloré par surface : le départ, les intermédiaires, l'arrivée.
 func _trace(T: Piste, r: Rect2) -> void:
 	var b := Rect2(T.xs[0], T.ys[0], 0, 0)
@@ -181,6 +199,9 @@ func _trace(T: Piste, r: Rect2) -> void:
 		var c: Vector2 = P.call(si)
 		var nrm := Vector2(-sin(T.headingAt(si)), cos(T.headingAt(si))) * 6
 		draw_line(c - nrm, c + nrm, Color("#c9ccd1"), 2)
+	for j in T.tremplins:
+		var c: Vector2 = P.call(j)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5), c + Vector2(5, 0), c + Vector2(0, 5), c + Vector2(-5, 0)]), Hud.SAUT)
 	draw_circle(P.call(T.depart), 5, Color("#3cc84b"))
 	draw_circle(P.call(T.arrivee), 5, Color("#e0342c"))
 

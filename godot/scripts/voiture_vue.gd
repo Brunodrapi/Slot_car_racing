@@ -10,6 +10,8 @@ var cotes: Dictionary
 var braquage := 0.0
 var bande: Texture2D
 var decalageOmbre := Vector2(0.25, 0.35)
+const HAUT_ECHELLE := 0.12       # en l'air : la voiture plus grosse de tant par mètre de hauteur…
+const HAUT_OMBRE := 2.6          # … et son ombre décalée d'autant de fois plus loin
 var avant: Node2D          # les roues de devant quand elles passent par-dessus la carrosserie
 var nuit := false
 var stops: Array[Sprite2D] = []
@@ -87,15 +89,19 @@ func freine(oui: bool) -> void:
 		stops[i].visible = oui and (tole == null or decale(_stopsQ[i]).length() <= 0.07)
 
 
-func place(p: Vector2, cap: float, delta: float, z: int) -> void:
+## `haut` : la voiture en l'air (un saut, Voiture._vol), à tant de mètres au-dessus de la route : vue d'en
+## haut, elle grossit un peu et son ombre s'en détache.
+func place(p: Vector2, cap: float, delta: float, z: int, haut := 0.0) -> void:
 	position = p
 	rotation = cap
 	z_index = z
+	var f := 1.0 + HAUT_ECHELLE * haut
+	if scale.x != f: scale = Vector2(f, f)
 	# L'ombre se pose un cran SOUS les voitures : au même cran, ajoutée après la voiture, elle se
 	# dessinait par-dessus et couvrait le toit. Un cran plus bas, elle reste au-dessus du décor
 	# (ou du tablier d'un croisement), qui se dessine avant elle.
 	ombre.z_index = z - 1
-	ombre.position = p + decalageOmbre
+	ombre.position = p + decalageOmbre * (1.0 + HAUT_OMBRE * haut)
 	ombre.rotation = cap
 	if ombreMaille:
 		ombreMaille.z_index = z - 1

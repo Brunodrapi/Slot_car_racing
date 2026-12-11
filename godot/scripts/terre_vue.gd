@@ -297,6 +297,7 @@ class Panneaux extends Node2D:
 	const ROUGE := Color("#d42a22")
 	const JAUNE := Color("#f5c518")
 	const BLEU := Color("#1f5fbf")
+	const BRUN := Color("#7a4a26")         # le panneau d'un col, comme ceux des routes de montagne
 	const BLANC := Color("#f7f5ef")
 	const NOIR := Color("#151515")
 	const OMBRE := Color(0, 0, 0, 0.28)
@@ -344,15 +345,16 @@ class Panneaux extends Node2D:
 
 	## Un panneau : rouge (le départ, l'arrivée, le STOP), jaune (l'annonce), bleu (un intermédiaire).
 	static func _panneau(ci: CanvasItem, m: Dictionary) -> void:
-		var w := 2.3
+		var w := 3.6 if m.sorte == "col" else 2.3
 		var h := 1.7
 		var r := Rect2(-w / 2, -h / 2, w, h)
 		ci.draw_rect(Rect2(r.position + Vector2(0.25, 0.35), r.size), OMBRE)
-		var fond: Color = ROUGE if m.sorte in ["depart", "arrivee", "stop"] else (JAUNE if m.sorte in ["annonce", "stopAnnonce"] else BLEU)
+		var fond: Color = ROUGE if m.sorte in ["depart", "arrivee", "stop"] else (JAUNE if m.sorte in ["annonce", "stopAnnonce", "saut"] else (BRUN if m.sorte == "col" else BLEU))
 		ci.draw_rect(r, BLANC)
 		ci.draw_rect(r.grow(-0.12), fond)
 		match m.sorte:
 			"depart": _drapeau(ci, Vector2.ZERO, false, BLANC)
+			"saut": _saut(ci, NOIR)
 			"annonce", "arrivee": _drapeau(ci, Vector2.ZERO, true, NOIR if m.sorte == "annonce" else BLANC)
 			_:
 				# le texte, net au plus près : écrit NET fois plus grand, puis réduit
@@ -365,6 +367,21 @@ class Panneaux extends Node2D:
 				ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE / NET)
 				ci.draw_string(police, Vector2(-larg / 2, taille * 0.36), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, encre)
 				ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+	## Le dessin du saut, au centre du panneau : la bosse, et la voiture qui s'envole au-dessus.
+	static func _saut(ci: CanvasItem, encre: Color) -> void:
+		var bosse := PackedVector2Array()
+		for k in 13:
+			var u := -1.0 + k / 6.0
+			bosse.append(Vector2(u * 0.95, 0.55 - 0.42 * exp(-u * u * 4.5)))
+		bosse.append(Vector2(0.95, 0.62)); bosse.append(Vector2(-0.95, 0.62))
+		ci.draw_colored_polygon(bosse, encre)
+		ci.draw_set_transform(Vector2(0.18, -0.28), -0.32, Vector2.ONE)
+		ci.draw_rect(Rect2(-0.42, -0.13, 0.84, 0.22), encre)
+		ci.draw_rect(Rect2(-0.2, -0.3, 0.38, 0.18), encre)
+		ci.draw_circle(Vector2(-0.24, 0.1), 0.1, encre)
+		ci.draw_circle(Vector2(0.26, 0.1), 0.1, encre)
+		ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 	## Un drapeau sur sa hampe, au centre du panneau : plein (le départ) ou à damier (l'arrivée).
 	static func _drapeau(ci: CanvasItem, c: Vector2, damier: bool, encre: Color) -> void:
@@ -424,6 +441,29 @@ class Marquages extends Node2D:
 			var w := hw * 1.25
 			var m := { w = w, l = w * 1.7, glyphe = Rallye.glyphe(v[k]), sens = int(v[k].sens), chiffre = int(recul) if recul >= 50 else 0 }
 			Morceau.ajoute(self, piste.pos(s, 0.0), piste.headingAt(s) + PI / 2, _note.bind(m))
+		# LES TREMPLINS (Piste.tremplins) : vue d'en haut, la rampe éclairée puis, passé la lèvre, la descente à
+		# l'ombre — d'autant plus marquées que la pente (sur celle de la route autour) est forte ; pas de trait
+		# blanc, qui se lirait comme une ligne de chrono
+		for j in piste.tremplins:
+			var o := piste.pos(j, 0.0)
+			var base := (piste.altAt(j + 30.0) - piste.altAt(j - 30.0)) / 60.0
+			var bandes := []
+			var s := j - 22.0
+			while s < j + 20.0:
+				var rel := (piste.penteAt(s + 0.5) - base)
+				# (sur la neige et la glace, déjà claires : une ombre bleutée, plus légère)
+				var blanc := piste.solAt(s) in [Rallye.NEIGE, Rallye.GLACE]
+				var ombre := Color(0.12, 0.18, 0.32) if blanc else Color(0.02, 0.02, 0.05)
+				var c := Color(1.0, 0.98, 0.9, clampf(rel * 5.0, 0.0, 0.5)) if rel > 0 else Color(ombre, clampf(-rel * 5.5, 0.0, 0.58) * (0.55 if blanc else 1.0))
+				var i0 := piste.idx(s)
+				var i1 := piste.idx(s + 1.0)
+				var q := PackedVector2Array([piste.pos(s, piste.hwL[i0]) - o, piste.pos(s + 1.0, piste.hwL[i1]) - o, piste.pos(s + 1.0, -piste.hwR[i1]) - o, piste.pos(s, -piste.hwR[i0]) - o])
+				if c.a > 0.02: bandes.append([q, c])
+				s += 1.0
+			Morceau.ajoute(self, o, 0.0, _tremplin.bind(bandes))
+
+	static func _tremplin(ci: CanvasItem, bandes: Array) -> void:
+		for b in bandes: ci.draw_colored_polygon(b[0], b[1])
 
 	static func _note(ci: CanvasItem, m: Dictionary) -> void:
 		var l: float = m.l
