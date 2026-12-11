@@ -62,8 +62,11 @@ var degatsVisu := false
 var degats := {}
 var stands := false
 var _evenementsEnAttente: Array = []
+var _remiseT := -INF                  # le dernier retour sur la piste (un toucher ne compte qu'une fois)
 const NET_FINISH_GRACE := 30.0
-const ARRIVEE_SPECIALE := 4.0       # GRIP RALLYE : après la ligne d'arrivée d'une spéciale, le temps de s'arrêter avant les résultats
+const ARRIVEE_SPECIALE := 4.0
+# GRIP RALLYE : revenir sur la piste coûte tant de secondes au chrono
+const PENALITE_PISTE := 30.0       # GRIP RALLYE : après la ligne d'arrivée d'une spéciale, le temps de s'arrêter avant les résultats
 
 
 ## `opts` : modele (Modele), difficulte (Dictionary du catalogue), mode, laps, nCars, roster
@@ -312,6 +315,24 @@ func _decidePit(car: Voiture) -> void:
 	if car.tyre < seuil or car.damage > 0.45: car.pitAsk = true
 
 
+## GRIP RALLYE, LE RETOUR SUR LA PISTE (Bruno : « un bouton pour revenir sur la piste si on est bloqué et ça
+## nous ajoute +30 sec ») : la voiture reposée sur la trajectoire, là où elle en est de la route, dans son axe,
+## à l'arrêt ; le chrono prend PENALITE_PISTE secondes. Pas avant le départ d'une spéciale, ni après l'arrivée.
+func peutRemettre(car: Voiture) -> bool:
+	return rallye and state == "racing" and not car.finished and not car.abandon and (car.started or not track.ouverte) and time - _remiseT >= 1.0
+
+
+func remetSurPiste(car: Voiture) -> bool:
+	if not peutRemettre(car): return false
+	_remiseT = time
+	car.place(car.s, track.targetLat(car.s, 0), 0)
+	if car.pointe: car.posePointe()
+	car.herbe = false; car.grassT = 0
+	car.lapStart -= PENALITE_PISTE
+	ajouteEvenement({ type = "remise", car = car, penalite = PENALITE_PISTE })
+	return true
+
+
 ## Un événement venu du réseau (un tour, un choc, le départ) : il sort au prochain pas.
 func ajouteEvenement(e: Dictionary) -> void:
 	_evenementsEnAttente.append(e)
@@ -363,7 +384,10 @@ func _simulate(gaz: float) -> void:
 			evenements.append({ type = "inter", car = car, n = car.inters.size(), temps = car.inters[-1] })
 		if car.barrierHits > hitsBefore or (not wasOff and car.herbe):
 			# frotter un mur au pas (la voiture qu'on remet dans l'axe) n'est pas un choc : ni bruit, ni secousse
-			evenements.append({ type = "crash", car = car, doux = car.barrierHits > hitsBefore and car.lastImpact < 1.0 })
+			# en rallye, sortir dans l'herbe ne fait pas de « tac » : le bruit des pneus change, c'est tout
+			# (Bruno : « Pas besoin d'avoir le tac quand on sort de la piste juste le changement de bruit de pneu »)
+			var touche := car.barrierHits > hitsBefore
+			evenements.append({ type = "crash", car = car, doux = (touche and car.lastImpact < 1.0) or (rallye and not touche) })
 		_comptePenalite(car)
 		_flagsInspect(car, ic)
 		if car.lap != lapBefore:

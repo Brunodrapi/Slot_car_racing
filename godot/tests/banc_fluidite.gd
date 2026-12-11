@@ -9,7 +9,11 @@
 ## les calques cachés, pour compter leurs dessins. GRIP_ATTENTE, GRIP_DUREE : quand et combien de
 ## secondes on mesure. GRIP_STANDS=1 : la course figée, la caméra sur les stands et leurs équipes
 ## (GRIP_PLANCHE=0 : les mécaniciens dessinés trait par trait). GRIP_PHOTO=<png> : une photo à la fin.
+## GRIP_RALLYE=rally : la spéciale du rallye, seul, piloté comme tests/pointe.gd (GRIP_VISE, 1,5) ;
+## GRIP_SANS=…,objets,foret,terre : les arbres et rochers, la forêt, la route de terre cachés.
 extends Node
+
+const Pilote := preload("res://tests/pointe.gd")
 
 
 func _ready() -> void:
@@ -21,10 +25,22 @@ func _ready() -> void:
 	A.reglages.degats = OS.get_environment("GRIP_DEGATS") != "0"
 	A.reglages.natif = OS.get_environment("GRIP_NATIF") != "0"
 	A.reglages.son = false
-	Reseau.autopilote = true
+	var rallye := OS.get_environment("GRIP_RALLYE")
+	if rallye != "":
+		A.reglages.mode = rallye; A.reglages.nomChoisi = true
+	else:
+		Reseau.autopilote = true
 	A.aller("course")
 	var jeu = A.ecran
 	while is_instance_valid(jeu) and jeu.course == null: await get_tree().process_frame
+	if rallye != "":
+		var vise := float(OS.get_environment("GRIP_VISE")) if OS.get_environment("GRIP_VISE") != "" else 1.5
+		var pilote := func():
+			while is_instance_valid(jeu) and jeu.course != null:
+				if Pilote.pilote(jeu.course.player, vise): Input.action_press("gaz")
+				else: Input.action_release("gaz")
+				await get_tree().process_frame
+		pilote.call()
 	await get_tree().create_timer(1.0).timeout
 	if OS.get_environment("GRIP_MECANOS") == "0": jeu.mecanos = null
 	if OS.get_environment("GRIP_CABOSSE") == "1":
@@ -37,6 +53,9 @@ func _ready() -> void:
 			"hud": jeu.hud.visible = false
 			"decor": jeu.decor.visible = false
 			"effets": jeu.effets.visible = false
+			"objets", "foret", "terre":
+				for n in jeu.get_children() + jeu.decor.get_children():
+					if (quoi == "objets" and n is ObjetsVue) or (quoi == "foret" and n is ForetVue) or (quoi == "terre" and n is TerreVue): n.visible = false
 			"degats": jeu.degatsVue.visible = false
 			"mecanos":
 				jeu.mecanosDessous.visible = false; jeu.mecanosDessus.visible = false

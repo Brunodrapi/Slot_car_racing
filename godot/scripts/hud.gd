@@ -139,6 +139,42 @@ func _pause() -> Rect2:
 	return Rect2(size.x - P - 2 - c, P + 2, c, c)
 
 
+## LE RETOUR SUR LA PISTE (le rallye, Course.remetSurPiste) : en bas à gauche, dès que la voiture est en
+## peine depuis une seconde (hors de la route, décrochée, en manœuvre, presque arrêtée).
+var _enPeine := 0.0
+
+
+func _rectPiste() -> Rect2:
+	var w := 132.0 if _mobile() else 200.0
+	var h := 46.0 if _mobile() else 52.0
+	return Rect2(P + 2, size.y - P - 2 - h, w, h)
+
+
+func pisteVisible() -> bool:
+	return rallye and _enPeine >= 1.0 and course != null and course.peutRemettre(course.player)
+
+
+func toucheePiste(p: Vector2) -> bool:
+	return pisteVisible() and _rectPiste().grow(6).has_point(p)
+
+
+func _boutonPiste() -> void:
+	var r := _rectPiste()
+	Style.biseau(self, r, Style.NUIT)
+	var m := _mobile()
+	var f1 := 15 if m else 19
+	var f2 := 13 if m else 16
+	var x := r.position.x + 12
+	Style.texte(self, Textes.t("trackBack"), Vector2(x, r.position.y + r.size.y * 0.5 - 2), f1, Color("#fff0d4"))
+	Style.texte(self, "+%d s" % int(Course.PENALITE_PISTE), Vector2(x, r.position.y + r.size.y * 0.5 + f2 + 1), f2, Color("#ffb4a2"))
+	# au clavier, sa touche
+	if not tactile:
+		var k := Rect2(r.end.x - 14 - 26, r.position.y + r.size.y * 0.5 + 1, 26, 22)
+		draw_rect(k, Color("#fbf1dc"))
+		draw_rect(k, Color("#171c19"), false, 2)
+		Style.texte(self, "R", Vector2(k.position.x, k.end.y - 5), 15, Color("#171c19"), HORIZONTAL_ALIGNMENT_CENTER, k.size.x)
+
+
 func toucheePause(p: Vector2) -> bool:
 	return Rect2(size.x - P - 2 - 44, P + 2, 44, 44).grow(6).has_point(p)
 
@@ -263,6 +299,26 @@ func _jaugeTole(p: Voiture) -> void:
 		Style.texte(self, txt, Vector2(c.x - lw / 2, yb + taille * 0.85), taille, Color("#242b25"), HORIZONTAL_ALIGNMENT_CENTER, lw)
 
 
+## LES DÉGÂTS DU RALLYE, en haut à gauche (à la place de « TT ») : la carrosserie vue de dessus, ce qu'il
+## reste de voiture en barre (verte, orange puis rouge, comme le cadran de tôle) et en pourcentage.
+func _toleHaut(p: Voiture, r: Rect2, mobile: bool) -> void:
+	Style.biseau(self, r, Style.PAPIER)
+	var f := clampf(1 - p.damage, 0, 1)
+	var col := Color("#39864c") if f > 0.5 else (Color("#a36b08") if f > 0.22 else Color("#bd2d22"))
+	var k := r.size.y / 30.0
+	var o := Vector2(r.position.x + 12 + 3.6 * k, r.position.y + r.size.y / 2)
+	draw_rect(Rect2(o + Vector2(-3.6, -5.2) * k, Vector2(7.2, 10.4) * k), Color("#364333"))
+	draw_rect(Rect2(o + Vector2(-2.3, -2.6) * k, Vector2(4.6, 3.2) * k), Color(20 / 255.0, 24 / 255.0, 34 / 255.0, 0.85))
+	var fT := 17 if mobile else 22
+	var lt := Style.largeur("100", fT)
+	var xb := o.x + 3.6 * k + 8
+	var xf := r.end.x - 14 - lt - 7
+	var hb := r.size.y * 0.28
+	draw_rect(Rect2(xb, o.y - hb / 2, xf - xb, hb), Color("#cec4ad"))
+	if f > 0.001: draw_rect(Rect2(xb, o.y - hb / 2, (xf - xb) * f, hb), col)
+	Style.texte(self, str(roundi(f * 100)), Vector2(xf + 7, o.y + fT * 0.36), fT, Color("#242b25"), HORIZONTAL_ALIGNMENT_RIGHT, lt)
+
+
 func _mmPoint(x: float, y: float, taille: float) -> Vector2:
 	var sc: float = (taille - 20) / maxf(mm.w, mm.h)
 	var ox: float = 10 + ((taille - 20) - mm.w * sc) / 2
@@ -287,10 +343,16 @@ func _draw() -> void:
 	var wPos := 90.0 if mobile else 120.0
 	var headH := 36.0 if mobile else 44.0
 	var pb := _pause()
-	# La position
-	Style.biseau(self, Rect2(xs, y0, wPos, headH), Style.PAPIER)
-	var fPos := 24 if mobile else 32
-	Style.texte(self, "TT" if tt and not course.entrainement else "P %d/%d" % [pos, n], Vector2(xs + 10, y0 + headH / 2 + fPos * 0.34), fPos, Style.ENCRE)
+	if rallye:
+		# le rallye n'a pas de « TT » : à sa place, les dégâts (Bruno : « Les dégâts doivent être plutôt en
+		# haut », « Le TT tu peux le virer ») ; sans dégâts, rien
+		wPos = (0.0 if course.degats.is_empty() else (112.0 if mobile else 150.0))
+		if wPos > 0: _toleHaut(p, Rect2(xs, y0, wPos, headH), mobile)
+	else:
+		# La position
+		Style.biseau(self, Rect2(xs, y0, wPos, headH), Style.PAPIER)
+		var fPos := 24 if mobile else 32
+		Style.texte(self, "TT" if tt and not course.entrainement else "P %d/%d" % [pos, n], Vector2(xs + 10, y0 + headH / 2 + fPos * 0.34), fPos, Style.ENCRE)
 	# Les chronos (la place du bouton pause comptée sur son carré de 44 px, comme render.js pb.s)
 	var pw := minf(172.0 if mobile else 230.0, maxf(110, xe - xs - wPos - 44 - 20))
 	var px := clampf((W - pw) / 2, xs + wPos + 8, xe - 44 - pw - 8)
@@ -422,7 +484,11 @@ func _draw() -> void:
 	if rallye: _notes(p, px, lapY + lapH + 8 if px + pw > xe - lapW - 4 else y0 + 2 * ph + 12, pw, mobile)
 	else: _levierDessin(p)
 	# la jauge de tôle, quand les dégâts coûtent (render.js, toleSeule)
-	if not course.degats.is_empty(): _jaugeTole(p)
+	if not course.degats.is_empty() and not rallye: _jaugeTole(p)
+	if rallye:
+		var peine := course.state == "racing" and (p.herbe or p.decroche > 0 or p.manoeuvre or absf(p.v) < 4.0)
+		_enPeine = _enPeine + get_process_delta_time() if peine else 0.0
+		if pisteVisible(): _boutonPiste()
 	# Au doigt, pas de tableau de bord du PC : la vitesse est au-dessus de la pastille du pouce.
 	if tactile: _pouce(p)
 	else:
@@ -680,8 +746,8 @@ func _drapeau(type: String, p: Vector2, s: float) -> void:
 	draw_rect(Rect2(p, Vector2(s, s)), Color(1, 1, 1, .85), false, 1)
 
 
-## LES NOTES DU COPILOTE (le rallye) : sous les chronos, le prochain virage — sa flèche, sa note, la distance
-## jusqu'à son entrée (« maintenant » : on y est) — et, plus petit, celui d'après. Les notes 1 et 2 en jaune.
+## LES NOTES DU COPILOTE (le rallye) : sous les chronos, le prochain virage — sa flèche, sa note — et, plus
+## petit, celui d'après. Les notes 1 et 2 en jaune.
 func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	if virages.is_empty(): return
 	var T := course.track
@@ -694,17 +760,13 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	var suivant: Dictionary = {} if T.ouverte and k + 1 >= virages.size() else virages[(k + 1) % virages.size()]
 	var h := 62.0 if mobile else 76.0
 	Style.biseau(self, Rect2(x, y, w, h), Style.NUIT)
-	var dist := maxf(0, T.diff(p.s, v.debut))
-	var dedans := dist <= 0.5
 	var couleur := Style.LIGNE_JAUNE if int(v.note) <= 2 else Color("#fff0d4")
 	var f := h * 0.78
 	var cx := x + 14 + f * 0.5
 	_fleche(Vector2(cx, y + h * 0.52), f, v, couleur)
 	var fN := roundi(h * 0.62)
 	Style.texte(self, str(v.note), Vector2(cx + f * 0.55, y + h * 0.5 + fN * 0.36), fN, couleur)
-	var fD := 15 if mobile else 18
-	var xd := cx + f * 0.55 + Style.largeur(str(v.note), fN) + 10
-	Style.texte(self, Textes.t("rallyNow") if dedans else "%d m" % (roundi(dist / 10.0) * 10), Vector2(xd, y + h * 0.5 + fD * 0.36), fD, Style.LIGNE_JAUNE if dedans else couleur.darkened(0.1))
+	# (plus de distance au virage : Bruno, « Pas besoin d'avoir la distance à l'obstacle en haut »)
 	# celui d'après, à droite, plus petit
 	if suivant.is_empty(): return
 	var f2 := h * 0.42

@@ -295,6 +295,7 @@ func _actions() -> void:
 	ajoute.call("vue", [touche.call(KEY_C), bouton.call(JOY_BUTTON_Y)])
 	ajoute.call("pause", [touche.call(KEY_ESCAPE), touche.call(KEY_P), bouton.call(JOY_BUTTON_START)])
 	ajoute.call("plein_ecran", [touche.call(KEY_F)])
+	ajoute.call("piste", [touche.call(KEY_R), bouton.call(JOY_BUTTON_B)])
 
 
 func basculePause() -> void:
@@ -379,12 +380,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		App.reglages.vue = "avance" if tourne else "avanceFixe"; App.sauve()
 	elif e.is_action_pressed("plein_ecran"):
 		App.basculeAffichage()
+	elif e.is_action_pressed("piste") and hud.pisteVisible():
+		course.remetSurPiste(course.player)
 	elif _leverFrein(e):
 		pass
 	elif e is InputEventScreenTouch:
 		var p: Vector2 = hud.get_global_transform_with_canvas().affine_inverse() * e.position
 		if e.pressed and hud.toucheePause(p):
 			basculePause()
+		elif e.pressed and hud.toucheePiste(p):
+			course.remetSurPiste(course.player)
 		elif e.pressed and hud.dansLevier(p):
 			doigtLevier = e.index; _ligne(hud.levierVers(p))
 		elif e.pressed:
@@ -400,6 +405,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		hud.anchorPouce(hud.get_global_transform_with_canvas().affine_inverse() * e.position)
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and hud.toucheePause(e.position):
 		basculePause()
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and hud.toucheePiste(e.position):
+		course.remetSurPiste(course.player)
 
 
 ## Le spectateur au clavier et à la manette (js/spectator.js) : les flèches, LB/RB ou la croix
@@ -554,6 +561,9 @@ func _sons(evts: Array) -> void:
 				couleur = Color("#9be38a") if ecart < 0 else Color("#ffb4a2")
 			hud.annonce(texte, couleur)
 		elif e.type == "finish" and e.car == course.player: son.joue("arrivee")
+		elif e.type == "remise" and e.car == course.player:
+			son.joue("clac-")
+			hud.annonce(Textes.t("trackBackDone", int(e.penalite)), Color("#ffb4a2"))
 
 
 ## La clé des records du rallye : le circuit (ou la spéciale), la voiture, la conduite.

@@ -744,6 +744,35 @@ voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au me
   tout), et les deux bouts de la route sont fermés par un tronc et deux rochers. Mesuré
   (`GRIP_CIRCUIT=croquis tests/pointe.gd`) : 92,7 s à une allure prudente (1,2), 89,2 s à 1,4, 85,3 s à 1,7,
   sans décrochage ni choc ; trop osé (2,0), une sortie à 88 km/h dans la lisière : l'abandon.
+- **Après le premier essai de la spéciale** (Bruno : « Ma voiture est repartie en sens inverse un moment »,
+  « Ça lag pas mal », « Pas besoin d'avoir le tac quand on sort de la piste juste le changement de bruit de
+  pneu », « Il faudrait un bouton pour revenir sur la piste si on est bloqué et ça nous ajoute +30sec »,
+  « Les dégâts doivent être plutôt en haut », « Le TT tu peux le virer ») :
+  - *Le sens inverse* : le nez contre un arbre, le pilote reculait en tournant encore plus loin de la route,
+    et la pointe reprenait la ligne… dans l'autre sens. Le biais du recul ne l'éloigne plus de l'axe de la
+    route (`Voiture._capRoute`) ; repartie encore en travers, la manœuvre continue jusqu'à l'axe ; et la
+    pointe ne suit plus jamais la ligne à reculons, la voiture à l'envers : elle décroche, et le pilote la
+    remet dans l'axe. Mesuré avec un pilote qui arrive 3 fois trop vite, sans dégâts (`GRIP_DEGATS=0
+    GRIP_ENVERS=1 tests/pointe.gd`) : avant, 106 s à l'envers et la spéciale jamais finie ; après, 0 s
+    (« à l'envers » compte désormais dans le bilan du test). Stand de frites ne change pas (93,4 s à 1,4).
+  - *Le lag* : les 3294 arbres, sapins, rochers, troncs et souches étaient dessinés forme par forme — 1590
+    dessins envoyés à la carte graphique à chaque image, 163 sans eux. Chaque paquet de 20 objets est
+    maintenant un seul maillage (`ObjetsVue.Lot` : disques, polygones et traits en triangles), le même
+    dessin : 177 dessins par image, autant qu'une course à dix à Stand de frites (170). Dans Chromium sans
+    carte graphique, en téléphone debout, la spéciale passe de 10 à 17-18 images par seconde.
+    `tests/banc_fluidite.tscn` mesure le rallye (GRIP_RALLYE=rally ; GRIP_SANS=objets,foret,terre).
+  - *Sortir dans l'herbe* ne fait plus de « tac » ni de secousse en rallye : seul le bruit des pneus change
+    (le gravier). Un arbre, un rocher, un mur, si.
+  - *Le retour sur la piste* (`Course.remetSurPiste`) : dès que la voiture est en peine depuis une seconde
+    (hors de la route, décrochée, en manœuvre ou presque arrêtée), un bouton RETOUR PISTE +30 s apparaît en
+    bas à gauche — au doigt, à la souris, touche R, bouton B de la manette. La voiture est reposée sur la
+    trajectoire, là où elle en est de la route, dans son axe, et le chrono prend 30 s
+    (`Course.PENALITE_PISTE`). Pas avant le départ d'une spéciale ni après l'arrivée. Le commissaire qui
+    remet gratuitement une voiture coincée gaz ouverts depuis 4 s reste. `tests/rallye_photo.tscn`
+    (GRIP_REMISE=1) l'essaie au doigt et à la souris.
+  - *Le tableau de bord* : plus de « TT » en rallye ; à sa place, en haut à gauche, les dégâts — la
+    carrosserie, une barre verte, orange puis rouge, et ce qu'il reste en pourcentage (`Hud._toleHaut`) ; le
+    cadran de tôle du bas ne s'affiche plus en rallye. Les autres modes gardent « TT » et leur cadran.
 - **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
   comparer, sur Stand de frites : la physique de la terre ci-dessus, avec ses propres records (ceux de la
   pointe sont à part).
@@ -751,7 +780,8 @@ voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent au me
   ni levier à l'écran, ni flèches du clavier, ni stick.
 - **Les notes du copilote** (« il faut les flèches pour savoir les virages qui arrivent ») : sous les
   chronos, le prochain virage — une flèche qui tourne d'autant plus qu'il est serré, sa note de 1
-  (épingle) à 6 (rapide), la distance jusqu'à son entrée — et, plus petit, celui d'après. Les virages
+  (épingle) à 6 (rapide) — et, plus petit, celui d'après (plus de distance jusqu'à son entrée : « Pas besoin
+  d'avoir la distance à l'obstacle en haut »). Les virages
   sont repérés sur la trajectoire idéale (`Rallye.virages` : là où la courbure limite une voiture sur
   la terre), la note vient de leur vitesse de passage (`Rallye.NOTES_KMH`). Et, comme sur les circuits
   (« c'est mieux sur le chemin directement ; avec en plus l'affichage en haut, les deux »), les mêmes

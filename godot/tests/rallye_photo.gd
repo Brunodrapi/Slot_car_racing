@@ -3,6 +3,8 @@
 ## (au-delà de 12°, 30° avec la pointe aimantée), espacées d'au moins GRIP_ECART s (4), jusqu'à GRIP_PHOTOS (6).
 ## GRIP_MODE=rallyold : l'ancienne conduite (la pointe aimantée sinon).
 ## GRIP_ARRIVEE=1 (la spéciale) : le départ, l'arrivée (sur la ligne, 2 et 4,5 s après), puis l'écran des résultats.
+## GRIP_REMISE=1 : la voiture arrêtée net à 400 m de la spéciale, le bouton « retour piste » (remise-1), touché
+## au doigt ou cliqué, puis la voiture reposée et le chrono à +30 s (remise-2).
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -28,6 +30,7 @@ func _ready() -> void:
 	if OS.get_environment("GRIP_FILM") != "": film = Array(OS.get_environment("GRIP_FILM").split(",")).map(func(x): return float(x))
 	var R: Dictionary = App.reglages
 	R.nomChoisi = true; R.nuit = false; R.voiture = "porsche991gt3r"; R.livree = 0; R.tours = 3
+	if OS.get_environment("GRIP_REMISE") != "": R.degats = true
 	get_tree().create_timer(300.0, true, false, true).timeout.connect(func(): print("trop long"); get_tree().quit(1))
 	await get_tree().create_timer(0.8).timeout
 	App.aller("accueil")
@@ -63,6 +66,30 @@ func _process(dt: float) -> void:
 		gaz = p.v < p.aiAllow - 0.3
 	if gaz: Input.action_press("gaz")
 	else: Input.action_release("gaz")
+	if OS.get_environment("GRIP_REMISE") != "":
+		if etapes == 0 and p.started and p.s > 400: etapes = 1; derniere = t
+		if etapes >= 1: Input.action_release("gaz")
+		if etapes == 1:
+			p.v = 0; p.vl = 0; p.w = 0
+			p.damage = 0.35                  # (pour voir la barre des dégâts entamée)
+			if t - derniere > 1.4:
+				etapes = 2; derniere = t
+				print("  bouton visible : %s, chrono %.2f" % [jeu.hud.pisteVisible(), c.time - p.lapStart])
+				await _photo("remise-1")
+				# (en pixels de la fenêtre, comme un vrai doigt : l'écran les ramène à ceux du jeu)
+				var pos: Vector2 = get_viewport().get_final_transform() * (jeu.hud.get_global_transform_with_canvas() * jeu.hud._rectPiste().get_center())
+				var ev: InputEvent
+				if jeu.hud.tactile:
+					ev = InputEventScreenTouch.new(); ev.index = 0; ev.pressed = true; ev.position = pos
+				else:
+					ev = InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.position = pos
+				Input.parse_input_event(ev)
+		elif etapes == 2 and t - derniere > 0.6:
+			etapes = 3
+			print("  remise : chrono %.2f, s %.0f lat %+.1f, cap %+.0f°, bouton %s" % [c.time - p.lapStart, p.s, p.lat, rad_to_deg(Voiture.wrapAngle(p.th - c.track.headingAt(p.s))), jeu.hud.pisteVisible()])
+			await _photo("remise-2")
+			get_tree().quit()
+		return
 	if OS.get_environment("GRIP_ARRIVEE") != "":
 		if etapes == 0 and c.state == "countdown" and t > 1.5: etapes = 1; _photo("depart")
 		elif etapes == 1 and p.finished: etapes = 2; derniere = t; _photo("arrivee-1")

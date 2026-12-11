@@ -937,6 +937,10 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var vNx := vx - w * dn * sn
 	var vNy := vy + w * dn * cs
 	var Vt := vNx * tx + vNy * ty
+	# la pointe ne suit la ligne que dans le sens de la route : à reculons, la voiture à l'envers, elle décroche
+	# (il la remettra dans l'axe une fois ralentie)
+	if not libre and not grille and Vt < -1.0 and cos(th - T.headingAt(sN)) < 0:
+		decroche = 1e-3; decroches += 1; libre = true
 	var e := (x + dn * cs - P0[0]) * mx + (y + dn * sn - P0[1]) * my
 	var eDot := vNx * mx + vNy * my - ecartV
 	ecartNez = e
@@ -1107,6 +1111,8 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 			var aGauche := -(chocNx * sn - chocNy * cs)
 			var tourne := sgn(aGauche) if absf(aGauche) > 0.25 else (sgn(lat) if lat != 0.0 else 1.0)
 			manoeuvreCap = wrapAngle(th + tourne * Rallye.RECUL_CAP)
+			# … sauf si ce biais l'éloigne de l'axe de la route : alors il la remet dans l'axe
+			if absf(wrapAngle(manoeuvreCap - _capRoute())) > Rallye.MANOEUVRE: manoeuvreCap = NAN
 		return
 	_suitPiste(dt, raceTime)
 	# la pointe décroche : trop loin de la ligne, ou la voiture en tête-à-queue
@@ -1144,16 +1150,18 @@ func _reprendPointe() -> void:
 ## en braquant à fond, en marche arrière si l'avant regarde hors de la route (ou vers un mur), en avant sinon.
 func _manoeuvre(dt: float, raceTime: float) -> void:
 	var T := track
-	# l'axe de la route ; hors de la route, le nez tourné vers elle
-	var bord := T.hwLeftAt(s) if lat > 0 else T.hwRightAt(s)
-	var cap := T.headingAt(s) + (sgn(lat) * Rallye.MANOEUVRE_ROUTE if absf(lat) > bord else 0.0)
+	var cap := _capRoute()
 	var err := wrapAngle((manoeuvreCap if not is_nan(manoeuvreCap) else cap) - th)
 	if reculT > 0:
 		reculT -= dt
 	elif absf(err) < 0.2:
-		v = maxf(0, v)                       # dans l'axe : il repart en avant
-		_reprendPointe()
-		return
+		if not is_nan(manoeuvreCap) and absf(wrapAngle(cap - th)) > Rallye.MANOEUVRE:
+			# repartie de biais mais encore en travers de la route : il continue jusqu'à son axe
+			manoeuvreCap = NAN; manoeuvreSens = 0.0
+		else:
+			v = maxf(0, v)                   # dans l'axe : il repart en avant
+			_reprendPointe()
+			return
 	var L0 := T.pos2(s, 0)
 	var L1 := T.pos2(s, 1)
 	var cs := cos(th)
@@ -1185,6 +1193,13 @@ func _manoeuvre(dt: float, raceTime: float) -> void:
 		if manoeuvreSens != sens: reculT = 0.0
 		return
 	_suitPiste(dt, raceTime)
+
+
+## L'axe de la route où est la voiture ; hors de la route, le nez tourné vers elle.
+func _capRoute() -> float:
+	var T := track
+	var bord := T.hwLeftAt(s) if lat > 0 else T.hwRightAt(s)
+	return T.headingAt(s) + (sgn(lat) * Rallye.MANOEUVRE_ROUTE if absf(lat) > bord else 0.0)
 
 
 ## Où est la voiture sur la piste (s, lat). Loin de la route, dans un virage serré, le point le plus proche

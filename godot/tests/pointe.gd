@@ -54,6 +54,9 @@ func _init() -> void:
 	var dAvant := 0
 	var oAvant := 0
 	var etat := ""
+	var envers := 0.0
+	var enversN := 0
+	var enversAvant := false
 	for k in 120 * 60 * 8:
 		var gaz := 1.0 if pilote(p, vise) else 0.0
 		course.step(gaz)
@@ -98,8 +101,17 @@ func _init() -> void:
 			if OS.get_environment("GRIP_TRACE") == "3" and n % 12 == 0: print("  PERDUE : s %.0f lat %+.1f, en vrai s %.0f lat %+.1f" % [p.s, p.lat, vrai[0], vrai[2]])
 		if OS.get_environment("GRIP_TRACE") == "3" and n % 12 == 0 and (p.herbe or absf(p.ecartPointe) > 0.3 or p.decroche > 0 or p.glissePointe > 0):
 			print("  t %6.2f s %6.0f lat %+5.1f km/h %4.0f gaz %d dérive %+5.1f° herbe %d écartPointe %+5.2f glisse %4.2f décroche %4.2f usage %4.2f repris %d chocs %d man %+d calé %d cap %+4.0f°" % [course.time, p.s, p.lat, p.v * 3.6, gaz, rad_to_deg(p.derive), int(p.herbe), p.ecartPointe, p.glissePointe, p.decroche, p.usage, p.rejoined, p.barrierHits, int(p.manoeuvreSens) if p.manoeuvre else 0, int(p.engineStopped), rad_to_deg(Voiture.wrapAngle(p.th - piste.headingAt(p.s)))])
+		# à l'envers : la voiture roule dans le mauvais sens de la route (hors manœuvre)
+		var aLEnvers := cos(p.th - piste.headingAt(p.s)) < -0.2 and p.v > 2 and not p.manoeuvre
+		if aLEnvers:
+			envers += course.dt
+			if not enversAvant:
+				enversN += 1
+				if OS.get_environment("GRIP_ENVERS") != "": print("  À L'ENVERS à s %.0f lat %+.1f : %.0f km/h, décroche %.2f, cap %+.0f°, repris %d" % [p.s, p.lat, p.v * 3.6, p.decroche, rad_to_deg(Voiture.wrapAngle(p.th - piste.headingAt(p.s))), p.rejoined])
+		enversAvant = aLEnvers
 		sAvant = p.s
 		if p.lap >= tours: break
+	print("à l'envers %d fois, %.1f s" % [enversN, envers])
 	if OS.get_environment("GRIP_SORTIES") != "": print("sorties dans l'herbe (s:durée) ", " ".join(sorties))
 	var O := piste.objets
 	if O != null:
