@@ -739,6 +739,31 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   80/100 3 s (2 avant), à 45/100 11,5 s (5 avant), à 20/100 22 s (9 avant). Les circuits ne changent pas.
   `tests/rallye_photo.tscn` (`GRIP_TOLE=0.55`, et `GRIP_DOUCE=0` pour la tôle d'avant) photographie une
   voiture abîmée d'un côté.
+- **Les roues touchées changent la conduite** (Bruno : « pourraient-ils impacter aussi la conduite : le
+  glissement, la capacité à tourner si la roue est impactée ») : un choc sur un coin de la caisse touche la
+  roue qui y est (`Voiture.roue` : l'enfoncement de son coin, la moitié de celui de son flanc, 40 % de celui
+  du nez ou de l'arrière). Dans un virage, la roue de l'extérieur porte la voiture et compte pour 70 %. Une
+  roue avant touchée : le guide de la pointe tient jusqu'à 40 % de moins (`ROUE_AVANT`), la voiture tourne
+  moins et part large ; une roue arrière : l'arrière tient jusqu'à 55 % de moins de côté (`ROUE_ARRIERE`),
+  il glisse plus. L'avant gauche touché, ce sont les virages à droite qui passent mal. Mesuré sur le croquis
+  (`tests/pointe.gd`, `GRIP_ROUE=roue:part`, `GRIP_ABIME=0.0001` pour ne pas compter la vitesse perdue) :
+  à l'allure prudente (1,2), le pilote reste sous la limite et ne perd presque rien (la voiture dérive plus :
+  roue arrière détruite, 15,7 s à plus de 45° au lieu de 9,6) ; à l'attaque (1,7, 86,9 s neuve), sans lever
+  le pied plus tôt : l'avant droit à 60 %, 103,1 s, huit décrochages, cinq chocs ; l'avant gauche à 60 %,
+  115,3 s, dix chocs (dans les droites) ; l'arrière gauche à 60 %, 91,4 s, un tête-à-queue. Avec la vitesse
+  perdue en plus, l'avant droit à 45/100, à l'attaque : 97,4 s au lieu de 95,6 (et deux décrochages) ; à
+  20/100, 90,7 s au lieu de 89,9. Seulement la pointe du rallye ; les circuits ne
+  changent pas.
+- **Les bornes** (Bruno : « les petits plots sur le côté de la route sont trop violents ») : les bornes
+  blanches des routes d'asphalte (`ObjetsRallye.BORNE`, tous les 50 m) ne se percutent plus comme un mur
+  (le moteur calé, la pointe décrochée, la tôle comme contre un rocher) : la voiture les fauche
+  (`Voiture._fauche`). La borne tombe dans le sens où on roule — couchée dans l'herbe, le catadioptre au bout
+  (`ObjetsVue` redessine son paquet), on la traverse ensuite ; la voiture y laisse 5 % de sa vitesse
+  (`BORNE_ELAN`) et une éraflure (`BORNE_TOLE` : 1 % de tôle à 50 km/h, 3,5 % à 90, 5 % à 130), un « poc »
+  de plastique (`Son`, « borne ») et une petite secousse. Une nouvelle course les relève
+  (`ObjetsRallye.releve`). `tests/borne.gd` (headless) la fauche à 90 km/h et compare avec un rocher (−25 %,
+  18 % de tôle, moteur calé, pointe décrochée) ; `tests/rallye_photo.tscn` (`GRIP_BORNE=1`,
+  `GRIP_SPECIALE=montecarlo-1`) la photographie.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
   au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
   spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les
@@ -838,7 +863,8 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   - *Monte-Carlo* (`outils/speciales/montecarlo.json`, tracée « à la tortue » : des droites et des arcs) :
     une vallée, six lacets serrés jusqu'au col, puis la descente sur la glace — l'asphalte sur 1675 m, la
     glace sur les 852 derniers (2527 m, trois intermédiaires). La montagne : un pré clairsemé de neige, des
-    sapins, des murets de pierre au bord de la route, des bornes blanches et rouges tous les 50 m.
+    sapins, des murets de pierre au bord de la route, des bornes blanches et rouges tous les 50 m (qu'on
+    fauche sans s'arrêter : plus bas, « Les bornes »).
   - *La neige* (`outils/speciales/neige.json`) : la forêt du Nord, toute la route en neige (2494 m, une
     chicane, une épingle), des sapins chargés, des congères allongées le long des deux bords, avec des
     trouées ; on s'y appuie (molles, comme des pneus).

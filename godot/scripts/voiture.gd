@@ -84,6 +84,20 @@ const DEGATS := { chocSeuil = 3.5, chocParVitesse = 0.018, vmax = 0.35 }
 ## pénalisants, ça doit impacter plus la vitesse ») — sur le croquis (tests/pointe.gd, GRIP_ABIME), à 45/100
 ## la spéciale coûte 11,5 s au lieu de 5, à 20/100 22 s au lieu de 9
 const DEGATS_RALLYE := { vmax = 0.6 }
+## LES ROUES TOUCHÉES (le rallye, la pointe) : un choc sur un coin de la caisse touche la roue qui y est, et
+## la voiture se conduit moins bien (Bruno : « les dégâts pourraient-ils impacter aussi la conduite : le
+## glissement, la capacité à tourner si la roue est impactée »). Chaque roue lit l'enfoncement de son coin, la
+## moitié de celui de son flanc, un peu du nez ou de l'arrière (ROUES_ZONES, ROUE_PARTS ; les zones de
+## zoneEnfonce : 0 le nez, 1 l'avant droit, 2 le flanc droit, 3 l'arrière droit, 4 l'arrière, 5 l'arrière
+## gauche, 6 le flanc gauche, 7 l'avant gauche). En virage, la roue de l'extérieur porte la voiture
+## (ROUE_EXTERIEUR de ce qu'on sent) : une roue avant touchée, le guide tient moins — la voiture tourne moins
+## et part large (ROUE_AVANT, au plus) ; une roue arrière, l'arrière tient moins de côté — il glisse plus
+## (ROUE_ARRIERE). Surtout dans les virages qui la chargent : l'avant gauche touché, les droites passent mal.
+const ROUES_ZONES := [[7, 6, 0], [1, 2, 0], [5, 6, 4], [3, 2, 4]]   # avant gauche, avant droite, arrière gauche, arrière droite
+const ROUE_PARTS := [1.0, 0.5, 0.4]       # le coin, le flanc, le bout
+const ROUE_EXTERIEUR := 0.7
+const ROUE_AVANT := 0.4
+const ROUE_ARRIERE := 0.55
 const FLANC_SEUIL := 6.0                 # m/s de rapprochement latéral avant qu'un coup de flanc ne casse
 const ABANDON_VITESSE := 100.0 / 3.6     # m/s qui RENTRENT dans une protection : le moteur est détruit
 const ABANDON_PNEUS := 0.8               # ce qu'un mur de pneus laisse passer, pour l'abandon (js/car.js)
@@ -303,6 +317,7 @@ var manoeuvre := false       # décrochée en travers ou à l'envers : le pilote
 var manoeuvreSens := 0.0     # … en marche arrière (-1) ou avant (1) ; il change de sens s'il touche un mur
 var bloqueT := 0.0           # coincée, gaz ouverts, depuis tant de secondes
 var objetsTouches := 0       # les arbres, rochers, troncs percutés (ObjetsRallye)
+var bornesFauchees := 0      # les bornes renversées (ObjetsRallye.BORNE : un petit bruit, pas un choc)
 var reculT := 0.0            # le nez contre un obstacle : il recule encore tant de secondes…
 var manoeuvreCap := NAN      # … et repartira dans cette direction (de biais, l'obstacle à côté)
 var chocNx := 0.0            # la normale du dernier choc (vers la voiture)
@@ -326,9 +341,18 @@ func _aimant() -> float:
 	return 0.0 if isPlayer else AIDES_IA_aimant
 
 
-## Une voiture cabossée traîne : de la pointe et de la reprise, jamais de l'adhérence.
+## Une voiture cabossée traîne : de la pointe et de la reprise ; jamais de l'adhérence sur un circuit (au
+## rallye, les roues touchées tiennent moins : roue, ROUE_AVANT, ROUE_ARRIERE).
 func damageFactor() -> float:
 	return 1.0 - float(degats.vmax) * damage if not degats.is_empty() else 1.0
+
+
+## Combien une roue est touchée (0 : intacte, 1 : son coin enfoncé au plus) — ROUES_ZONES : 0 avant gauche,
+## 1 avant droite, 2 arrière gauche, 3 arrière droite.
+func roue(k: int) -> float:
+	var m := 0.0
+	for j in 3: m = maxf(m, enfoncement[ROUES_ZONES[k][j]] * ROUE_PARTS[j])
+	return Piste.clamp_(m / ENFONCE_max, 0, 1)
 
 
 ## Un choc qui enfonce la caisse : (nx, ny) la direction dans laquelle la tôle rentre, dans le
@@ -546,6 +570,10 @@ func _objetContact(raceTime: float) -> bool:
 	var O := track.objets
 	if O == null: return false
 	var hit := O.contact(x, y, th, cls.length, cls.width)
+	# une borne ne fait pas mur : la voiture la fauche et continue (puis ce qu'il y aurait derrière)
+	while not hit.is_empty() and O.sorte[int(hit[3])] == ObjetsRallye.BORNE:
+		_fauche(O, int(hit[3]), hit[0], hit[1])
+		hit = O.contact(x, y, th, cls.length, cls.width)
 	if hit.is_empty(): return false
 	var hnx := hit[0]
 	var hny := hit[1]
@@ -556,6 +584,21 @@ func _objetContact(raceTime: float) -> bool:
 	if not engineStopped and -vx * hnx - vy * hny > 1.0: objetsTouches += 1
 	_choc(hnx, hny, vx, vy, O.mou(int(hit[3])), O.matiere(int(hit[3])), raceTime)
 	return true
+
+
+## Une borne fauchée (Bruno : « les petits plots sur le côté de la route sont trop violents ») : elle tombe
+## dans le sens où la voiture roule ; la voiture y laisse ObjetsRallye.BORNE_ELAN de sa vitesse et une
+## éraflure (BORNE_TOLE), sans rebond, sans caler, sans que la pointe décroche. (hnx, hny) : de la borne
+## vers la voiture.
+func _fauche(O: ObjetsRallye, id: int, hnx: float, hny: float) -> void:
+	var vx := v * cos(th) + vl * sin(th)
+	var vy := v * sin(th) - vl * cos(th)
+	var sp := Piste.hypot(vx, vy)
+	O.fauche(id, atan2(vy, vx) if sp > 0.5 else atan2(-hny, -hnx))
+	if fantome: return
+	bornesFauchees += 1
+	v *= 1 - ObjetsRallye.BORNE_ELAN; vl *= 1 - ObjetsRallye.BORNE_ELAN
+	if not degats.is_empty() and not engineStopped: _enfonce(hnx, hny, sp * ObjetsRallye.BORNE_TOLE)
 
 
 ## Le choc contre ce qui ne bouge pas (une protection, un objet) : (hnx, hny) la normale vers la voiture,
@@ -998,7 +1041,15 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	patine = maxf(patinageAvant, trop) if accDem > 0 else 0.0
 	var spinFx := patine if accDem > 0 else 0.0
 	patineFx += (spinFx - patineFx) * (1 - exp(-dt / (0.035 if spinFx > patineFx else 0.08)))
-	var gRlat := gR * (1 - Rallye.MOTEUR * trop)
+	# les roues touchées (ROUES_ZONES) : celles de l'extérieur du virage comptent le plus (un virage à droite fait
+	# croître le cap : la gauche à l'extérieur)
+	var roueAv := 0.0
+	var roueAr := 0.0
+	if damage > 0.0 and not degats.is_empty():
+		var gaucheDehors := T.lineCurv(sN, 0) > 0.0
+		roueAv = ROUE_EXTERIEUR * roue(0 if gaucheDehors else 1) + (1 - ROUE_EXTERIEUR) * roue(1 if gaucheDehors else 0)
+		roueAr = ROUE_EXTERIEUR * roue(2 if gaucheDehors else 3) + (1 - ROUE_EXTERIEUR) * roue(3 if gaucheDehors else 2)
+	var gRlat := gR * (1 - Rallye.MOTEUR * trop) * (1 - ROUE_ARRIERE * roueAr)
 	var peak := c.slipPeak * Rallye.PIC
 	var chute: float = c.cliff * Rallye.CHUTE
 	var aR := atan2(wl - w * b, absf(u) + 0.5)
@@ -1040,6 +1091,8 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	# La traction utilise une part du grip avant : à fond, la Mini élargit sa ligne.
 	var partAvant := forceAvant / maxf(0.001, gF * Rallye.TRACTION)
 	gF *= sqrt(maxf(0.0, 1.0 - partAvant * partAvant))
+	var tenueAv := 1.0 - ROUE_AVANT * roueAv      # la roue avant touchée tient moins (le guide, plus bas, aussi)
+	gF *= tenueAv
 	var Fx := FxR + forceAvant
 	var Fy := FyR
 	var tau := -b * FyR
@@ -1096,7 +1149,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	# le guide : la force de côté qu'il faut à la pointe pour suivre la ligne (et y revenir)
 	var G := 0.0
 	var Greq := 0.0
-	var cap := gF * (1 - 0.5 * pow(minf(1.0, frF / maxf(1e-3, gF * Rallye.TRACTION)), 2)) + gTot * (Rallye.AIMANT + Rallye.GUIDE_LENT * Piste.clamp_(1 - sp / 10, 0, 1))
+	var cap := gF * (1 - 0.5 * pow(minf(1.0, frF / maxf(1e-3, gF * Rallye.TRACTION)), 2)) + gTot * (Rallye.AIMANT + Rallye.GUIDE_LENT * Piste.clamp_(1 - sp / 10, 0, 1)) * tenueAv
 	var glisse := false
 	if not libre:
 		var ms := mx * cs + my * sn                # le côté de la ligne, dans le repère de la voiture

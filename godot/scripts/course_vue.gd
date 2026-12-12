@@ -597,6 +597,8 @@ func _sons(evts: Array) -> void:
 		elif course.spectator: continue
 		elif e.type == "crash" and e.car == course.player:
 			if not e.get("doux", false): son.joue("thud"); secousse = 1.0
+		elif e.type == "borne" and e.car == course.player:
+			son.joue("borne"); secousse = maxf(secousse, 0.25)
 		elif e.type == "lap" and e.car == course.player:
 			var p := course.player
 			if not course.spectator:

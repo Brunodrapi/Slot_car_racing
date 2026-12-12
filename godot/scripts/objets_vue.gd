@@ -136,6 +136,15 @@ func _init(piste: Piste) -> void:
 
 
 func _process(_dt: float) -> void:
+	# une borne vient de tomber (ou de se relever) : son paquet, s'il est dessiné, est refait
+	if not O.aRedessiner.is_empty():
+		var refaits := {}
+		for id in O.aRedessiner:
+			var q: Dictionary = _paquets[id / PAQUET]
+			if q.has("sol") and not refaits.has(id / PAQUET):
+				refaits[id / PAQUET] = true
+				_defais(q); _fais(q)
+		O.aRedessiner.clear()
 	var vue := _vue()
 	if vue.size == Vector2.ZERO: return
 	var proche := vue.grow(PORTEE)
@@ -284,6 +293,15 @@ func _sol(c: Lot, i: int) -> void:
 			c.barre(p - u * 0.98 - nrm * rr * 0.05, p + u * 0.98 - nrm * rr * 0.05, MUR[2], 0.06)
 			if enneige: c.barre(p - u * 0.9 + nrm * rr * 0.2, p + u * 0.7 + nrm * rr * 0.2, NEIGE[1], rr * 0.5)
 		ObjetsRallye.BORNE:
+			# fauchée : couchée dans l'herbe, dans le sens où la voiture l'a poussée (le pied resté à sa place)
+			if O.tombees.has(i):
+				var d := Vector2.from_angle(float(O.tombees[i]) + (h.randf() - 0.5) * 0.6)
+				var bout := p + d * 0.75
+				c.barre(p + OMBRE_DECALE * 0.12, bout + OMBRE_DECALE * 0.12, OMBRE, 0.2)
+				c.barre(p, bout, Color("#3a3a3a"), 0.18)
+				c.barre(p + d * 0.02, bout - d * 0.02, Color("#f4f4f0"), 0.13)
+				c.barre(bout - d * 0.2, bout - d * 0.06, BORNE_ROUGE, 0.09)
+				return
 			# une borne blanche (vue d'en haut, son chapeau), et son catadioptre rouge
 			c.disque(p + OMBRE_DECALE * 0.5, 0.2, OMBRE, 8)
 			c.disque(p, 0.19, Color("#3a3a3a"), 10)

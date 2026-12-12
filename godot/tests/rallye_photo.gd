@@ -13,6 +13,8 @@
 ## GRIP_TOLE=0.55 : la voiture abîmée d'un côté à ce point (tole.png) ; GRIP_DOUCE=0 : la tôle d'un circuit.
 ## GRIP_NOTES=1 : les notes peintes d'un virage (100, 50, au virage) en s'en approchant, et celle de 100 qui
 ## s'efface quand on passe dessus (point-*.png).
+## GRIP_BORNE=1 (une spéciale à bornes : GRIP_SPECIALE=montecarlo-1) : la voiture posée sur la rangée de bornes,
+## 10 m avant l'une d'elles ; une photo en la fauchant (borne-1), puis la borne couchée derrière (borne-2).
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -133,6 +135,32 @@ func _process(dt: float) -> void:
 			etapes = 2
 			print("  tôle : vie %d/100, %.0f km/h" % [roundi(100 * (1 - p.damage)), p.v * 3.6])
 			await _photo("tole")
+			get_tree().quit()
+		return
+	# GRIP_BORNE=1 : faucher une borne, et la voir couchée
+	if OS.get_environment("GRIP_BORNE") == "1":
+		var O := c.track.objets
+		if etapes == 0 and p.s > c.track.depart + 150:
+			for k in O.x.size():
+				if O.sorte[k] != ObjetsRallye.BORNE or O.s[k] < p.s + 60: continue
+				var pr := c.track.project(O.x[k], O.y[k], O.s[k], 30)
+				var droit := true
+				for d in range(0, 40, 4):
+					if absf(c.track.lineCurv(pr[0] - d, 0)) > 0.003: droit = false
+				if not droit: continue
+				p.place(pr[0] - 10, pr[2], 22.0)
+				p.posePointe()
+				p.ecartPointe = pr[2] - p._latLigne(p.s)
+				etapes = 1; derniere = t
+				print("  borne %d à %.0f m, lat %+.1f" % [k, pr[0], pr[2]])
+				break
+		elif etapes == 1 and p.bornesFauchees > 0:
+			etapes = 2; derniere = t
+			await _photo("borne-1")
+		elif etapes == 2 and t - derniere > 0.7:
+			etapes = 3
+			print("  après la borne : %.0f km/h, tôle %.0f %%, moteur %s" % [p.v * 3.6, p.damage * 100, "calé" if p.engineStopped else "tourne"])
+			await _photo("borne-2")
 			get_tree().quit()
 		return
 	# GRIP_NOTES=1 : les notes peintes d'un virage qui a la place (100, 50, au virage), en s'en approchant,

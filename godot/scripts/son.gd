@@ -13,7 +13,7 @@ var voix := {}                   # cle -> { lecteur, rpm, volume }
 var niveau := 1.0
 var bruits := {}                 # crisse1, crisse2, gravier, vent -> AudioStreamPlayer
 var gains := {}                  # les gains lissés (setTargetAtTime)
-var brefs := {}                  # thud, clac+, clac-, tour, record, go, arrivee
+var brefs := {}                  # thud, clac+, clac-, tour, record, go, arrivee, borne…
 var temps := 0.0
 var rpm := 0.0
 var rapport := 0
@@ -99,6 +99,9 @@ func _ready() -> void:
 	for i in 4: brefs["cling%d" % i] = _bref(_garde("cling%d" % i, func(): return Son._synthCling(1900 + randf() * 900)))
 	for i in 3: brefs["clacStand%d" % i] = _bref(_garde("clacStand%d" % i, func(): return Son._synthClacStand(1300 + randf() * 500)))
 	brefs.zout = _bref(_garde("zout", Son._synthZout))
+	# une borne fauchée (le rallye) : un « poc » de plastique creux, plus bas et plus doux qu'un choc
+	brefs.borne = _bref(_garde("borne", func(): return Son._synthClacStand(700)))
+	brefs.borne.volume_db = linear_to_db(0.3)
 	for k in brefs: brefs[k].max_polyphony = 3
 
 

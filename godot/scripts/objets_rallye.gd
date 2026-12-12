@@ -51,6 +51,10 @@ const LISIERE_PALMIERS := { "jungle": 0.5 }
 const PROFONDS := { "savane": 24.0, "maquis": 12.0, "grece": 18.0, "corse": 12.0, "mexique": 20.0 }
 const BORNES := ["montagne", "croatie", "centrale", "japon"]
 const BORNE_PAS := 50.0
+# une borne ne se percute pas comme un mur (Bruno : « les petits plots sur le côté de la route sont trop
+# violents ») : la voiture la fauche (Voiture._fauche) — elle tombe, et ne coûte qu'un peu d'élan et de tôle
+const BORNE_ELAN := 0.05          # la part de la vitesse qu'elle prend
+const BORNE_TOLE := 0.06          # ce qu'elle enfonce : tant de fois la vitesse (m/s), sans seuil (Voiture._enfonce)
 const CONGERES := [1.8, 2.8]      # d'une congère à la suivante, le long du bord (m)
 const CONGERES_TROU := [0.05, 18.0, 45.0]   # par mètre, la chance d'une trouée, et sa longueur (m)
 
@@ -65,6 +69,8 @@ var angle := PackedFloat64Array()
 var graine := PackedInt32Array()  # chacun dessiné à sa façon
 var s := PackedFloat64Array()     # où il est le long de la spéciale
 var grille := {}                  # Vector2i → PackedInt32Array
+var tombees := {}                 # les bornes fauchées : objet → l'angle où elle est tombée (au sol, on la traverse)
+var aRedessiner: Array[int] = []  # celles qui viennent de tomber, ou de se relever (ObjetsVue redessine leur paquet)
 # la signalisation de la spéciale (Rallye.signalisation) : rien n'y est posé, on voit les panneaux et les tentes
 const PANNEAU_LIBRE := 1.7        # autour d'un panneau (m, en plus de ce qu'on voit de l'objet)
 const TENTE_LIBRE := 3.0          # autour d'une tente
@@ -268,6 +274,19 @@ func voisins(px: float, py: float) -> PackedInt32Array:
 	return res
 
 
+## Une borne fauchée : elle tombe dans le sens où la voiture l'a poussée.
+func fauche(id: int, an: float) -> void:
+	if tombees.has(id): return
+	tombees[id] = an
+	aRedessiner.append(id)
+
+
+## Une nouvelle course : les bornes fauchées par la précédente se relèvent.
+func releve() -> void:
+	for id in tombees: aRedessiner.append(id)
+	tombees.clear()
+
+
 ## La voiture touche-t-elle un objet ? La voiture : trois disques le long de son axe, comme contre les
 ## protections (Piste.barrierHit). Rend [nx, ny, enfoncement, objet] (la normale, de l'objet vers la voiture)
 ## pour le plus enfoncé, ou rien.
@@ -281,6 +300,7 @@ func contact(cx: float, cy: float, cth: float, longueur: float, largeur: float) 
 	var best := PackedFloat64Array()
 	var pire := 0.0
 	for id in cand:
+		if tombees.has(id): continue
 		var portee := arm + rr + r[id] + absf(ax[id]) + absf(ay[id])
 		if absf(cx - x[id]) > portee or absf(cy - y[id]) > portee: continue
 		for d: float in [-arm, 0.0, arm]:

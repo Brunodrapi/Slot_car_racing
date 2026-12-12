@@ -9,6 +9,8 @@
 ##   GRIP_POINTE="0.6,2,0.5,0.3,0.25,12,0.42,2.5" … : d'autres réglages (Rallye.reglePointe)
 ##   GRIP_CIRCUIT : un autre circuit, ou la spéciale (croquis : un seul passage, du départ à l'arrivée)
 ##   GRIP_ABIME=0.55 : avec ces dégâts tout du long (la vitesse qu'ils coûtent)
+##   GRIP_ROUE=0:0.6 : la roue 0 (avant gauche ; 1 avant droite, 2 arrière gauche, 3 arrière droite) touchée
+##     à 60 % tout du long (Voiture.roue) ; avec GRIP_ABIME=0.0001, sans la vitesse que coûtent les dégâts
 ##   GRIP_VOITURE : une autre voiture ; GRIP_TRACE=1 : chaque décrochage, =2 : une ligne tous les GRIP_PAS pas
 extends SceneTree
 
@@ -68,7 +70,12 @@ func _init() -> void:
 	var enLairAvant := false
 	# GRIP_ABIME=0.55 : la voiture roule avec ces dégâts (0 : neuve, 1 : épave), du départ à l'arrivée
 	var abime := float(OS.get_environment("GRIP_ABIME")) if OS.get_environment("GRIP_ABIME") != "" else -1.0
+	var roueT: PackedStringArray = OS.get_environment("GRIP_ROUE").split(":") if OS.get_environment("GRIP_ROUE") != "" else PackedStringArray()
 	for k in 120 * 60 * 20:   # (20 minutes : les vraies spéciales font jusqu'à 17 km)
+		if roueT.size() == 2:
+			p.enfoncement.fill(0)
+			p.enfoncement[Voiture.ROUES_ZONES[int(roueT[0])][0]] = float(roueT[1]) * Voiture.ENFONCE_max
+			p.damage = float(roueT[1])
 		if abime >= 0: p.damage = abime
 		var gaz := 1.0 if pilote(p, vise) else 0.0
 		course.step(gaz)
