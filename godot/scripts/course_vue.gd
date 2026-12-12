@@ -23,7 +23,10 @@ var hud: Hud
 var pause: Pause
 var surcouche: Control = null   # les réglages ou « Comment jouer », ouverts depuis la pause, par-dessus la course
 var couche: CanvasLayer
-var spectateur: Spectateur       # le panneau et les vues du spectateur d'une table
+var spectateur: Spectateur       # le panneau et les vues du spectateur d'une table (SpectateurRallye au rallye)
+# le rallye en ligne : arrivé (ou abandonné), le pilote regarde ceux qui roulent encore (SpectateurRallye)
+var regarde := false
+var _arriveA := -1.0
 var prec: Array[PackedFloat64Array] = []
 
 # La caméra (js/render.js, updateCamera)
@@ -86,6 +89,14 @@ const RALLYES := ["rally", "rallyold"]
 func rallye() -> bool:
 	if enLigne != null: return enLigne.get("rallye") is Dictionary and not (enLigne.rallye as Dictionary).is_empty()
 	return String(App.reglages.get("mode", "")) in RALLYES
+
+
+## LE RALLYE EN LIGNE, CHACUN SEUL SUR SA ROUTE (Bruno : « il n'y aura jamais plusieurs voitures sur une
+## spéciale, chacun roulera en même temps mais de son côté, seul le partage des temps sera réalisé ») : on
+## ne dessine que la voiture qu'on suit — la sienne, ou celle qu'on regarde ; les autres n'ont ni dessin,
+## ni phares, ni poussière, ni débris, ni repère sur la carte.
+func seulSurLaRoute() -> bool:
+	return enLigne != null and rallye()
 
 
 func pointe() -> bool:
@@ -185,7 +196,7 @@ func _ready() -> void:
 	pause.jeu = self
 	pause.visible = false
 	couche.add_child(pause)
-	spectateur = Spectateur.new()
+	spectateur = SpectateurRallye.new() if seulSurLaRoute() else Spectateur.new()
 	spectateur.jeu = self
 	spectateur.visible = false
 	couche.add_child(spectateur)
@@ -236,9 +247,9 @@ func _depart() -> void:
 	if _nuit() or piste.tunnels.size():
 		nuit = Nuit.new(self, _nuit())
 		add_child(nuit)
-	# en ligne sans contact (le rallye à plusieurs : tout le monde part de la même ligne) : les voitures des
-	# autres se voient à travers, la sienne par-dessus
-	var traversees := enLigne != null and course.noContact and not course.spectator
+	# en ligne sans contact : les voitures des autres se voient à travers, la sienne par-dessus (le rallye,
+	# lui, ne les montre pas du tout : seulSurLaRoute)
+	var traversees := enLigne != null and course.noContact and not course.spectator and not seulSurLaRoute()
 	for car in course.cars:
 		var vue := VoitureVue.new(Catalogue.dessin(car.cls.id, car.livree))
 		vue.nuit = _nuit()
@@ -267,6 +278,8 @@ func _depart() -> void:
 	hud.nouvelleCourse(course)
 	if course.player.penaliteDepart > 0:
 		hud.annonce(Textes.t("rallyServiceDone", "+%.1f s" % course.player.penaliteDepart).to_upper(), Color("#ffb4a2"))
+	regarde = false
+	_arriveA = -1.0
 	spectateur.visible = course.spectator
 	if course.spectator: spectateur.commence(course)
 
@@ -291,7 +304,8 @@ func _courseEnLigne(_modele: Voiture.Modele, _cat: String, h: Hasard) -> Course:
 	var net: Net = Reseau.net
 	var c := CourseEnLigne.cree(piste, enLigne, voitureId, net, h)
 	# le spectateur en suivi ou en duel reçoit en détail les voitures autour de celle qu'il regarde
-	net.focus = func(): return spectateur.index if course != null and course.spectator and spectateur.vue in ["follow", "duel"] else null
+	# (le pilote arrivé qui regarde les autres aussi : la voiture qu'il suit, en détail)
+	net.focus = func(): return spectateur.index if course != null and (course.spectator or regarde) and spectateur.vue in ["follow", "duel"] else null
 	net.viewRadius = func(): return roundi(get_viewport().get_visible_rect().size.length() / maxf(.5, camZoom) / 2)
 	return c
 
@@ -404,6 +418,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if enPause: return
+	# arrivé, il regarde les autres : les flèches changent de voiture (Échap garde sa pause)
+	if regarde:
+		_spectateurTouches(e)
+		return
 	# au clavier on descend d'un cran de plus quand les stands sont ouverts (main.js, stepLine)
 	# le rallye n'a pas de levier : on reste sur la trajectoire idéale
 	if rallye() and (e.is_action_pressed("ligne_haut") or e.is_action_pressed("ligne_bas")): pass
@@ -450,6 +468,9 @@ func _spectateurTouches(e: InputEvent) -> void:
 	elif e.is_action_pressed("plein_ecran"): App.basculeAffichage()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_LEFT, KEY_RIGHT]:
 		spectateur.pas(1 if e.physical_keycode == KEY_RIGHT else -1)
+	# le rallye : Entrée passe du Réalisateur (AUTO) au choix, et retour
+	elif spectateur is SpectateurRallye and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		spectateur.vueSuivante()
 	elif e is InputEventJoypadButton and e.pressed:
 		match e.button_index:
 			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_DPAD_LEFT: spectateur.pas(-1)
@@ -657,9 +678,13 @@ func _planche() -> void:
 func _process(dt: float) -> void:
 	if course == null: return
 	var a := 0.0 if enPause else Engine.get_physics_interpolation_fraction()
-	if course.spectator:
+	_regardeLesAutres()
+	if course.spectator or regarde:
 		spectateur.maj(dt)
 		tourne = App.reglages.vue == "avance" and spectateur.vue == "follow"
+	# (le pilote qui regarde : sa pause, ses réglages passent par-dessus le panneau)
+	if regarde: spectateur.visible = not enPause and surcouche == null
+	var seul := seulSurLaRoute()
 	var pont := piste.crossings
 	var px := 0.0
 	var py := 0.0
@@ -699,6 +724,9 @@ func _process(dt: float) -> void:
 		# (celle d'un autre écran : son temps compte ici, depuis que le réseau l'a dite)
 		if c.abandon and c.netRemote and not enPause: c.abandonT += dt
 		if c.abandon: vues[i].voile(clampf(1 - (c.abandonT - 6) / 2, 0, 1))
+		# le rallye en ligne : seule la voiture suivie se dessine
+		if seul and c != suivie: vues[i].montre(false)
+		elif seul and not c.abandon: vues[i].montre(true)
 		vues[i].freine(c.braking and not c.herbe and (nuit == null or nuit.force <= 0))
 		poses.append([Vector2(x, y), th])
 		if c == suivie: px = x; py = y
@@ -710,7 +738,7 @@ func _process(dt: float) -> void:
 	if not enPause:
 		var ch: Dictionary = App.chronos
 		var t0 := Time.get_ticks_usec() if ch.has("actif") else 0
-		effets.ajoute(course, dt)
+		effets.ajoute(course, dt, suivie if seul else null)
 		var t1 := Time.get_ticks_usec() if t0 else 0
 		degatsVue.maj(course, vues, dt)
 		var t2 := Time.get_ticks_usec() if t0 else 0
@@ -749,11 +777,28 @@ func _process(dt: float) -> void:
 			finieDepuis = -100.0
 
 
-## La voiture que la caméra suit : la sienne, ou celle de tête pour un spectateur.
+## La voiture que la caméra suit : la sienne, ou celle que le spectateur (ou le pilote arrivé) regarde.
 func _suivie() -> Voiture:
-	if course.spectator:
+	if course.spectator or regarde:
 		return spectateur.suivie()
 	return course.player
+
+
+## LE RALLYE EN LIGNE : arrivé (trois secondes pour voir son temps) ou abandonné (cinq, pour l'épave), le
+## pilote regarde ceux qui roulent encore, d'une voiture à l'autre, jusqu'à la fin de la spéciale.
+func _regardeLesAutres() -> void:
+	if regarde or course.spectator or not seulSurLaRoute() or course.state == "finished": return
+	var p := course.player
+	if not (p.finished or p.abandon):
+		_arriveA = -1.0
+		return
+	if _arriveA < 0: _arriveA = course.time
+	if course.time - _arriveA < (5.0 if p.abandon else 3.0): return
+	if not course.cars.any(func(c): return c != p and not c.finished and not c.abandon): return
+	regarde = true
+	(spectateur as SpectateurRallye).commence(course, p)
+	spectateur.visible = true
+	camInit = false
 
 
 func _surLigne(s: float) -> Vector2:
@@ -774,7 +819,7 @@ func _camera(dt: float, px: float, py: float) -> void:
 		camera.rotation = 0.0
 		return
 	# l'abandon du joueur : la caméra va se poser sur l'épave, et ondule autour (render.js)
-	if not course.spectator and car.abandon and camInit:
+	if not course.spectator and not regarde and car.abandon and camInit:
 		_cameraEpave(dt, Vector2(px, py), car)
 		return
 	var ecran := get_viewport().get_visible_rect().size

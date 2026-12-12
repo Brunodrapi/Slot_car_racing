@@ -4,7 +4,8 @@
 ## (raccourcie ici), le classement — Léa au forfait ; l'assistance (partielle) ; RETOUR À LA TABLE : la
 ## spéciale suivante au programme ; le départ : la tôle gardée (moins ce qui est réparé) et le temps de
 ## l'assistance dans le chrono ; puis la dernière spéciale finie, le classement final, et la table rouverte
-## à un nouveau rallye.
+## à un nouveau rallye. Chacun seul sur sa route : la voiture de Léa (que le test fait rouler) ne se voit
+## pas ; arrivé, on la regarde (SpectateurRallye), on passe d'une voiture à l'autre.
 ##
 ##   xvfb-run -a godot --path godot --resolution 1280x720 res://tests/rallye_en_ligne.tscn -- <dossier>
 extends Node
@@ -23,6 +24,8 @@ class SalleCourse extends "res://tests/table_tel_photo.gd".SalleFausse:
 var dossier := "user://"
 var echecs := 0
 var pilote := false             # le pilote automatique au volant
+var lea: Voiture = null         # la voiture de Léa, que le test fait rouler (l'écran de Léa n'existe pas)
+var leaCourse: Course = null
 
 
 func _verifie(ok: bool, quoi: String) -> void:
@@ -45,7 +48,16 @@ func _attends(cond: Callable, max_ := 30.0) -> bool:
 	return cond.call()
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	# Léa roule : 22 m/s sur la ligne idéale, son état posé comme s'il venait de son écran
+	if lea != null and leaCourse != null and leaCourse.netDrive != null and leaCourse.state in ["racing", "finishing"]:
+		var T := leaCourse.track
+		if not lea.started:
+			lea.started = true; lea.lapStart = leaCourse.time
+		var s := minf(lea.s + 22.0 * dt, T.arrivee - 60.0)
+		lea.place(s, T.targetLat(s, 0), 22.0)
+		var i := leaCourse.cars.find(lea)
+		leaCourse.netDrive.states[i] = NetDrive.driveState(lea, i, leaCourse.netDrive.link.now(), 0.0)
 	if not pilote: return
 	var v = App.ecran
 	if not (v is Node2D) or not ("course" in v) or v.course == null: return
@@ -64,7 +76,12 @@ func _spéciale(nom: String, choc: bool) -> Course:
 	_verifie(c.track.ouverte and c.rallye and p.pointe and c.noContact and c.cars.size() == 2, nom + " : une spéciale, la pointe aimantée, sans contact, deux voitures (pas d'IA)")
 	_verifie(is_equal_approx(p.s, autre.s) and is_equal_approx(p.lat, 0.0) and is_equal_approx(autre.lat, 0.0), nom + " : tous les deux sur la ligne de départ")
 	await get_tree().create_timer(0.6).timeout
+	var jeu = App.ecran
+	var vMoi: VoitureVue = jeu.vues[c.cars.find(p)]
+	var vLea: VoitureVue = jeu.vues[c.cars.find(autre)]
+	_verifie(jeu.seulSurLaRoute() and vMoi.visible and not vLea.visible and not vLea.ombre.visible, nom + " : seul sur sa route — la voiture de Léa ne se voit pas")
 	await _photo(nom + "-depart")
+	lea = autre; leaCourse = c
 	pilote = true
 	await _attends(func(): return c.state == "racing" and p.started and p.s > c.track.depart + 30, 30.0)
 	var s := c.track.arrivee - 250.0
@@ -73,8 +90,32 @@ func _spéciale(nom: String, choc: bool) -> Course:
 	if choc: p._enfonce(cos(p.th), sin(p.th), 30.0)      # la face avant dans un tronc
 	_verifie(await _attends(func(): return p.finished, 40.0), nom + " : la ligne d'arrivée passée (%s)" % Style.temps(float(p.lapTimes[-1]) if p.lapTimes.size() else 0.0))
 	_verifie(c.state == "finishing" and c.finishDeadline - c.time > Course.RALLYE_GRACE - 5, nom + " : l'hôte attend les autres %d s" % int(Course.RALLYE_GRACE))
+	_verifie(not vLea.visible and lea.s > c.track.depart + 50, nom + " : Léa roule (%d m), toujours invisible" % roundi(lea.s - c.track.depart))
 	await get_tree().create_timer(1.0).timeout
 	await _photo(nom + "-arrivee")
+	# arrivé : il regarde ceux qui roulent encore
+	_verifie(await _attends(func(): return jeu.regarde, 8.0), nom + " : arrivé, il regarde les autres")
+	await get_tree().create_timer(0.3).timeout
+	var S: SpectateurRallye = jeu.spectateur
+	_verifie(S.visible and S.pilote == p and jeu._suivie() == autre and vLea.visible and not vMoi.visible, nom + " : la caméra sur Léa, sa voiture seule à l'écran, la mienne cachée")
+	var lignes: Array = S._texte.get("lignes", [])
+	_verifie(lignes.size() == 2 and lignes[0].moi and lignes[0].arrive and not lignes[1].arrive and lignes[1].f > 0.0 and lignes[1].f < 1.0,
+		nom + " : L'AVANCÉE — moi arrivé (%s), Léa à %d %%" % [lignes[0].get("temps", "?") if lignes.size() else "?", roundi(float(lignes[1].f) * 100) if lignes.size() > 1 else -1])
+	await _photo(nom + "-regarde")
+	S.pas(1)
+	await get_tree().create_timer(0.2).timeout
+	_verifie(jeu._suivie() == p and vMoi.visible and not vLea.visible and S.mode == "follow", nom + " : › passe à ma voiture (au choix)")
+	S.vueSuivante()
+	_verifie(S.mode == "auto", nom + " : AUTO revient")
+	await get_tree().create_timer(0.2).timeout
+	if nom == "es2":
+		# le panneau du spectateur de la table (pas de voiture à lui) : QUITTER au lieu de MENU
+		S.commence(c)
+		await get_tree().create_timer(0.4).timeout
+		_verifie(S.pilote == null and S.M.get("quitterTexte", "") == Textes.t("specLeave") and S._texte.get("lignes", []).all(func(l): return not l.moi),
+			nom + " : le spectateur de la table — QUITTER, aucune ligne à lui")
+		await _photo(nom + "-spectateur")
+	lea = null
 	c.finishDeadline = c.time + 0.5                       # (l'attente, raccourcie)
 	pilote = false
 	Input.action_release("gaz")
@@ -97,7 +138,7 @@ func _ready() -> void:
 	Reseau.net.fabriqueSalle = func(): return salle
 	var e: SalonRallye = App.ecran
 	await e._ouvre(true)
-	SalonRallye.regle({ format = "choix", speciales = ["suede-2", "pologne-3"], nuit = false, degats = true, assistance = true })
+	SalonRallye.regle({ format = "choix", speciales = ["suede-2", "pologne-3"], nuit = OS.get_environment("GRIP_NUIT") == "1", degats = true, assistance = true })
 	await get_tree().create_timer(0.3).timeout
 	_verifie(Reseau.net.canStart(), "la table est prête")
 	e._depart()

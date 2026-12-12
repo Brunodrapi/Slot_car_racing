@@ -136,6 +136,15 @@ func _pilotes() -> Array:
 	return net.members().filter(func(m): return not m.q.get("spectator", false)).slice(0, Net.NET_SEATS)
 
 
+## Ceux qui regardent sans piloter (SpectateurRallye) : ils ne prennent pas de place sur la grille.
+func _spectateurs() -> Array:
+	return net.members().filter(func(m): return m.q.get("spectator", false))
+
+
+func _regarde() -> bool:
+	return bool(net.mine.get("spectator", false))
+
+
 func _rallye() -> Dictionary:
 	var r = net.settings().get("rallye")
 	return r if r is Dictionary else {}
@@ -224,6 +233,16 @@ func _pret() -> void:
 	var v := not bool(net.mine.get("ready", false))
 	if v: _voitureNet()
 	net.setMine({ ready = v })
+
+
+## REGARDER (un invité) : il quitte la grille et suivra la spéciale d'une voiture à l'autre — même celle qui
+## roule déjà ; PILOTER l'y ramène, pas encore prêt.
+func _basculeRegarde() -> void:
+	if net.state != "lobby" or net.creator: return
+	var v := not _regarde()
+	if not v: _voitureNet()
+	net.setMine({ spectator = v, ready = false })
+	queue_redraw()
 
 
 func _depart() -> void:
@@ -440,7 +459,8 @@ func _cartePilotes(x: float, y: float, w: float) -> float:
 	var hEnt := 40.0 if tel else 46.0
 	var hl := 46.0 if tel else 54.0
 	var seul := m.size() < 2
-	var h := hEnt + m.size() * hl + (36.0 if seul else 0.0) + 8
+	var specs := _spectateurs()
+	var h := hEnt + m.size() * hl + (36.0 if seul else 0.0) + (30.0 if specs.size() else 0.0) + 8
 	var r := Rect2(x, y, w, h)
 	_carte(r)
 	var fE := 15 if tel else 19
@@ -473,9 +493,15 @@ func _cartePilotes(x: float, y: float, w: float) -> float:
 		var xp := x + w - 14 - wPret
 		Style.texte(self, txtPret, Vector2(xp, cy + fP * 0.36), fP, Style.VERT if pret else Paddock.PC_MUET)
 		if pret: Tel.coche(self, Vector2(x + w - 22, cy), Style.VERT, 6.0)
+	var yb := r.end.y
+	if specs.size():
+		var noms := ", ".join(specs.map(func(q): return String(q.name) + (" (" + Textes.t("youTag") + ")" if q.isMe else "")))
+		var t := Textes.t("rallySpectators", noms)
+		Style.texte(self, t, Vector2(x + 14, yb - 16), _ajuste(t, 13 if tel else 15, w - 28), Paddock.PC_MUET)
+		yb -= 30
 	if seul:
 		var t := Textes.t("rallyShareCode", net.code)
-		Style.texte(self, t, Vector2(x + 14, r.end.y - 16), _ajuste(t, 13 if tel else 15, w - 28), Paddock.PC_MUET)
+		Style.texte(self, t, Vector2(x + 14, yb - 16), _ajuste(t, 13 if tel else 15, w - 28), Paddock.PC_MUET)
 	return r.end.y
 
 
@@ -706,7 +732,20 @@ func _bas() -> void:
 		var ok := net.state == "lobby" and net.canStart()
 		_bouton(bouton, Textes.t("startRace"), Paddock.PC_ROUGE if ok else Color(Paddock.PC_ROUGE, 0.35))
 		if ok: fixes.append([bouton, _depart])
+	elif net.state == "lobby" and _regarde():
+		# le spectateur : PILOTER, pour reprendre une place sur la grille
+		_bouton(bouton, Textes.t("rallyDrive"), Paddock.PC_ROUGE)
+		fixes.append([bouton, _basculeRegarde])
 	elif net.state == "lobby":
+		# REGARDER à gauche de PRÊT (debout : les deux sur la même ligne)
+		var br := Rect2()
+		if tel:
+			br = Rect2(bouton.position, Vector2(bouton.size.x * 0.38 - 5, bouton.size.y))
+			bouton = Rect2(bouton.position.x + bouton.size.x * 0.38 + 5, bouton.position.y, bouton.size.x * 0.62 - 5, bouton.size.y)
+		else:
+			br = Rect2(bouton.position.x - 14 - 200, bouton.position.y, 200, bouton.size.y)
+		_bouton(br, Textes.t("rallyWatch"), Style.NUIT_PLEINE)
+		fixes.append([br, _basculeRegarde])
 		var pret := bool(net.mine.get("ready", false))
 		_bouton(bouton, Textes.t("ready"), Style.VERT if pret else Paddock.PC_ROUGE, Paddock.PC_CREME, pret)
 		fixes.append([bouton, _pret])
@@ -714,7 +753,7 @@ func _bas() -> void:
 	if tel:
 		Style.texte(self, statut, Vector2(14, r.position.y + 24), _ajuste(statut, f, W - 28, 10), Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_CENTER, W - 28)
 	else:
-		var place := bouton.position.x - 24 - 24
+		var place := bouton.position.x - 24 - 24 - (214.0 if not net.creator and net.state == "lobby" and not _regarde() else 0.0)
 		var l := _lignes(statut, f, place)
 		var y := r.get_center().y - (l.size() - 1) * (f + 5) * 0.5 + f * 0.36
 		for t in l:
@@ -732,6 +771,9 @@ func _statut() -> String:
 	var p := _programme()
 	var m := _pilotes()
 	if not net.creator:
+		if _regarde(): return Textes.t("rallyWatching")
+		# une spéciale court déjà sans lui : il peut la regarder, ou attendre la suivante
+		if int(t.get("go", 0)) != 0: return Textes.t("rallyRunning")
 		return Textes.t("rallyWaitHost") if bool(net.mine.get("ready", false)) else Textes.t("rallyGuestHint")
 	if net.canStart(): return Textes.t("rallyGo")
 	if m.size() < 2: return Textes.t("rallyShareCode", net.code)

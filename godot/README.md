@@ -988,10 +988,29 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     rallyes, on y touche une spéciale de n'importe quel rallye, ✕ la retire ; jusqu'à 12, dans l'ordre où on les
     ajoute) — ; puis JOUR / NUIT, DÉGÂTS, ASSISTANCE. L'hôte règle, les autres voient ; il retrouve sa dernière
     table (`App.reglages.tableRallye`). En bas : PRÊT pour les invités, DÉPART ! pour l'hôte quand tout le monde
-    l'est (au moins deux pilotes, tous avec cette version : `rallyeTable` sur le fil).
-  - *Une spéciale en ligne* : la formule « ghost » de la table (sans contact, les voitures des autres en
-    transparence), sans IA ; tout le monde part en même temps de la même ligne ; la pointe aimantée, la nuit
-    et les dégâts de la table. Le premier arrivé, l'hôte attend les autres 120 s (`Course.RALLYE_GRACE`, au
+    l'est (au moins deux pilotes, tous avec cette version : `rallyeTable` sur le fil). Un invité peut aussi
+    REGARDER (il sort de la grille, la carte des pilotes le range parmi les « Spectateurs ») et revenir avec
+    PILOTER ; si une spéciale court déjà sans lui, la barre du bas le lui dit : REGARDER la lui montre.
+  - *Une spéciale en ligne, chacun seul sur sa route* (Bruno : « il n'y aura jamais plusieurs voitures sur
+    une spéciale, chacun roulera en même temps mais de son côté, seul le partage des temps sera réalisé ») :
+    la formule « ghost » de la table (sans contact), sans IA ; tout le monde part en même temps de la même
+    ligne, mais chaque écran ne dessine que la voiture qu'il suit (`CourseVue.seulSurLaRoute`) — pas de
+    voiture des autres, ni leurs phares la nuit, ni leur poussière, leurs débris, leur fumée, ni de repère
+    sur la carte ou de classement en direct au tableau de bord ; seuls les temps passent. La pointe
+    aimantée, la nuit et les dégâts de la table.
+  - *Le direct* (`scripts/spectateur_rallye.gd`, Bruno : « en mode spectateur ça switch entre les
+    différentes voitures avec une vue de l'avancée globale de tout le monde sur la spéciale ») : le
+    spectateur de la table, et le pilote arrivé (trois secondes après sa ligne ; cinq après un abandon) qui
+    regarde ceux qui roulent encore. Une voiture à la fois à l'écran ; AUTO (le Réalisateur) passe à la
+    suivante toutes les 10 s et quitte de lui-même une voiture arrivée ; ‹ ›, les flèches (LB/RB), ou
+    toucher un nom pour choisir, Entrée (A) pour revenir à AUTO. Le panneau EN DIRECT : la voiture suivie
+    (son chrono, sa vitesse, ses kilomètres), la carte de la spéciale avec un repère par pilote (à
+    l'ordinateur), et L'AVANCÉE — une ligne par pilote, sa barre du départ à l'arrivée avec les
+    intermédiaires, son temps (jaune à l'arrivée, ABANDON en rouge), les arrivés d'abord, puis ceux qui
+    roulent, le plus avancé en tête ; « Fin dans … s » après le premier arrivé. Le pilote garde sa pause
+    (MENU), le spectateur QUITTER. La voiture regardée arrive en détail (`NetDrive`, « watch » : l'hôte la
+    traite comme la voisine de qui la regarde), et le temps d'assistance de chacun passe avec sa voiture
+    (`pen`), pour que son chrono en direct soit juste. Le premier arrivé, l'hôte attend les autres 120 s (`Course.RALLYE_GRACE`, au
     lieu des 30 s d'un circuit ; les dix dernières bipent) ; qui n'est pas arrivé (encore en route, ou
     abandon) prend le temps forfaitaire : celui du plus lent arrivé + 30 s (`RallyeTable.FORFAIT_PLUS`), il
     reste au rallye, marqué d'un * rouge au classement. Pas de records en ligne.
@@ -1008,9 +1027,12 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     GRIP_CSS=390` au téléphone) : le calcul (les spéciales d'un rallye, le forfait, le classement, la suite,
     la fin), l'entrée, la table de l'hôte, le rallye suivant, les spéciales au choix ajoutées par la liste des
     rallyes, la nuit sans dégâts, la table gardée, un rallye en cours (rien ne change, ARRÊTER), la table d'un
-    invité et PRÊT. `tests/rallye_en_ligne.tscn`, de bout en bout : deux spéciales courues en ligne (le
-    pilote automatique), la voiture cabossée, Léa au forfait, l'assistance partielle, la tôle et le temps
-    d'assistance retrouvés à la spéciale suivante, le classement final, la table rouverte.
+    invité, PRÊT, REGARDER / PILOTER, la spéciale en cours sans lui. `tests/rallye_en_ligne.tscn`, de bout en
+    bout (et `GRIP_NUIT=1` : de nuit) : deux spéciales courues en ligne (le pilote automatique ; Léa roule,
+    menée par le test), la voiture de Léa jamais dessinée, la voiture cabossée, arrivé : le direct sur Léa,
+    L'AVANCÉE, › vers sa propre voiture, AUTO, le panneau du spectateur (QUITTER) ; Léa au forfait,
+    l'assistance partielle, la tôle et le temps d'assistance retrouvés à la spéciale suivante, le classement
+    final, la table rouverte.
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
   (`window.GRIP_DECORS`) et un cache de service worker à son nom (« GRIP-essai-sw-cache-… »). Ce nom ne

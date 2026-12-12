@@ -38,9 +38,14 @@ func vide() -> void:
 	fumee.clear()
 
 
-func ajoute(course: Course, dt: float) -> void:
+## `seule` : le rallye en ligne, chacun seul sur sa route — seule la voiture qu'on suit soulève de la
+## poussière et marque la route.
+func ajoute(course: Course, dt: float, seule: Voiture = null) -> void:
 	var roule := course.state == "racing" or course.state == "finishing"
 	for car in course.cars:
+		if seule != null and car != seule:
+			_retombees[car] = car.atterrissages      # (pas de gerbe en retard quand on la suivra)
+			continue
 		var h := car.th
 		var c := car.cls
 		var cs := cos(h)

@@ -34,6 +34,7 @@ var controlReceived := -1
 var lastSend := -INF
 var lastControl := -INF
 var lastMeta := -INF
+var lastWatch := -INF       # le pilote arrivé du rallye qui regarde : la dernière fois qu'il a dit qui
 var lastIntent := ""
 var metaKey := ""
 var epoch = null
@@ -139,9 +140,10 @@ static func driveMeta(c: Voiture) -> Dictionary:
 	for i in c.lapTimes.size(): laps.append([c.lapTimes[i], c.lapOk[i] if i < c.lapOk.size() else true])
 	var enf := []
 	for e in c.enfoncement: enf.append(snappedf(e, 0.001))
+	# (pen : le rallye en ligne, l'assistance d'avant comptée dans son chrono — le spectateur la montre)
 	return { lap = c.lap, started = c.started, lapStart = c.lapStart, bestLap = c.bestLap if c.bestLap >= 0 else null,
 		laps = laps, fautes = c.fautes, repris = c.repris, finished = c.finished,
-		finishTime = c.finishTime if c.finishTime >= 0 else null, lapSale = c.lapSale, enf = enf, ab = c.abandon }
+		finishTime = c.finishTime if c.finishTime >= 0 else null, lapSale = c.lapSale, enf = enf, ab = c.abandon, pen = c.penaliteDepart }
 
 
 ## La tôle d'une voiture d'un autre écran : ses bosses, et son abandon (voir driveMeta).
@@ -226,6 +228,11 @@ func afterFrame(gaz: float, sel: float) -> void:
 			send({ kind = "watch", focus = net.focus.call() }, net.roster[0])
 		return
 	if not link.synchronized: return
+	# le pilote arrivé du rallye qui regarde les autres : la voiture qu'il suit lui vient en détail
+	var regarde = net.focus.call()
+	if regarde != null and t - lastWatch > 200:
+		lastWatch = t
+		send({ kind = "watch", focus = regarde }, net.roster[0])
 	var c := r.player
 	var intent := "%d:%d:%d:%s:%s" % [_rond(gaz * 10), 0, _rond(sel * 10), str(c.braking), str(c.engineStopped)]
 	var urgent := intent != lastIntent
@@ -273,7 +280,8 @@ func receive(p: Dictionary, pid: String) -> void:
 		return
 	if host and kind == "watch":
 		var m := net.members().filter(func(x): return x.pid == pid)
-		if not m.is_empty() and m[0].q.get("spectator", false):
+		# (le spectateur, ou le pilote arrivé d'un rallye qui regarde les autres)
+		if not m.is_empty():
 			var f = p.get("focus")
 			if f is int and f >= 0 and f < r.cars.size(): watchFocus[pid] = f
 			else: watchFocus.erase(pid)
@@ -344,6 +352,7 @@ func applyMeta(c: Voiture, m) -> void:
 	if m.has("finished"): c.finished = bool(m.finished)
 	if m.has("finishTime"): c.finishTime = float(m.finishTime) if m.finishTime != null else -1.0
 	if m.has("lapSale"): c.lapSale = bool(m.lapSale)
+	if not owns(c) and (m.get("pen") is float or m.get("pen") is int): c.penaliteDepart = clampf(float(m.pen), 0.0, 600.0)
 	if m.get("laps") is Array:
 		var t: Array[float] = []
 		var ok: Array[bool] = []
@@ -430,11 +439,11 @@ func isNear(i: int, pid: String) -> bool:
 	var c := r.cars[i]
 	var seat := (net.roster as Array).find(pid)
 	var focus: Voiture = null
-	if seat >= 0:
+	if watchFocus.has(pid):
+		focus = r.cars[watchFocus[pid]]
+	elif seat >= 0:
 		for k in r.cars:
 			if k.human == seat: focus = k
-	elif watchFocus.has(pid):
-		focus = r.cars[watchFocus[pid]]
 	if focus == null: return seat < 0      # les spectateurs en vue d'ensemble ont tout en détail
 	var d := absf(r.track.diff(focus.s, c.s))
 	var monde := Piste.hypot(c.x - focus.x, c.y - focus.y)

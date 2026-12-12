@@ -7,9 +7,10 @@
 ## (Net.table.championnat, comme le championnat d'une table de circuits : il passe sur le fil avec la table,
 ## survit au rechargement avec RepriseTable) : une manche par spéciale, et les temps de chacun.
 ##
-## Une spéciale en ligne : tout le monde part en même temps de la même ligne, les voitures des autres en
-## transparence et sans contact (la formule « ghost » de Net), chacun sa pointe aimantée. Le classement
-## est aux temps cumulés. Qui n'arrive pas (l'abandon, ou encore en route quand l'hôte clôt la spéciale,
+## Une spéciale en ligne : tout le monde part en même temps de la même ligne, sans contact (la formule
+## « ghost » de Net), chacun sa pointe aimantée — et chacun seul sur sa route : on ne voit que sa voiture
+## (CourseVue.seulSurLaRoute), seuls les temps se partagent. Arrivé, on regarde les autres
+## (SpectateurRallye), comme le spectateur de la table. Le classement est aux temps cumulés. Qui n'arrive pas (l'abandon, ou encore en route quand l'hôte clôt la spéciale,
 ## Course.RALLYE_GRACE après le premier arrivé) prend le temps forfaitaire : celui du plus lent arrivé, plus
 ## FORFAIT_PLUS — il reste au rallye, loin derrière.
 ##

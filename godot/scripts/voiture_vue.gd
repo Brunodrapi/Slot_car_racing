@@ -154,6 +154,13 @@ func voile(a: float) -> void:
 		ombreMaille.modulate.a = float(cotes.ombreAlpha) * a
 
 
+## Le rallye en ligne (chacun seul sur sa route) : la voiture et son ombre, montrées ou pas.
+func montre(oui: bool) -> void:
+	visible = oui
+	ombre.visible = oui and ombreMaille == null
+	if ombreMaille: ombreMaille.visible = oui
+
+
 ## Le déplacement d'un point du dessin sous la tôle froissée.
 func decale(q: Vector2) -> Vector2:
 	return tole.decale(q.x, q.y) if tole and tole.touche else Vector2.ZERO

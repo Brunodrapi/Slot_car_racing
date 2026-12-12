@@ -328,8 +328,9 @@ func _mmPoint(x: float, y: float, taille: float) -> Vector2:
 
 # ---------- le dessin ----------
 func _draw() -> void:
-	# le spectateur n'a pas de tableau de bord : son panneau le remplace (Spectateur)
-	if course == null or course.spectator: return
+	# le spectateur n'a pas de tableau de bord : son panneau le remplace (Spectateur) ; le pilote arrivé du
+	# rallye en ligne qui regarde les autres non plus (SpectateurRallye)
+	if course == null or course.spectator or jeu.regarde: return
 	var p := course.player
 	var W := size.x
 	var H := size.y
@@ -417,8 +418,9 @@ func _draw() -> void:
 	var mo := Vector2(P + 2, P + (46 if mobile else 56))
 	var mmBas := mo.y + taille
 	_leverFreinDessin(mmBas)
-	# Le classement autour du joueur
-	if not tt or (course.entrainement and course.state != "countdown"):
+	# Le classement autour du joueur (pas au rallye en ligne : chacun seul sur sa route, seuls les temps
+	# se partagent — on les voit en regardant les autres, une fois arrivé)
+	if (not tt or (course.entrainement and course.state != "countdown")) and not jeu.seulSurLaRoute():
 		var ordre := course.standings()
 		var i0 := ordre.find(p)
 		# Au téléphone : deux lignes (celui de devant et soi), à gauche sous la carte, toutes sombres
@@ -497,7 +499,7 @@ func _draw() -> void:
 			_losange(mo + _mmPoint(q.x, q.y, taille), 4.5, SAUT)
 	for c in course.cars:
 		var q := mo + _mmPoint(c.x, c.y, taille)
-		if c == p: continue
+		if c == p or jeu.seulSurLaRoute(): continue
 		# La nuit, la carte ne montre que les voitures qu'on voit (NightLighting.canSee).
 		if jeu.nuit and not jeu.nuit.voit(Vector2(c.x, c.y), Vector2(p.x, p.y)): continue
 		draw_circle(q, 6, Color("#fff8e6bf") if c.fantome else Color(Catalogue.donnees.livreries[c.livery].body))

@@ -177,6 +177,21 @@ func _ready() -> void:
 	e._pret()
 	_verifie(bool(Reseau.net.mine.ready), "PRÊT")
 	await _photo("57-invite-pret")
+	# REGARDER : il quitte la grille (pas prêt), la table le compte parmi les spectateurs ; PILOTER l'y ramène
+	e._basculeRegarde()
+	await get_tree().create_timer(0.3).timeout
+	_verifie(bool(Reseau.net.mine.get("spectator", false)) and not bool(Reseau.net.mine.ready) and e._pilotes().size() == 2 and e._spectateurs().size() == 1,
+		"REGARDER : spectateur, hors de la grille (2 pilotes, 1 spectateur)")
+	_verifie(e._statut() == Textes.t("rallyWatching"), "REGARDER : « tu regardes »")
+	await _photo("58-invite-regarde")
+	# une spéciale part sans lui pendant qu'il est pilote : on lui dit qu'il peut la regarder
+	e._basculeRegarde()
+	await get_tree().create_timer(0.3).timeout
+	_verifie(not bool(Reseau.net.mine.get("spectator", false)) and e._pilotes().size() == 3, "PILOTER : de retour sur la grille")
+	hote.q.t.go = 12345
+	await get_tree().create_timer(0.3).timeout
+	_verifie(e._statut() == Textes.t("rallyRunning"), "une spéciale en cours sans lui : REGARDER pour la suivre")
+	await _photo("59-invite-speciale-en-cours")
 	Reseau.net.leave()
 	print("fini" if echecs == 0 else "ÉCHECS : %d" % echecs)
 	get_tree().quit(0 if echecs == 0 else 1)

@@ -276,6 +276,12 @@ func maj(poses: Array) -> void:
 		var e: Dictionary = parVoiture[i]
 		var car: Voiture = e.car
 		if car.fantome: continue
+		# une voiture qu'on ne dessine pas (le rallye en ligne : chacun seul sur sa route) n'éclaire rien
+		var vue0: VoitureVue = e.vue
+		if not vue0.visible:
+			for l in e.phares + e.feux + e.lueurs: l.visible = false
+			if e.has("rampe"): e.rampe.visible = false
+			continue
 		var p: Vector2 = poses[i][0]
 		var h: float = poses[i][1]
 		var cs := cos(h)

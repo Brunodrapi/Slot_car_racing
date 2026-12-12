@@ -87,7 +87,8 @@ func _boxes(T: Piste) -> void:
 
 
 ## Chaque image : les chocs notés deviennent bosses, plis, débris et étincelles ; la tôle tremble
-## puis se fige ; les voitures très abîmées fument.
+## puis se fige ; les voitures très abîmées fument. Une voiture qu'on ne dessine pas (le rallye en ligne :
+## chacun seul sur sa route) se cabosse quand même, mais sans un débris, sans une étincelle, sans fumée.
 func maj(course: Course, vues: Array, dt: float) -> void:
 	var roule := course.state in ["racing", "finishing", "finished"]
 	for i in course.cars.size():
@@ -114,10 +115,11 @@ func maj(course: Course, vues: Array, dt: float) -> void:
 				if force > 0 and course.degatsVisu:
 					var couleur := vue.teinte(px, py, e.nx, e.ny)
 					vue.cabosse(px, py, e.nx, e.ny, force, e.epave, car.pitsDone)
-					if e.epave: _eclate(X, Y, vx, vy, ox, oy, 18, couleur, true)
+					if not vue.visible: pass
+					elif e.epave: _eclate(X, Y, vx, vy, ox, oy, 18, couleur, true)
 					elif force > DEBRIS: _eclate(X, Y, vx, vy, ox, oy, mini(8, 1 + roundi(force * 0.4)), couleur)
 				# contre des pneus, pas d'étincelles : du caoutchouc ne crache rien (ni le bois d'un arbre, d'un tronc)
-				if e.sorte != "tyres" and e.sorte != "bois" and gerbes < 24 and (e.v > ETINCELLES or e.frotte > FROTTE):
+				if vue.visible and e.sorte != "tyres" and e.sorte != "bois" and gerbes < 24 and (e.v > ETINCELLES or e.frotte > FROTTE):
 					var n: int = mini(12, roundi(1 + maxf(0, e.v - ETINCELLES) * 0.9 + maxf(0, e.frotte - FROTTE) * 0.08))
 					_gerbe(X, Y, vx, vy, ox, oy, n)
 					gerbes += n
@@ -129,7 +131,7 @@ func maj(course: Course, vues: Array, dt: float) -> void:
 		vue.tole.pas(dt)
 		vue.majTole()
 		# la fumée d'une voiture très abîmée sort de là où elle a pris les coups
-		if roule and not car.fantome and car.damage > FUMEE and not (car.abandon and car.abandonT > 7):
+		if roule and vue.visible and not car.fantome and car.damage > FUMEE and not (car.abandon and car.abandonT > 7):
 			var q := clampf((car.damage - FUMEE) / (1 - FUMEE), 0, 1)
 			var attendu := (4 + 16 * q) * minf(dt, 0.1)
 			var n := int(floorf(attendu)) + (1 if randf() < fmod(attendu, 1.0) else 0)
