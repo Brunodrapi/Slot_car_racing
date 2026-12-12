@@ -968,7 +968,10 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     rien à signaler (la Mini, traction, met 255 s en Corse 1 contre 207 pour la Delta S4).
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
-  (`window.GRIP_DECORS`) et un cache de service worker à son nom.
+  (`window.GRIP_DECORS`) et un cache de service worker à son nom (« GRIP-essai-sw-cache-… »). Ce nom ne
+  suit pas le nom du projet : Godot le tire de `config/name`, devenu « SLOTLESS RALLY », et le script
+  le ramène toujours à « GRIP-sw-cache- » (« GRIP-essai-… » pour un essai), pour que chaque version
+  remplace le cache de la précédente.
 
 ## Le téléphone reste debout
 
