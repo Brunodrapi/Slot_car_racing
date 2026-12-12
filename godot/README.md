@@ -643,12 +643,15 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
 ## GRIP Rallye (branche claude/grip-rally)
 
 Un contre-la-montre sur la terre (Bruno : « en contre-la-montre ; il faut que le terrain glisse pour
-faire du drift comme en rally ; sur une piste seulement pour le moment »). La carte RALLYE du menu
-mène au choix des spéciales (`scripts/ui/choix_speciale.gd`, plus bas) : la forêt du croquis de Bruno,
-Monte-Carlo, la neige (`Rallye.SPECIALES`) ; ANCIEN RALLYE roule toujours sur Stand de frites, la forêt des
-Ardennes (`Rallye.CIRCUIT`). Avec la voiture choisie ; pas de paddock (« Paddock » et « Quitter » ramènent
-au choix des spéciales, l'ancien rallye au menu), des records à part pour chaque spéciale
-(`recordsRallye`), pas de tableau mondial, et le moteur GDScript (la terre n'est que dans Course).
+faire du drift comme en rally ; sur une piste seulement pour le moment »), devenu SLOTLESS RALLY : l'accueil
+de Bruno propose RALLYE (un rallye complet contre l'IA, `scripts/rallye_complet.gd`), CONTRE-LA-MONTRE (une
+spéciale) et MULTIJOUEUR ; les deux premiers passent par le garage (onze voitures de rallye,
+`donnees/rallye-voitures.json`) puis le choix des rallyes et des spéciales (`scripts/ui/choix_speciale.gd`,
+plus bas) : les 17 vrais rallyes et les trois premières spéciales — la forêt du croquis de Bruno,
+Monte-Carlo, la neige (`Rallye.SPECIALES`). Pas de paddock (« Paddock » et « Quitter » ramènent au choix
+des spéciales), des records à part pour chaque spéciale, chaque voiture, le jour et la nuit
+(`recordsRallye`), pas de tableau mondial, et le moteur GDScript (la terre n'est que dans Course). L'ancien
+rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
 
 - **La physique de la terre** (`scripts/rallye.gd`, `Voiture.terre` ; la carte ANCIEN RALLYE) : moins d'adhérence, un pic de glissement plus
   tardif, l'arrière qui perd de sa tenue quand il patine, une adhérence qui chute moins au-delà du pic,
@@ -875,6 +878,94 @@ au choix des spéciales, l'ancien rallye au menu), des records à part pour chaq
   Mesuré (`tests/pointe.gd`, qui relève chaque saut) : de 16 à 47 m de vol, jusqu'à 1,5 m de haut, retombées
   à 4,5–5,5 m/s, aucun décrochage ; la forêt en 93,96 s (92,67 à plat), la neige 81,85 s (80,54),
   Monte-Carlo 101,21 s (100,67).
+- **Les vrais rallyes** (Bruno : « tu peux me refaire les rally avec les différentes spéciales. ça te donne
+  aussi l'ambiance visuel des spéciales », avec les cartes Google My Maps de fans qui posent chaque spéciale
+  sur ses vraies routes) : 17 rallyes, 87 spéciales, 741 km de route. Les noms sont les nôtres,
+  ceux des lieux (MONTE-CARLO, KENYA, EUROPE CENTRALE… ; LA BOLLÈNE-VÉSUBIE - COL DE TURINI), sans marque ni logo.
+  - *La route* (`outils/rallyes.py`) : chaque rallye a sa fiche (`outils/rallyes/<rallye>.json` : son nom en
+    français et en anglais, son pays, sa phrase, son décor, sa surface, la largeur de la route, les sauts au
+    kilomètre, le verglas…). `rallyes.py route <rallye> [n…]` lit la carte (KML), demande à OpenStreetMap les
+    routes autour du trait (Overpass, trois serveurs essayés tour à tour), puis suit le trait de route en route
+    (le plus court chemin, une route coûtant d'autant plus qu'elle s'écarte du trait). Là où OpenStreetMap n'a
+    pas la route (les pistes des ranchs du Kenya, des chemins du Portugal, de Sardaigne, de Suède, presque tout le
+    Chili), elle suit le trait de la carte, lissé ; un raccourci qui coupe une boucle du trait coûte 60 fois plus,
+    et au moins trois fois la longueur de trait qu'il saute : les boucles de lacets (la Corse, la Croatie), dont
+    les deux bras passent à 20 m l'un de l'autre, sont suivies jusqu'au bout. Seul un aller-retour dessiné deux
+    fois sur la même route (ses deux brins à moins de 30 m) est coupé, et une boucle qu'OpenStreetMap n'a pas
+    reste coupée (la fin de deux spéciales d'Europe centrale). L'altitude vient d'OpenTopoData (EU-DEM en
+    Europe, SRTM, ASTER ailleurs ; une demande par seconde, gardées en cache), la surface des tags
+    d'OpenStreetMap. La route est écrite dans
+    `outils/rallyes/routes/<rallye>-<n>.json`, avec sa source ; « ← À VÉRIFIER » quand elle s'écarte du trait.
+  - *La spéciale* (`outils/speciale.py <rallye>-<n>`) : la route au mètre, ses virages bornés (5 m de rayon au
+    plus serré, un angle de carrefour adouci de près sans toucher au reste ; un demi-tour en V à un carrefour,
+    où deux branches se rejoignent en pointe, est pris plus tôt sur une courbe de 6,5 m — « demi-tour en V à
+    … m », le Mexique 2), la largeur de la fiche, le départ
+    après 90 m de ligne droite, deux ou trois intermédiaires, les sauts sur les bosses, le verglas en haut des
+    cols (Monte-Carlo : au-dessus de 1 150 m, de plus en plus glissant en montant), la forêt et ses clairières ;
+    330 m de route après l'arrivée (480 sur la neige et le verglas) : une vraie spéciale peut finir dans une
+    ligne droite à 250 km/h, et le Kenya tapait le tronc du bout. Écrite dans un format compact
+    (`<id>.json` et `<id>.binz` : un point tous les 4 m, en float32 compressé, que `Piste._chargeCompact`
+    rééchantillonne) : 7,4 Mo pour les 87 spéciales.
+  - *Les sauts sur les vraies routes* : une bosse ne devient tremplin que si l'on retombe sur sa ligne. La
+    vitesse qu'on y aura est estimée le long de la trajectoire (22 m/s² en travers, 6 pour accélérer, 12 pour
+    freiner, 275 km/h au plus ; à 10 % près de celles du pilote automatique), le vol calculé (la lèvre, la
+    pente, la gravité ; 0,8 fois le calcul, comme mesuré) : pas plus de 100 m, et sur toute sa longueur les
+    trois lignes ne s'écartent pas de plus de 1,5 m de leur direction au décollage. Sinon, on retombait
+    dans un virage, de travers. Le pilote automatique lit « saut, puis droite 3 » : en l'air on ne freine
+    pas, il lève le pied avant la bosse pour le virage d'après.
+  - *L'écran des rallyes* (`scripts/ui/choix_speciale.gd`, d'après `donnees/rallyes.json` que fait
+    `rallyes.py index`) : d'abord les rallyes — la carte de leurs spéciales (à leur vraie place, ou chacune dans
+    sa case quand elles sont loin les unes des autres), le pays, le nombre de spéciales et de kilomètres, la
+    phrase du rallye, sa surface, tes temps ; puis les spéciales du rallye — ES 1, ES 2…, le tracé coloré par
+    surface avec les intermédiaires et les sauts, la longueur, les surfaces, le sommet, les sauts, ton record.
+    Au doigt, on fait défiler et on touche ; au clavier et à la manette, les flèches ; « Retour » remonte aux
+    rallyes. En fin de spéciale, « Paddock » ramène aux spéciales du même rallye. Les trois spéciales d'avant
+    (le croquis, l'ancienne Monte-Carlo, la neige) sont gardées dans « LES PREMIÈRES SPÉCIALES ».
+  - *L'ambiance de chaque pays* (`ForetVue.DECORS`, `TerreVue.TERRES`, `ObjetsRallye.BORDS`) : le sol, la
+    forêt, la couleur de la terre, la poussière et les traces, ce qui borde la route —
+    Monte-Carlo, la montagne en hiver (les bornes, les murets) ; la Suède, la neige ; la Norvège, la Finlande,
+    la Lettonie, la Pologne, les pins, les épicéas, les bouleaux, une terre grise ou un sable clair ; le Kenya,
+    la latérite rouge, la savane d'herbe sèche, les acacias à cime plate, les buissons ; le Portugal, les
+    eucalyptus bleutés ; la Sardaigne et la Corse, le maquis serré, le granit, les murets ; la Grèce, la terre
+    blanche, les oliviers argentés, le calcaire ; le Mexique, l'ocre, les cactus cierges, les raquettes, les
+    agaves ; le Chili, les plantations de pins sur la terre brune ; l'Europe centrale et la Croatie, les prés et
+    les chênes ; le Japon, la forêt serrée de cèdres ; Sumatra, la jungle, les palmiers, la latérite. Là où il
+    n'y a pas de forêt (la savane, le maquis, la Grèce, le Mexique, la Corse), des touffes semées sur le sol, et
+    les objets s'écartent plus loin de la route. Les buissons sont mous (on s'y appuie comme sur une congère).
+  - *Les flèches et les notes* (Bruno : « tu reverras les flèches parce que là c'est vraiment pas génial au
+    niveau de leur pertinence par rapport aux virages ») : `Rallye.virages`, qui fait les notes du haut et les
+    flèches peintes, lisait la courbure de la trajectoire point par point et fondait deux morceaux à moins de
+    25 m, quel que soit leur côté. Sur une vraie route, chaque coude du tracé devenait un virage (des flèches
+    pour 1 à 5°), et des lacets enchaînés n'en faisaient qu'un (la Corse 1 : 382 m gauche-droite-gauche
+    annoncés « épingle gauche » ; le croquis : une épingle droite de 223° puis une gauche de 147°, une seule
+    flèche « droite 1 »). Désormais la courbure est lue en moyenne sur ±8 m, un virage ne change jamais de
+    côté, et un virage de moins de 15° n'est pas annoncé. La Corse 1 passe de 46 à 23 notes, le Japon 1 de
+    56 à 110 (ses lacets, un par un). `tests/virages_dump.gd` (GRIP_CIRCUIT) sort les virages et la route
+    en JSON pour les regarder.
+  - *La nuit* (Bruno : « tu me mettras aussi les versions de nuit ! ») : sous le titre de l'écran des rallyes,
+    JOUR / NUIT (ou la touche N, Y à la manette). Toutes les spéciales et le rallye complet se courent de
+    nuit (`nuitRallye`, à part du jour / nuit des circuits) : la nuit du jeu (90 % d'obscurité, les phares,
+    les feux), et une rampe de phares longue portée sur le capot (`Nuit.RAMPE` : 85 m sur 24 de large), sans
+    laquelle les phares des circuits (36 m) n'éclairaient qu'à trois quarts de seconde à 170 km/h. La nuit a
+    ses records (`…/pointe/nuit`), le bandeau passe en bleu nuit et les tracés s'assombrissent.
+  - *Le garage et le classement* (Bruno : « tu m'amélioreras les menus comme avant ») : les deux écrans de
+    SLOTLESS RALLY (`scripts/ui/garage_rallye.gd`) dessinés comme le choix des rallyes. Le garage : la voiture
+    choisie en grand (son dessin, son nom, sa transmission — propulsion, traction, ou 4 roues motrices et la
+    part à l'avant —, son empattement, quatre barres qui la placent parmi les voitures de rallye : vitesse,
+    accélération, freinage, adhérence), puis toutes les voitures en cartes ; toucher une carte la choisit, la
+    retoucher ou le bouton rouge mène aux rallyes. Le classement d'un rallye complet : après quelle spéciale
+    (et de nuit), le tableau — la place, la voiture, le pilote (toi en rouge), le temps de la spéciale, le
+    total, l'écart —, à l'arrivée le vainqueur et sa voiture, puis SPÉCIALE SUIVANTE (et son nom) ou MENU
+    PRINCIPAL. Au téléphone, une colonne qui défile, le bouton en bas. `tests/menus_rallye_photo.tscn`
+    photographie le titre, l'accueil, le garage, les rallyes, les spéciales (de jour, de nuit) et le
+    classement.
+  - *Les crédits* : OpenStreetMap (ODbL) et OpenTopoData (EU-DEM, SRTM, ASTER) dans Réglages → CRÉDITS.
+  - Mesuré (`GRIP_CIRCUIT=<rallye>-<n> GRIP_DEGATS=0 tests/pointe.gd`, le pilote prudent à 1,2) : les 87
+    spéciales et les trois premières de bout en bout, sans herbe, sans choc, sans commissaire ; un seul
+    décrochage, dans une épingle de 5,7 m de rayon à 19 km/h (Sumatra 4), sans quitter la route. Avec les
+    voitures de rallye (GRIP_VOITURE) : la Delta S4 en Corse 1, Finlande 1, Mexique 2, Suède 1 et sur le
+    croquis, la Mini en Corse 1, Finlande 1 et au Kenya 1, la Subaru à Monte-Carlo 1, la F40 en Grèce 2 —
+    rien à signaler (la Mini, traction, met 255 s en Corse 1 contre 207 pour la Delta S4).
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
   (`window.GRIP_DECORS`) et un cache de service worker à son nom.
