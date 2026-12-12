@@ -1,95 +1,528 @@
+## SLOTLESS RALLY : LE GARAGE, PUIS LE CLASSEMENT DU RALLYE COMPLET (Bruno : « tu m'amélioreras les menus
+## comme avant »). Les deux écrans de Bruno, dessinés comme le choix des rallyes (ChoixSpeciale) : la barre
+## du titre et son retour, le papier crème, les cartes au cadre rouge, à l'échelle d'un téléphone de 390
+## points debout ou d'un écran de 720 de haut.
+## LE GARAGE (App.aller("garageRallye")) : la voiture choisie en grand — son dessin, son nom, sa transmission,
+## son empattement, et quatre barres (vitesse, accélération, freinage, adhérence) qui la comparent aux autres
+## voitures de rallye —, puis toutes les voitures en cartes. Toucher une carte la choisit ; la retoucher, ou le
+## bouton rouge (Entrée), mène aux rallyes (rallye complet) ou aux spéciales (contre-la-montre).
+## LE CLASSEMENT (App.aller("classementRallye"), après chaque spéciale d'un rallye complet,
+## App.epreuveRallye) : le rallye, après quelle spéciale ; à l'arrivée, le vainqueur et sa voiture ; puis
+## le tableau — la place, le pilote (toi en rouge), sa voiture, son temps de la dernière spéciale, son total,
+## l'écart au premier. SPÉCIALE SUIVANTE (Entrée), MENU PRINCIPAL (Échap).
 extends Control
 
-var colonne := VBoxContainer.new()
-var grille := GridContainer.new()
+const NUIT_FOND := Color("#1a2238")
+
+var classement := false
+var k := 1.0
+var W := 390.0
+var H := 720.0
+var hb := 64.0
+var tel := false
+var retour := Rect2()
+var defile := 0.0
+var defileMax := 0.0
+var _doigt := {}
+var _elan := 0.0
+# le garage
+var voitures: Array = []
+var choix := 0
+var cartes: Array[Rect2] = []
+var bouton := Rect2()            # CHOISIR LE RALLYE / LA SPÉCIALE
+var _voirChoix := false          # au clavier : la page défile jusqu'à la carte choisie
+var _bornes := {}                # pour chaque mesure : [le plus petit, le plus grand] des voitures de rallye
+# le classement
+var boutons: Array = []          # [Rect2, Callable]
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var fond := ColorRect.new()
-	fond.color = Color("#192721") if App.ecranNom == "classementRallye" else Paddock.PC_FEUILLE
-	add_child(fond)
-	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var scroll := ScrollContainer.new()
-	add_child(scroll)
-	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var centre := CenterContainer.new()
-	centre.size_flags_horizontal = SIZE_EXPAND_FILL
-	centre.size_flags_vertical = SIZE_EXPAND_FILL
-	scroll.add_child(centre)
-	centre.add_child(colonne)
-	colonne.add_theme_constant_override("separation", 10)
-	if App.ecranNom == "classementRallye": _classement()
+	focus_mode = Control.FOCUS_ALL
+	set_process(false)
+	classement = App.ecranNom == "classementRallye" and App.epreuveRallye != null
+	if not classement:
+		voitures = Catalogue.voituresDe("rally")
+		var id := Catalogue.rallyeChoisi(App.reglages)
+		for i in voitures.size():
+			if voitures[i].id == id: choix = i
+		for m in ["vmax", "accel", "brake", "grip"]:
+			var vals := voitures.map(func(v): return float(v.get(m, 0.0)))
+			_bornes[m] = [vals.min(), vals.max()]
+	resized.connect(queue_redraw)
+	grab_focus.call_deferred()
+
+
+# ---------- le dessin ----------
+func _draw() -> void:
+	tel = Tel.actif()
+	k = size.x / 390.0 if tel else clampf(size.y / 720.0, 0.75, 2.0)
+	W = size.x / k
+	H = size.y / k
+	hb = 64.0 if tel else 65.0
+	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
+	draw_rect(Rect2(0, 0, W, H), Paddock.PC_FEUILLE)
+	if classement: _classement()
+	else: _garage()
+	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
+	var titre: String = Rallye.nomRallye(App.epreuveRallye.rallye) if classement else Textes.t("garageTitle")
+	if tel: BarreTitre.tel(self, Rect2(0, 0, W, hb), titre)
+	else: BarreTitre.pc(self, Rect2(0, 0, W, hb), titre)
+	retour = Rect2(0, 0, 73 if tel else 119, hb)
+	if tel:
+		BarreTitre.fleche(self, Vector2(21.5, 33), Vector2(12.5, 33), BarreTitre.TEXTE, 1.4, 3.5)
+		Style.texte(self, Textes.t("backWord").to_upper(), Vector2(24, 37.3), 14, BarreTitre.TEXTE)
 	else:
-		scroll.follow_focus = true
-		_garage()
+		BarreTitre.fleche(self, Vector2(36, 34), Vector2(20, 34), BarreTitre.TEXTE, 2.0, 5.0)
+		Style.texte(self, Textes.t("backWord").to_upper(), Vector2(40, 42), 22, BarreTitre.TEXTE)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
-func _txt(fr: String, en: String) -> String:
-	return en if Textes.langue() == "en" else fr
 
-func _label(t: String, taille: int) -> void:
-	var l := Label.new()
-	l.text = t
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_override("font", Style.racing())
-	l.add_theme_font_size_override("font_size", taille)
-	colonne.add_child(l)
+func _carte(r: Rect2, selection := false) -> void:
+	draw_rect(r, Paddock.PC_CREME)
+	draw_rect(r, Paddock.PC_ROUGE if selection else Paddock.PC_BORD, false, 3 if selection else 2)
+	if selection: draw_rect(Rect2(r.position.x + 2, r.end.y - 6, r.size.x - 4, 4), Paddock.PC_ROUGE)
 
-func _bouton(t: String, action: Callable) -> Button:
-	var b := Button.new()
-	b.text = t
-	b.custom_minimum_size.y = 44
-	b.pressed.connect(action)
-	colonne.add_child(b)
-	return b
 
+## Un bouton plein : rouge (le principal) ou sombre, son texte centré, une flèche au bout du principal.
+func _bouton(r: Rect2, txt: String, principal: bool) -> void:
+	Style.biseau(self, r, Paddock.PC_ROUGE if principal else Style.NUIT_PLEINE)
+	var f := 18 if tel else 22
+	while f > 11 and Style.largeur(txt, f) > r.size.x - (54 if principal else 24): f -= 1
+	var lw := Style.largeur(txt, f)
+	var x := r.get_center().x - (lw + (26 if principal else 0)) / 2
+	Style.texte(self, txt, Vector2(x, r.get_center().y + f * 0.36), f, Paddock.PC_CREME)
+	if principal:
+		var y := r.get_center().y
+		BarreTitre.fleche(self, Vector2(x + lw + 10, y), Vector2(x + lw + 26, y), Paddock.PC_CREME, 2.0, 5.0)
+
+
+## Le dessin d'une voiture de rallye (images/vignettes : trois quarts avant), posé sur son ombre, au mieux
+## dans `r`.
+func _dessin(id: String, r: Rect2, ombre := true) -> void:
+	var tex := Style.tex("res://images/vignettes/%s-0.png" % id)
+	if tex == null: return
+	var e := minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())
+	var t := Vector2(tex.get_width(), tex.get_height()) * e
+	var o := r.position + (r.size - t) / 2
+	if ombre:
+		var c := Vector2(o.x + t.x / 2, o.y + t.y * 0.86)
+		var pts := PackedVector2Array()
+		for j in 24:
+			var a := j * TAU / 24
+			pts.append(c + Vector2(cos(a) * t.x * 0.44, sin(a) * t.y * 0.08))
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.13))
+	draw_texture_rect(tex, Rect2(o, t), false)
+
+
+# ---------- le garage ----------
 func _garage() -> void:
-	var titre := Tel.titre(_txt("CHOIX DE LA VOITURE", "CHOOSE YOUR CAR"), 30, Paddock.PC_ENCRE)
-	colonne.add_child(titre)
-	colonne.add_child(grille)
-	grille.add_theme_constant_override("h_separation", 6)
-	grille.add_theme_constant_override("v_separation", 6)
-	for v in Catalogue.voituresDe("rally"):
-		var carte := Bouton.new(v.nom, Paddock.PC_CREME, Paddock.PC_ENCRE, 15)
-		carte.custom_minimum_size = Vector2(165, 90)
-		carte.centre = true
-		carte.ligne = 74
-		carte.coupe = 0
-		carte.set_meta("voiture", v)
-		var sel: bool = v.id == Catalogue.rallyeChoisi(App.reglages)
-		carte.set_meta("sel", sel)
-		carte.dessinPlus = Paddock._carteVoiturePC.bind(carte, false)
-		carte.pressed.connect(_choisit.bind(v.id))
-		grille.add_child(carte)
-		if sel: carte.grab_focus.call_deferred()
-	var retour := Bouton.new(Textes.t("backWord"), Style.NUIT_PLEINE, Style.CREME)
-	retour.custom_minimum_size.y = 44
-	retour.pressed.connect(func(): App.aller("accueil"))
-	colonne.add_child(retour)
-	resized.connect(_colonnes)
-	_colonnes()
+	var v: Dictionary = voitures[choix]
+	var marge := 14.0 if tel else 24.0
+	cartes.clear()
+	if tel:
+		# debout : la voiture choisie, puis les cartes sur deux colonnes (la page défile) ; le bouton reste en bas
+		var hBas := 84.0
+		var fiche := Rect2(marge, hb + marge, W - 2 * marge, 386)
+		var cols := 2
+		var ecart := 10.0
+		var wc := (W - 2 * marge - ecart) / cols
+		var hc := 112.0
+		for i in voitures.size():
+			cartes.append(Rect2(marge + (i % cols) * (wc + ecart), fiche.end.y + 14 + (i / cols) * (hc + ecart), wc, hc))
+		defileMax = maxf(0.0, cartes[-1].end.y + marge - (H - hBas))
+		_montreChoix(hBas)
+		defile = clampf(defile, 0.0, defileMax)
+		_fiche(v, Rect2(fiche.position - Vector2(0, defile), fiche.size))
+		for i in voitures.size():
+			var r := Rect2(cartes[i].position - Vector2(0, defile), cartes[i].size)
+			if r.end.y < hb or r.position.y > H - hBas: continue
+			_carteVoiture(i, r)
+		# le bas : le bouton
+		draw_rect(Rect2(0, H - hBas, W, hBas), Paddock.PC_FEUILLE)
+		draw_line(Vector2(0, H - hBas), Vector2(W, H - hBas), Paddock.PC_BORD, 2)
+		bouton = Rect2(marge, H - hBas + 14, W - 2 * marge, 54)
+		_bouton(bouton, Textes.t("garageToRally" if App.rallyeEntier else "garageToStage"), true)
+		if defileMax > 0:
+			var hv := H - hb - hBas
+			var hp := maxf(30.0, hv * hv / (hv + defileMax))
+			draw_rect(Rect2(W - 5, hb + (hv - hp) * defile / defileMax, 3, hp), Color(Paddock.PC_ENCRE, 0.25))
+		return
+	# à l'ordinateur : la fiche à gauche (son bouton dessous), les cartes à droite
+	defile = 0.0
+	defileMax = 0.0
+	var haut := hb + marge
+	var lw := clampf(W * 0.42, 380.0, 620.0)
+	var fiche := Rect2(marge, haut, lw, H - haut - marge - 70)
+	_fiche(v, fiche)
+	bouton = Rect2(marge, fiche.end.y + 12, lw, 58)
+	_bouton(bouton, Textes.t("garageToRally" if App.rallyeEntier else "garageToStage"), true)
+	var x0 := fiche.end.x + 18
+	var place := W - marge - x0
+	var cols := clampi(int(place / 190.0), 2, 4)
+	var lignes := ceili(voitures.size() / float(cols))
+	var ecart := 10.0
+	var wc := (place - (cols - 1) * ecart) / cols
+	var hc := (H - haut - marge - (lignes - 1) * ecart) / lignes
+	for i in voitures.size():
+		var r := Rect2(x0 + (i % cols) * (wc + ecart), haut + (i / cols) * (hc + ecart), wc, hc)
+		cartes.append(r)
+		_carteVoiture(i, r)
 
-func _colonnes() -> void:
-	grille.columns = clampi(int((size.x - 24) / 171), 1, 4)
 
-func _choisit(id: String) -> void:
-	App.reglages.voitureRallye = id
+## La page défile juste assez pour montrer la carte choisie (au téléphone), une fois après un changement.
+func _montreChoix(hBas: float) -> void:
+	if not _voirChoix or choix >= cartes.size(): return
+	_voirChoix = false
+	var r := cartes[choix]
+	if r.position.y - 10 < defile + hb: defile = r.position.y - 10 - hb
+	elif r.end.y + 10 > defile + H - hBas: defile = r.end.y + 10 - (H - hBas)
+
+
+## La fiche de la voiture choisie : son dessin, son nom, sa transmission et son empattement, ses barres.
+func _fiche(v: Dictionary, r: Rect2) -> void:
+	_carte(r)
+	var m := 14.0 if tel else 20.0
+	var hImg := clampf(r.size.y * 0.44, 130.0, 300.0) if not tel else 150.0
+	# le sol du studio : une bande plus claire sous la voiture
+	var studio := Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, hImg)
+	draw_rect(studio, Color("#f3e2bd"))
+	draw_line(Vector2(studio.position.x, studio.end.y), Vector2(studio.end.x, studio.end.y), Paddock.PC_BORD, 1.5)
+	_dessin(String(v.id), Rect2(studio.position + Vector2(m, 6), studio.size - Vector2(2 * m, 10)))
+	var x := r.position.x + m
+	var place := r.size.x - 2 * m
+	var y := studio.end.y + 8
+	var fN := 24 if tel else 34
+	var nom := String(v.nom).to_upper()
+	while fN > 14 and Style.largeur(nom, fN) > place: fN -= 1
+	y += fN + 4
+	Style.texte(self, nom, Vector2(x, y), fN, Paddock.PC_ENCRE)
+	# la transmission, l'empattement
+	var av := float(v.get("frontDrive", 0.0))
+	var trans := Textes.t("carRwd") if av <= 0.0 else (Textes.t("carFwd") if av >= 1.0 else Textes.t("car4wd", roundi(av * 100)))
+	var pastilles := [[trans, Paddock.PC_ENCRE, Paddock.PC_CREME]]
+	if v.has("wheelbase"): pastilles.append([Textes.t("carWheelbase", ("%.2f" % float(v.wheelbase)).replace(".", "," if Textes.langue() != "en" else ".")), Color(0, 0, 0, 0.12), Paddock.PC_ENCRE])
+	var hp := 22.0 if tel else 26.0
+	var fP := 12 if tel else 15
+	var xp := x
+	y += 10
+	for t in pastilles:
+		var wp := Style.largeur(t[0], fP) + 16
+		if xp + wp > x + place and xp > x:
+			xp = x; y += hp + 6
+		Style.biseau(self, Rect2(xp, y, wp, hp), t[1])
+		Style.texte(self, t[0], Vector2(xp + 8, y + hp * 0.5 + fP * 0.36), fP, t[2])
+		xp += wp + 6
+	y += hp + (12 if tel else 18)
+	# les barres : où elle se place parmi les voitures de rallye (un quart de barre pour la dernière)
+	var mesures := [["statSpeed", "vmax"], ["statAccel", "accel"], ["statBrake", "brake"], ["statGrip", "grip"]]
+	var fB := 13 if tel else 16
+	var hB := 8.0 if tel else 10.0
+	var pas := minf((r.end.y - m - y) / mesures.size(), 34.0 if tel else 46.0)
+	var lLab := 0.0
+	for me in mesures: lLab = maxf(lLab, Style.largeur(Textes.t(me[0]), fB))
+	for me in mesures:
+		var b: Array = _bornes[me[1]]
+		var val := float(v.get(me[1], 0.0))
+		var f := 0.25 + 0.75 * (val - float(b[0])) / maxf(1e-6, float(b[1]) - float(b[0]))
+		Style.texte(self, Textes.t(me[0]), Vector2(x, y + pas * 0.5 + fB * 0.36), fB, Paddock.PC_MUET)
+		var bx := x + lLab + 14
+		var barre := Rect2(bx, y + pas * 0.5 - hB / 2, x + place - bx, hB)
+		draw_rect(barre, Color(0, 0, 0, 0.1))
+		draw_rect(Rect2(barre.position, Vector2(barre.size.x * f, hB)), Paddock.PC_ROUGE)
+		# les crans, comme une jauge
+		for c in range(1, 10): draw_line(Vector2(bx + barre.size.x * c / 10.0, barre.position.y), Vector2(bx + barre.size.x * c / 10.0, barre.end.y), Paddock.PC_CREME, 1.5)
+		y += pas
+
+
+func _carteVoiture(i: int, r: Rect2) -> void:
+	var v: Dictionary = voitures[i]
+	_carte(r, i == choix)
+	var fN := 12 if tel else 14
+	var nom := String(v.nom)
+	var lignes := _lignes(nom, fN, r.size.x - 16)
+	var hTxt := lignes.size() * (fN + 3) + 8
+	_dessin(String(v.id), Rect2(r.position.x + 8, r.position.y + 6, r.size.x - 16, r.size.y - hTxt - 14), false)
+	var y := r.end.y - 10 - hTxt + fN + 4
+	for l in lignes.slice(0, 2):
+		Style.texte(self, l, Vector2(r.position.x, y), fN, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		y += fN + 3
+	if i == choix: Paddock._coche(self, r.position + Vector2(r.size.x - 14, 14))
+
+
+## `txt` coupé aux espaces en lignes d'au plus `place` points de large.
+func _lignes(txt: String, f: int, place: float) -> Array:
+	var res := []
+	var cour := ""
+	for mot in txt.split(" "):
+		var essai := mot if cour == "" else cour + " " + mot
+		if cour != "" and Style.largeur(essai, f) > place:
+			res.append(cour)
+			cour = mot
+		else: cour = essai
+	if cour != "": res.append(cour)
+	return res
+
+
+# ---------- le classement ----------
+func _classement() -> void:
+	var e = App.epreuveRallye
+	var R: Dictionary = e.rallye
+	var sp: Array = R.speciales
+	var marge := 14.0 if tel else 24.0
+	boutons.clear()
+	# le bandeau : quel classement, après quelle spéciale (et de nuit)
+	var hj := 52.0 if tel else 58.0
+	var nuit := bool(App.reglages.get("nuitRallye", false))
+	draw_rect(Rect2(0, hb, W, hj), NUIT_FOND if nuit else Paddock.PC_FEUILLE)
+	draw_line(Vector2(0, hb + hj - 1), Vector2(W, hb + hj - 1), Paddock.PC_BORD, 2)
+	var encreB := Paddock.PC_CREME if nuit else Paddock.PC_ENCRE
+	var fT := 16 if tel else 22
+	var quoi := Textes.t("rallyFinal" if e.termine else "rallyStandings")
+	Style.texte(self, quoi, Vector2(marge, hb + hj / 2 + fT * 0.36), fT, encreB)
+	var apres := Textes.t("rallyAfter", [mini(e.etape, sp.size()), sp.size()]) + ((" · " + Textes.t("rallyAtNight")) if nuit else "")
+	var fA := 12 if tel else 16
+	Style.texte(self, apres, Vector2(W - marge - Style.largeur(apres, fA), hb + hj / 2 + fA * 0.36), fA, Color(encreB, 0.7))
+	var haut := hb + hj + (12.0 if tel else 18.0)
+	# les boutons, en bas
+	var hBtn := 54.0 if tel else 58.0
+	var basBoutons := H - marge
+	var suivante := ""
+	if not e.termine and e.etape < sp.size():
+		suivante = Textes.t("stageNum", e.etape + 1) + " · " + Rallye.nomSpeciale(String(sp[e.etape].id))
+	if tel:
+		var y := basBoutons - hBtn
+		boutons.append([Rect2(marge, y, W - 2 * marge, hBtn), func(): App.aller("accueil"), false, Textes.t("rallyMenu")])
+		if suivante != "":
+			y -= hBtn + 10
+			boutons.insert(0, [Rect2(marge, y, W - 2 * marge, hBtn), e.depart, true, Textes.t("rallyNext")])
+	else:
+		var wB := 300.0
+		var x := W - marge - wB
+		boutons.append([Rect2(x, basBoutons - hBtn, wB, hBtn), func(): App.aller("accueil"), false, Textes.t("rallyMenu")])
+		if suivante != "":
+			boutons.insert(0, [Rect2(x - 12 - 380, basBoutons - hBtn, 380, hBtn), e.depart, true, Textes.t("rallyNext")])
+	var basTableau: float = boutons[0][0].position.y - (12.0 if tel else 16.0)
+	# (au-dessus des boutons, la prochaine spéciale)
+	if suivante != "":
+		var fS := 13 if tel else 17
+		var ys: float = boutons[0][0].position.y - 10 if tel else boutons[0][0].get_center().y + fS * 0.36
+		var xs := marge
+		Style.texte(self, suivante, Vector2(xs, ys), fS, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, (W - 2 * marge) if tel else (boutons[0][0].position.x - 16 - marge))
+		if tel: basTableau -= fS + 8
+	# à l'arrivée : le vainqueur, sa voiture
+	var x0 := marge
+	var place := W - 2 * marge
+	if e.termine and not e.classe.is_empty() and not e.classe[0].abandon:
+		var g: Dictionary = e.classe[0]
+		var hv := 150.0 if tel else basTableau - haut
+		var wv := place if tel else clampf(W * 0.3, 280.0, 420.0)
+		var rv := Rect2(x0, haut, wv, hv)
+		_carte(rv, bool(g.joueur))
+		draw_rect(Rect2(rv.position + Vector2(2, 2), Vector2(rv.size.x - 4, 34 if tel else 44)), Style.LIGNE_JAUNE)
+		var fW := 16 if tel else 22
+		Style.texte(self, Textes.t("rallyWinner"), Vector2(rv.position.x, rv.position.y + (19 if tel else 24) + fW * 0.36), fW, Color("#2a2200"), HORIZONTAL_ALIGNMENT_CENTER, rv.size.x)
+		var hNom := 56.0 if tel else 80.0
+		var img := Rect2(rv.position.x + 10, rv.position.y + (40 if tel else 52), rv.size.x - 20, rv.size.y - (40 if tel else 52) - hNom)
+		if tel:
+			img = Rect2(rv.position.x + 10, rv.position.y + 38, rv.size.x * 0.48, rv.size.y - 44)
+			var fN := 22
+			var nx := img.end.x + 10
+			Style.texte(self, String(g.nom), Vector2(nx, rv.position.y + 74), fN, Paddock.PC_ROUGE if g.joueur else Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_LEFT, rv.end.x - 10 - nx)
+			Style.texte(self, Style.temps(float(g.total)), Vector2(nx, rv.position.y + 104), 18, Paddock.PC_ENCRE)
+			Style.texte(self, Catalogue.voiture(String(g.voiture)).get("nom", ""), Vector2(nx, rv.position.y + 128), 11, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, rv.end.x - 10 - nx)
+		else:
+			var fN := 30
+			Style.texte(self, String(g.nom), Vector2(rv.position.x, rv.end.y - hNom + 34), fN, Paddock.PC_ROUGE if g.joueur else Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, rv.size.x)
+			Style.texte(self, Style.temps(float(g.total)) + "  ·  " + String(Catalogue.voiture(String(g.voiture)).get("nom", "")), Vector2(rv.position.x, rv.end.y - hNom + 62), 15, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_CENTER, rv.size.x)
+		_dessin(String(g.voiture), img)
+		if tel: haut = rv.end.y + 12
+		else:
+			x0 = rv.end.x + 18
+			place = W - marge - x0
+	_tableau(Rect2(x0, haut, place, basTableau - haut))
+	for b in boutons: _bouton(b[0], b[3], b[2])
+
+
+## Le tableau du classement : une ligne par pilote — la place, le nom, la voiture, le temps de la dernière
+## spéciale, le total, l'écart au premier.
+func _tableau(r: Rect2) -> void:
+	var e = App.epreuveRallye
+	var classe: Array = e.classe
+	_carte(r)
+	var n := classe.size()
+	var hEnt := 26.0 if tel else 34.0
+	var hl := minf((r.size.y - hEnt - 8) / maxf(1, n), 58.0 if tel else 74.0)
+	var fE := 11 if tel else 14
+	var fN := 15 if tel else 21
+	var fT := 13 if tel else 18
+	# les colonnes : la place, la voiture (son dessin), le pilote, (au PC : sa voiture en mots), ES, total, écart
+	var x := r.position.x
+	var cPos := x + 10
+	var wPos := 30.0 if tel else 44.0
+	var cImg := cPos + wPos + 6
+	var wImg := hl * 1.5
+	var cNom := cImg + wImg + 8
+	var cEcart := r.end.x - 12
+	var wTemps := Style.largeur("00:00.000", fT) + (8 if tel else 18)
+	var cTotal := cEcart - (0.0 if tel else wTemps)
+	var cES := cTotal - wTemps
+	var dernier := maxi(1, int(e.etape))
+	# l'en-tête
+	var yE := r.position.y + hEnt * 0.5 + fE * 0.36 + 2
+	Style.texte(self, Textes.t("rallyColDriver"), Vector2(cNom, yE), fE, Paddock.PC_MUET)
+	Style.texte(self, Textes.t("rallyColStage", dernier), Vector2(cES - wTemps, yE), fE, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+	Style.texte(self, Textes.t("rallyColTotal"), Vector2(cTotal - wTemps, yE), fE, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+	if not tel: Style.texte(self, Textes.t("rallyColGap"), Vector2(cEcart - wTemps, yE), fE, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+	draw_line(Vector2(r.position.x + 6, r.position.y + hEnt), Vector2(r.end.x - 6, r.position.y + hEnt), Paddock.PC_BORD, 1.5)
+	var tete := float(classe[0].total) if not classe.is_empty() else 0.0
+	for i in n:
+		var p: Dictionary = classe[i]
+		var y := r.position.y + hEnt + 4 + i * hl
+		var ligne := Rect2(r.position.x + 4, y, r.size.x - 8, hl - 4)
+		if p.joueur: draw_rect(ligne, Color(Paddock.PC_ROUGE, 0.1))
+		elif i % 2 == 1: draw_rect(ligne, Color(0, 0, 0, 0.035))
+		var cy := ligne.get_center().y
+		# la place, dans sa case (le premier en jaune)
+		var case_ := Rect2(cPos, cy - wPos * 0.5, wPos, wPos)
+		Style.biseau(self, case_, Style.LIGNE_JAUNE if i == 0 and not p.abandon else (Paddock.PC_ROUGE if p.joueur else Paddock.PC_ENCRE))
+		var fP := 16 if tel else 24
+		Style.texte(self, str(i + 1), Vector2(case_.position.x, cy + fP * 0.36), fP, Color("#2a2200") if i == 0 and not p.abandon else Paddock.PC_CREME, HORIZONTAL_ALIGNMENT_CENTER, wPos)
+		_dessin(String(p.voiture), Rect2(cImg, ligne.position.y + 2, wImg, ligne.size.y - 4), false)
+		# le pilote (et, à l'ordinateur, sa voiture dessous)
+		var nom := String(p.nom) + (("  · " + Textes.t("rallyYou")) if p.joueur and tel == false else "")
+		var placeNom := cES - wTemps - 10 - cNom
+		var couleur := Paddock.PC_ROUGE if p.joueur else Paddock.PC_ENCRE
+		if tel:
+			Style.texte(self, String(p.nom), Vector2(cNom, cy + fN * 0.36), fN, couleur, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
+		else:
+			Style.texte(self, nom, Vector2(cNom, cy - 2), fN, couleur, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
+			Style.texte(self, String(Catalogue.voiture(String(p.voiture)).get("nom", "")), Vector2(cNom, cy + 18), 13, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
+		if p.abandon:
+			Style.texte(self, Textes.t("rallyDnf"), Vector2(cTotal - wTemps * 2, cy + fT * 0.36), fT, Paddock.PC_ROUGE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps * 2)
+			continue
+		Style.texte(self, Style.temps(float(p.temps)), Vector2(cES - wTemps, cy + fT * 0.36), fT, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+		Style.texte(self, Style.temps(float(p.total)), Vector2(cTotal - wTemps, cy + fT * 0.36), fT, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+		if not tel and i > 0:
+			Style.texte(self, "+" + Style.temps(float(p.total) - tete), Vector2(cEcart - wTemps, cy + fT * 0.36), fT, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+
+
+# ---------- les gestes ----------
+func _recule() -> void:
+	App.aller("accueil")
+
+
+func _continue() -> void:
+	App.reglages.voitureRallye = String(voitures[choix].id)
 	App.sauve()
 	App.aller("speciales")
 
-func _classement() -> void:
-	var r = App.epreuveRallye
-	_label(Rallye.nomRallye(r.rallye), 30)
-	_label(_txt("CLASSEMENT FINAL", "FINAL STANDINGS") if r.termine else _txt("CLASSEMENT GÉNÉRAL", "OVERALL STANDINGS"), 23)
-	_label("ES %d / %d" % [r.etape, r.rallye.speciales.size()], 18)
-	if r.termine:
-		_label(_txt("VAINQUEUR", "WINNER") + " · " + String(r.classe[0].nom), 21)
-	for i in r.classe.size():
-		var p: Dictionary = r.classe[i]
-		var nom := String(p.nom)
-		var l := Label.new()
-		l.text = "%d.  %s     %s" % [i + 1, nom, "DNF" if p.abandon else Style.temps(p.total)]
-		if p.joueur: l.modulate = Style.LIGNE_JAUNE
-		colonne.add_child(l)
-	if not r.termine:
-		_bouton(_txt("SPÉCIALE SUIVANTE", "NEXT STAGE"), r.depart).grab_focus.call_deferred()
-	_bouton(_txt("MENU PRINCIPAL", "MAIN MENU"), func(): App.aller("accueil"))
+
+func _choisitVoiture(i: int) -> void:
+	if i == choix:
+		_continue()
+		return
+	choix = i
+	App.reglages.voitureRallye = String(voitures[choix].id)
+	App.sauve()
+	queue_redraw()
+
+
+func _touche(p: Vector2) -> void:
+	if retour.has_point(p):
+		_recule()
+		return
+	if classement:
+		for b in boutons:
+			if b[0].has_point(p):
+				b[1].call()
+				return
+		return
+	if bouton.has_point(p):
+		_continue()
+		return
+	if p.y < hb: return
+	var q := p + Vector2(0, defile if tel else 0.0)
+	for i in cartes.size():
+		if cartes[i].has_point(q):
+			_choisitVoiture(i)
+			return
+
+
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and (e.button_index == MOUSE_BUTTON_WHEEL_DOWN or e.button_index == MOUSE_BUTTON_WHEEL_UP):
+		_elan = 0.0
+		_defile(60.0 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -60.0)
+		accept_event()
+	elif e is InputEventScreenTouch:
+		accept_event()
+		if e.pressed:
+			_elan = 0.0
+			_doigt = { depart = e.position, glisse = false, t = Time.get_ticks_usec(), v = 0.0 }
+		elif not _doigt.is_empty():
+			var d := _doigt
+			_doigt = {}
+			if d.glisse:
+				_elan = float(d.v) if Time.get_ticks_usec() - int(d.t) < 100000 else 0.0
+				set_process(_elan != 0.0)
+			else: _touche(e.position / k)
+	elif e is InputEventScreenDrag and not _doigt.is_empty():
+		accept_event()
+		if not _doigt.glisse and (e.position - _doigt.depart).length() < 8.0 * k: return
+		_doigt.glisse = true
+		var maintenant := Time.get_ticks_usec()
+		var dt := maxf(0.004, (maintenant - int(_doigt.t)) / 1e6)
+		_doigt.t = maintenant
+		_doigt.v = lerpf(float(_doigt.v), -e.relative.y / k / dt, 0.6)
+		_defile(-e.relative.y / k)
+
+
+func _defile(d: float) -> void:
+	var avant := defile
+	defile = clampf(defile + d, 0.0, defileMax)
+	if defile != avant: queue_redraw()
+	elif d != 0.0: _elan = 0.0
+
+
+func _process(dt: float) -> void:
+	if _elan == 0.0:
+		set_process(false)
+		return
+	_defile(_elan * dt)
+	_elan *= pow(0.135, dt)
+	if absf(_elan) < 20: _elan = 0.0
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if classement:
+		if e.is_action_pressed("ui_accept"):
+			get_viewport().set_input_as_handled()
+			boutons[0][1].call()
+		elif e.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			App.aller("accueil")
+		return
+	var cols := 0
+	for r in cartes:
+		if r.position.y == cartes[0].position.y: cols += 1
+	cols = maxi(1, cols)
+	if e.is_action_pressed("ui_cancel"):
+		_recule()
+	elif e.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_continue()
+		return
+	elif e.is_action_pressed("ui_down"):
+		if choix + cols < voitures.size(): choix += cols
+	elif e.is_action_pressed("ui_up"):
+		if choix - cols >= 0: choix -= cols
+	elif e.is_action_pressed("ui_right"):
+		choix = (choix + 1) % voitures.size()
+	elif e.is_action_pressed("ui_left"):
+		choix = (choix - 1 + voitures.size()) % voitures.size()
+	else: return
+	App.reglages.voitureRallye = String(voitures[choix].id)
+	App.sauve()
+	_voirChoix = true
+	queue_redraw()
+	get_viewport().set_input_as_handled()

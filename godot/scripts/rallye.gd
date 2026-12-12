@@ -274,16 +274,40 @@ static func reglePointe(valeurs: String) -> void:
 ## angle (°, ce qu'il fait tourner), plus (le point le plus lent, m), adh (l'adhérence du sol là, sur la
 ## terre), sol (la surface là) }.
 ## Un virage, c'est là où la courbure limite la voiture (une Porsche 911 GT3 R sur ce sol, sous
-## VIRAGE_KMH) ; deux morceaux à moins de FUSION mètres n'en font qu'un.
+## VIRAGE_KMH) ; deux morceaux du même côté à moins de FUSION mètres n'en font qu'un.
+## La courbure est lue en moyenne sur ±LISSE mètres (Bruno : « les flèches, c'est vraiment pas génial au
+## niveau de leur pertinence par rapport aux virages ») : un coude du tracé (les routes réelles sont des
+## suites de points) n'est pas un virage, ce qu'il fait tourner sur la route l'est. Pour la même raison,
+## un virage qui tourne de moins de ANGLE_MIN degrés n'est pas annoncé, et un virage ne change jamais de
+## côté : des lacets serrés font autant de notes que d'épingles.
 const VIRAGE_KMH := 185.0
 const FUSION := 25.0
+const LISSE := 8.0
+const ANGLE_MIN := 15.0
 const NOTES_KMH := [40.0, 60.0, 80.0, 105.0, 135.0]      # en dessous : 1, 2, 3, 4, 5 ; au-dessus : 6
 
 static func virages(T: Piste) -> Array:
 	var m := Catalogue.modele("porsche991gt3r")
-	var lk: PackedFloat64Array = T.lineK["racing"]
+	var lk0: PackedFloat64Array = T.lineK["racing"]
 	var adh := T.adherence
 	var tenue := func(i: int) -> float: return GRIP * (adh[i] if adh.size() == T.n else 1.0)
+	# la courbure moyenne sur ±LISSE (sur une boucle, la fenêtre fait le tour ; au bout d'une spéciale,
+	# elle se resserre)
+	var w := maxi(1, roundi(LISSE / T.ds))
+	var lk := PackedFloat64Array()
+	lk.resize(T.n)
+	var cumul := PackedFloat64Array()
+	cumul.resize(T.n + 1)
+	for i in T.n: cumul[i + 1] = cumul[i] + lk0[i]
+	for i in T.n:
+		if T.ouverte:
+			var a := maxi(0, i - w)
+			var b := mini(T.n - 1, i + w)
+			lk[i] = (cumul[b + 1] - cumul[a]) / (b - a + 1)
+		else:
+			var somme := 0.0
+			for j in range(i - w, i + w + 1): somme += lk0[posmod(j, T.n)]
+			lk[i] = somme / (2 * w + 1)
 	var dedans := []
 	for i in T.n:
 		dedans.append(Voiture.cornerSpeedFor(m, absf(lk[i]), tenue.call(i)) * 3.6 < VIRAGE_KMH)
@@ -298,17 +322,26 @@ static func virages(T: Piste) -> Array:
 		if not dedans[i]: continue
 		var s := i * T.ds
 		var vc := Voiture.cornerSpeedFor(m, absf(lk[i]), tenue.call(i)) * 3.6
-		if not cur.is_empty() and T.diff(cur.fin, s) <= FUSION:
-			cur.fin = s; cur.somme += lk[i]
+		var cote := 1 if lk[i] > 0 else -1
+		if not cur.is_empty() and cote == cur.sens and T.diff(cur.fin, s) <= FUSION:
+			cur.fin = s
 			if vc < cur.kmh:
 				cur.kmh = vc; cur.plus = s
 		else:
 			if not cur.is_empty(): liste.append(cur)
-			cur = { debut = s, fin = s, somme = lk[i], kmh = vc, plus = s }
+			cur = { debut = s, fin = s, sens = cote, kmh = vc, plus = s }
 	if not cur.is_empty(): liste.append(cur)
+	var garde := []
 	for v in liste:
-		v.sens = 1 if v.somme > 0 else -1
-		v.angle = rad_to_deg(absf(v.somme) * T.ds)
+		# ce qu'il fait tourner : la trajectoire, de son entrée à sa sortie
+		var somme := 0.0
+		var i := T.idx(v.debut)
+		while true:
+			somme += lk0[i]
+			if i == T.idx(v.fin): break
+			i = (i + 1) % T.n
+		v.angle = rad_to_deg(absf(somme) * T.ds)
+		if v.angle < ANGLE_MIN: continue
 		var note := 6
 		for k in NOTES_KMH.size():
 			if v.kmh < NOTES_KMH[k]:
@@ -317,8 +350,8 @@ static func virages(T: Piste) -> Array:
 		v.note = note
 		v.adh = T.adherenceAt(v.plus)
 		v.sol = T.solAt(v.plus)
-		v.erase("somme")
-	return liste
+		garde.append(v)
+	return garde
 
 
 ## CE QUE DIT LE COPILOTE d'un virage (Bruno : « l'affichage des prochains virage n'est pas suffisamment

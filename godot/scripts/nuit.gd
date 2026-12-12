@@ -25,6 +25,13 @@ var _baseEnergie := {}            # lumière -> son énergie pleine
 var _lueursAlpha := {}            # lueur -> son alpha plein
 var _matsNoeud: Node2D = null
 const FONDU := 0.35               # NUIT_FONDU du jeu web : l'entrée et la sortie d'un tunnel
+# LA RAMPE DE PHARES DU RALLYE (Bruno : « tu me mettras aussi les versions de nuit ») : de nuit, les voitures
+# de rallye portent des longues portées sur le capot ; les phares des circuits (36 m) n'éclairent qu'à
+# trois quarts de seconde à 170 km/h. Un faisceau de plus, au milieu du nez : RAMPE m de long, sur
+# 2 × RAMPE_DEMI de large, un peu moins fort que les phares (la route au loin, sans éblouir le près).
+const RAMPE := 85.0
+const RAMPE_DEMI := 12.0
+const RAMPE_FORCE := 0.6
 var modulateur: CanvasModulate
 var parVoiture: Array = []        # { phares: [PointLight2D], feux: [PointLight2D], lueurs: [Sprite2D], verres: Node2D }
 var champs: Array = []            # pour canSee : { x, y, cap, type, longueur, largeur, puissance }
@@ -190,6 +197,9 @@ func ajouteVoiture(vue: VoitureVue, car: Voiture) -> void:
 		var l := _lumiere(tBeam, 36, 6, 0.82)
 		add_child(l)
 		e.phares.append(l)
+	if jeu.course.rallye and feux.avant.size():
+		e.rampe = _lumiere(tBeam, RAMPE, RAMPE_DEMI, RAMPE_FORCE)
+		add_child(e.rampe)
 	for q in feux.arriere:
 		var l := _lumiere(tBeam, 4.2, 0.7, 0.035)
 		add_child(l)
@@ -284,6 +294,18 @@ func maj(poses: Array) -> void:
 			l.rotation = h + cote * .035
 			l.energy = .82 * force
 			champs.append({ x = l.position.x, y = l.position.y, cap = l.rotation, type = "beam", longueur = 36.0, largeur = 6.0, puissance = .82 })
+		# la rampe : au milieu des phares qui marchent encore (éteinte s'ils le sont tous les deux)
+		if e.has("rampe"):
+			var r: PointLight2D = e.rampe
+			var vivants: Array = e.phares.filter(func(l): return l.visible)
+			r.visible = not vivants.is_empty()
+			if r.visible:
+				var m := Vector2.ZERO
+				for l in vivants: m += l.position
+				r.position = m / vivants.size()
+				r.rotation = h
+				r.energy = RAMPE_FORCE * force
+				champs.append({ x = r.position.x, y = r.position.y, cap = h, type = "rampe", longueur = RAMPE, largeur = RAMPE_DEMI, puissance = RAMPE_FORCE })
 		var freine := car.braking and not car.herbe
 		var arriere: Array = e.feuxDef.arriere
 		var allumes: bool = not e.feuxDef.freinSeul or freine
@@ -322,7 +344,7 @@ func voit(p: Vector2, observateur: Vector2) -> bool:
 		var force := 0.0
 		match f.type:
 			"flood": force = floodStrength(u / f.longueur, v / f.largeur)
-			"tail": force = beamStrength(u / f.longueur * 36, v / f.largeur * 6)
+			"tail", "rampe": force = beamStrength(u / f.longueur * 36, v / f.largeur * 6)
 			_: force = beamStrength(u, v)
 		if f.puissance * force > .18: return true
 	return false

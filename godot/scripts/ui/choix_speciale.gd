@@ -7,6 +7,8 @@
 ## vert, l'arrivée en rouge, les intermédiaires en travers, les sauts ; son nom, sa longueur, ses surfaces,
 ## son sommet, ton record avec ta voiture. On la touche (ou Entrée), on part. RETOUR (ou Échap) remonte
 ## d'un cran ; au retour d'une spéciale, on retrouve les spéciales de son rallye.
+## Sous le titre, JOUR / NUIT (Bruno : « tu me mettras aussi les versions de nuit ») : toutes les spéciales,
+## et le rallye entier, de nuit (App.reglages.nuitRallye ; la touche N) ; la nuit a ses records à part.
 ## Tout vient de l'index : l'écran ne charge aucune spéciale. La page défile (le doigt, la molette, les
 ## flèches). Dessiné d'un bloc, à l'échelle d'un téléphone de 390 points de large debout, ou d'un écran de
 ## 720 de haut.
@@ -36,6 +38,9 @@ var rallye: Dictionary = {}
 var liste: Array = []            # ce que montrent les cartes : des rallyes, ou les spéciales de `rallye`
 var cartes: Array[Rect2] = []    # (dans la page, avant défilement)
 var retour := Rect2()
+var hj := 52.0                   # le bandeau JOUR / NUIT, sous le titre (il ne défile pas)
+var segJour := Rect2()
+var segNuit := Rect2()
 var choix := 0
 var k := 1.0
 var W := 390.0
@@ -100,6 +105,7 @@ func _draw() -> void:
 	W = size.x / k
 	H = size.y / k
 	hb = 64.0 if tel else 65.0
+	hj = 52.0 if tel else 58.0
 	_place()
 	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
 	draw_rect(Rect2(0, 0, W, H), Paddock.PC_FEUILLE)
@@ -107,10 +113,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, -defile * k), 0, Vector2(k, k))
 	for i in liste.size():
 		var r := cartes[i]
-		if r.end.y < defile + hb or r.position.y > defile + H: continue
+		if r.end.y < defile + hb + hj or r.position.y > defile + H: continue
 		if niveau == 0: _carteRallye(i, r)
 		else: _carteSpeciale(i, r)
 	draw_set_transform(Vector2.ZERO, 0, Vector2(k, k))
+	_bandeau()
 	# la barre du titre et son retour
 	var titre := Textes.t("rallyesTitle") if niveau == 0 else Rallye.nomRallye(rallye)
 	if tel: BarreTitre.tel(self, Rect2(0, 0, W, hb), titre)
@@ -124,10 +131,82 @@ func _draw() -> void:
 		Style.texte(self, Textes.t("backWord").to_upper(), Vector2(40, 42), 22, BarreTitre.TEXTE)
 	# l'ascenseur, quand la page défile
 	if defileMax > 0:
-		var hv := H - hb
+		var hv := H - hb - hj
 		var hp := maxf(30.0, hv * hv / (hv + defileMax))
-		draw_rect(Rect2(W - 5, hb + (hv - hp) * defile / defileMax, 3, hp), Color(1, 1, 1, 0.25))
+		draw_rect(Rect2(W - 5, hb + hj + (hv - hp) * defile / defileMax, 3, hp), Color(Paddock.PC_ENCRE, 0.25))
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+
+## Le bandeau JOUR / NUIT, sous le titre : ce qu'on court à gauche, les deux boutons à droite (celui qui
+## est choisi, plein : le jour en jaune, la nuit en bleu nuit).
+func _bandeau() -> void:
+	var nuit := _nuit()
+	var r := Rect2(0, hb, W, hj)
+	draw_rect(r, NUIT_FOND if nuit else Paddock.PC_FEUILLE)
+	draw_line(Vector2(0, r.end.y - 1), Vector2(W, r.end.y - 1), Paddock.PC_BORD, 2)
+	var marge := 14.0 if tel else 24.0
+	var hs := 34.0 if tel else 38.0
+	var ws := 92.0 if tel else 120.0
+	var y := hb + (hj - hs) / 2
+	segNuit = Rect2(W - marge - ws, y, ws, hs)
+	segJour = Rect2(segNuit.position.x - ws - 4, y, ws, hs)
+	var fS := 14 if tel else 18
+	for seg in [[segJour, false], [segNuit, true]]:
+		var q: Rect2 = seg[0]
+		var actif: bool = seg[1] == nuit
+		var fond: Color = (NUIT_BOUTON if seg[1] else Style.LIGNE_JAUNE) if actif else Color(0, 0, 0, 0)
+		var encre: Color = (Paddock.PC_CREME if seg[1] else Paddock.PC_ENCRE) if actif else (Color(Paddock.PC_CREME, 0.6) if nuit else Color(Paddock.PC_ENCRE, 0.55))
+		Style.biseau(self, q, fond)
+		if not actif: draw_rect(q.grow(-1), Color(encre, 0.35), false, 1.5)
+		var mot := Textes.t("night" if seg[1] else "day")
+		var lw := Style.largeur(mot, fS)
+		var ic := 7.0 if tel else 8.0
+		var x0 := q.position.x + (q.size.x - lw - ic * 2 - 8) / 2
+		var c := Vector2(x0 + ic, q.get_center().y)
+		if seg[1]: _lune(c, ic, encre, fond if actif else (NUIT_FOND if nuit else Paddock.PC_FEUILLE))
+		else: _soleil(c, ic, encre)
+		Style.texte(self, mot, Vector2(x0 + ic * 2 + 8, q.get_center().y + fS * 0.36), fS, encre)
+	# à gauche : ce qu'on court (et, à l'ordinateur, une phrase)
+	var fT := 15 if tel else 20
+	var titre := Textes.t("stagesNight" if nuit else "stagesDay")
+	var encre := Paddock.PC_CREME if nuit else Paddock.PC_ENCRE
+	var place := segJour.position.x - 12 - marge
+	if tel:
+		Style.texte(self, titre, Vector2(marge, hb + hj / 2 + fT * 0.36), fT, encre, HORIZONTAL_ALIGNMENT_LEFT, place)
+	else:
+		Style.texte(self, titre, Vector2(marge, hb + hj / 2 + fT * 0.36), fT, encre)
+		var x := marge + Style.largeur(titre, fT) + 14
+		var phrase := Textes.t("stagesNightHint" if nuit else "stagesDayHint")
+		if x + Style.largeur(phrase, 15) < place + marge:
+			Style.texte(self, phrase, Vector2(x, hb + hj / 2 + 15 * 0.36), 15, Color(encre, 0.6))
+
+
+const NUIT_FOND := Color("#1a2238")
+const NUIT_BOUTON := Color("#2d3f6e")
+
+
+func _soleil(c: Vector2, r: float, couleur: Color) -> void:
+	draw_circle(c, r * 0.5, couleur)
+	for j in 8:
+		var a := j * TAU / 8
+		var d := Vector2(cos(a), sin(a))
+		draw_line(c + d * r * 0.72, c + d * r, couleur, maxf(1.5, r * 0.2), true)
+
+
+func _lune(c: Vector2, r: float, couleur: Color, fond: Color) -> void:
+	draw_circle(c, r * 0.85, couleur)
+	draw_circle(c + Vector2(r * 0.45, -r * 0.3), r * 0.7, fond)
+
+
+func _nuit() -> bool:
+	return bool(App.reglages.get("nuitRallye", false))
+
+
+func _basculeNuit(nuit: bool) -> void:
+	if nuit == _nuit(): return
+	App.reglages.nuitRallye = nuit
+	App.sauve()
+	queue_redraw()
 
 
 ## La place des cartes : une colonne au téléphone ; à l'ordinateur trois colonnes de rallyes (deux sur un
@@ -143,13 +222,13 @@ func _place() -> void:
 	else:
 		cols = 1 if tel or liste.size() <= 3 else 2
 		var lignes := ceili(liste.size() / float(cols))
-		hc = 136.0 if tel else clampf((H - hb - 2 * marge - (lignes - 1) * ecart) / maxf(1, lignes), 150.0, 210.0)
+		hc = 136.0 if tel else clampf((H - hb - hj - 2 * marge - (lignes - 1) * ecart) / maxf(1, lignes), 150.0, 210.0)
 	var lw := minf(W - 2 * marge, 1240.0 if cols > 1 else 820.0)
 	var wc := (lw - (cols - 1) * ecart) / cols
 	var x0 := (W - lw) / 2
 	cartes.clear()
 	for i in liste.size():
-		cartes.append(Rect2(x0 + (i % cols) * (wc + ecart), hb + marge + (i / cols) * (hc + ecart), wc, hc))
+		cartes.append(Rect2(x0 + (i % cols) * (wc + ecart), hb + hj + marge + (i / cols) * (hc + ecart), wc, hc))
 	var bas := (cartes[-1].end.y + marge) if cartes.size() else 0.0
 	defileMax = maxf(0.0, bas - H)
 	if _voirChoix and choix < cartes.size():
@@ -160,7 +239,7 @@ func _place() -> void:
 
 ## La page défile juste assez pour montrer la carte `r`.
 func _montre(r: Rect2) -> void:
-	if r.position.y - 10 < defile + hb: defile = r.position.y - 10 - hb
+	if r.position.y - 10 < defile + hb + hj: defile = r.position.y - 10 - hb - hj
 	elif r.end.y + 10 > defile + H: defile = r.end.y + 10 - H
 	defile = clampf(defile, 0.0, defileMax)
 
@@ -174,6 +253,7 @@ func _carteRallye(i: int, r: Rect2) -> void:
 	var m := r.size.y - 20
 	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
 	draw_rect(carre, c[0])
+	if _nuit(): draw_rect(carre, Color(NUIT_FOND, 0.6))
 	_carteDesSpeciales(R, carre.grow(-7), c[1])
 	var x := carre.end.x + 14
 	var place := r.end.x - 14 - x
@@ -221,6 +301,7 @@ func _carteSpeciale(i: int, r: Rect2) -> void:
 	var m := r.size.y - 20
 	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
 	draw_rect(carre, c[0])
+	if _nuit(): draw_rect(carre, Color(NUIT_FOND, 0.6))
 	_trace(S, carre.grow(-8))
 	var x := carre.end.x + 14
 	var place := r.end.x - 14 - x
@@ -258,7 +339,7 @@ func _carteSpeciale(i: int, r: Rect2) -> void:
 
 ## Le record de la spéciale `id` avec ta voiture (-1 : pas de temps).
 func _record(id: String) -> float:
-	var cle := "%s/%s/pointe" % [id, Catalogue.rallyeChoisi(App.reglages)]
+	var cle := "%s/%s/pointe" % [id, Catalogue.rallyeChoisi(App.reglages)] + ("/nuit" if _nuit() else "")
 	return float(App.reglages.get("recordsRallye", {}).get(cle, -1.0))
 
 
@@ -456,7 +537,13 @@ func _touche(p: Vector2) -> void:
 	if retour.has_point(p):
 		_recule()
 		return
-	if p.y < hb: return
+	if segJour.grow(4).has_point(p):
+		_basculeNuit(false)
+		return
+	if segNuit.grow(4).has_point(p):
+		_basculeNuit(true)
+		return
+	if p.y < hb + hj: return
 	var q := p + Vector2(0, defile)
 	for i in cartes.size():
 		if cartes[i].has_point(q):
@@ -488,6 +575,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	for r in cartes:
 		if r.position.y == cartes[0].position.y: cols += 1
 	cols = maxi(1, cols)
+	if (e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_N) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y):
+		_basculeNuit(not _nuit())
+		get_viewport().set_input_as_handled()
+		return
 	if e.is_action_pressed("ui_cancel"):
 		_recule()
 	elif e.is_action_pressed("ui_down"):

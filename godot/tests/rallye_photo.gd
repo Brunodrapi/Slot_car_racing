@@ -6,6 +6,7 @@
 ## l'écran des résultats.
 ## GRIP_REMISE=1 : la voiture arrêtée net à 400 m de la spéciale, le bouton « retour piste » (remise-1), touché
 ## au doigt ou cliqué, puis la voiture reposée et le chrono à +30 s (remise-2).
+## GRIP_NUIT=1 : de nuit (App.reglages.nuitRallye).
 ## GRIP_SPECIALE=montecarlo : une autre spéciale (Rallye.SPECIALES) ; GRIP_POINTS="s1,s2,…" : une photo en passant
 ## chacun de ces points (m), point-<s>.png, puis on s'arrête.
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
@@ -33,7 +34,7 @@ func _ready() -> void:
 	if OS.get_environment("GRIP_ECART") != "": ecart = float(OS.get_environment("GRIP_ECART"))
 	if OS.get_environment("GRIP_FILM") != "": film = Array(OS.get_environment("GRIP_FILM").split(",")).map(func(x): return float(x))
 	var R: Dictionary = App.reglages
-	R.nomChoisi = true; R.nuit = false; R.voiture = "porsche991gt3r"; R.livree = 0; R.tours = 3
+	R.nomChoisi = true; R.nuit = false; R.nuitRallye = OS.get_environment("GRIP_NUIT") == "1"; R.voiture = "porsche991gt3r"; R.livree = 0; R.tours = 3
 	if OS.get_environment("GRIP_REMISE") != "": R.degats = true
 	if OS.get_environment("GRIP_SPECIALE") != "": R.speciale = OS.get_environment("GRIP_SPECIALE")
 	if OS.get_environment("GRIP_POINTS") != "": points = Array(OS.get_environment("GRIP_POINTS").split(",")).map(func(x): return float(x))

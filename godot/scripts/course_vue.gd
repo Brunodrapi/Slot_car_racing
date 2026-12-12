@@ -92,6 +92,8 @@ func pointe() -> bool:
 
 func _nuit() -> bool:
 	if enLigne != null: return enLigne.timeOfDay == "night"
+	# le rallye a sa nuit à lui (ChoixSpeciale : JOUR / NUIT), sans toucher à celle des circuits
+	if rallye(): return bool(App.reglages.get("nuitRallye", false))
 	if App.reglages.mode == "race" and Catalogue.voiture(App.reglages.voiture).get("cat") == "f1": return false
 	return bool(App.reglages.get("nuit", false))
 
@@ -573,9 +575,10 @@ func _sons(evts: Array) -> void:
 			hud.annonce(Textes.t("trackBackDone", int(e.penalite)), Color("#ffb4a2"))
 
 
-## La clé des records du rallye : le circuit (ou la spéciale), la voiture, la conduite.
+## La clé des records du rallye : le circuit (ou la spéciale), la voiture, la conduite, et la nuit (ses
+## temps à part : on y voit moins loin).
 func _cleRallye() -> String:
-	return circuitId + "/" + voitureId + ("/pointe" if course.player.pointe else "")
+	return circuitId + "/" + voitureId + ("/pointe" if course.player.pointe else "") + ("/nuit" if _nuit() else "")
 
 
 ## Le meilleur tour propre de l'appareil, par circuit et par voiture.
