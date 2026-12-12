@@ -761,23 +761,37 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   (`ObjetsVue` redessine son paquet), on la traverse ensuite ; la voiture y laisse 5 % de sa vitesse
   (`BORNE_ELAN`) et une éraflure (`BORNE_TOLE` : 1 % de tôle à 50 km/h, 3,5 % à 90, 5 % à 130), un « poc »
   de plastique (`Son`, « borne ») et une petite secousse. Une nouvelle course les relève
-  (`ObjetsRallye.releve`). `tests/borne.gd` (headless) la fauche à 90 km/h et compare avec un rocher (−25 %,
+  (`ObjetsRallye.releve`). `tests/borne.gd` (headless ; la première borne d'une ligne droite où la voiture ne touche rien d'autre avant, un muret) la fauche à 90 km/h et compare avec un rocher (−25 %,
   18 % de tôle, moteur calé, pointe décrochée) ; `tests/rallye_photo.tscn` (`GRIP_BORNE=1`,
   `GRIP_SPECIALE=montecarlo-1`) la photographie.
 - **Les congères** (Bruno : « les gros blocs de glace qui font des dégâts de fou, ça ne va pas : il faut
   qu'il ralentisse beaucoup, que ça fasse un gros splash de neige qui remplisse l'écran, mais pas de
   dégât ») : les congères des routes de neige (`ObjetsRallye.CONGERE`) ne cabossent plus, ne calent plus le
-  moteur, ne décrochent plus la pointe et ne font plus abandonner. La voiture y entre comme dans de la poudre
-  (`Voiture._congere`). Elle est repoussée sur le côté sans rebond. En y plongeant, elle perd jusqu'à la
-  moitié de sa vitesse : `CONGERE_PLONGEE`, 15 % en la frôlant, 50 % de face. Tant qu'elle s'y frotte, sa
-  vitesse fond encore (`CONGERE_FREIN`). Après 0,25 s sans la toucher, la congère suivante refait un splash
-  (`CONGERE_NOUVELLE`). À l'écran, une gerbe de neige jaillit autour de la voiture (`Effets`), puis la neige
-  couvre tout l'écran (`NeigeEcran`, sous le tableau de bord, le chrono reste lisible). L'écran blanchit
-  d'un coup, et des paquets collés glissent et fondent en 1,4 s. Plus on y entre fort, plus il y en a. Avec
-  le « fouf » de la neige (`Son`, « neige ») et une secousse. Mesuré (`tests/congere.gd`, headless, la
-  Subaru, plein gaz) : à 94 km/h de biais (25°), 46 km/h 0,6 s plus tard (−52 %) ; en frottant le long,
-  59 km/h (−37 %) ; pied levé, −88 % et −80 %. Toujours 0 % de tôle et le moteur qui tourne.
-  `tests/rallye_photo.tscn` (`GRIP_CONGERE=1`, `GRIP_SPECIALE=neige`) photographie le splash.
+  moteur, ne décrochent plus la pointe et ne font plus abandonner (`Voiture._congere`).
+  - *On la traverse et elle disparaît* (Bruno : « quand on rentre dedans, ça doit supprimer la congère ») :
+    la voiture qui y arrive de biais (plus de 10°, `CONGERE_ANGLE`) y entre et la défait. Elle y laisse
+    jusqu'à la moitié de sa vitesse (`CONGERE_PLONGEE` : 15 % à peine de biais, 50 % de face), et la neige
+    tassée retient presque tout ce qui y entre (`CONGERE_RETIENT`, 85 %) : on ne file pas loin derrière. La
+    congère tombe dans `ObjetsRallye.tombees` comme une borne fauchée : plus de collision, et `ObjetsVue` n'en
+    dessine plus qu'une tache aplatie et quelques mottes poussées dans le sens où l'on roulait, qu'on
+    retraverse sans rien sentir. Une nouvelle course les refait (`ObjetsRallye.releve`). Le fantôme de
+    l'entraînement ne les défait pas.
+  - *Frôlée, elle tient* : la voiture qui la longe est repoussée sur le côté sans rebond et glisse le long
+    de la rangée, freinée tant qu'elle s'y frotte (`CONGERE_FREIN`).
+  - *Le splash suit la vitesse* (Bruno : « le splash doit dépendre de la vitesse ; à faible vitesse, pas de
+    splash ») : rien sous 25 km/h, le plus gros à 90 km/h (`CONGERE_SPLASH`), un peu plus de face que de
+    biais. La force règle tout : la gerbe autour de la voiture (`Effets` : de 8 à 66 mottes, plus loin et
+    plus grosses ; les congères suivantes de la même rangée n'en jettent que le quart), la neige plein
+    l'écran (`NeigeEcran` : de 6 à 60 paquets collés, qui glissent et fondent en 1,4 s ; sous le tableau de
+    bord, le chrono reste lisible), le « fouf » (`Son.joue(nom, fort)`, plus ou moins fort) et la secousse.
+    Au plus un splash tous les 0,25 s le long d'une rangée (`CONGERE_NOUVELLE`), sauf s'il est bien plus
+    gros (frôlée d'abord, puis prise de face).
+  - Mesuré (`tests/congere.gd`, headless, la Subaru) : de biais (25°) à 94 km/h, 29 km/h 0,6 s plus tard
+    (−69 %), deux congères défaites, le plus gros splash ; en frottant le long, 62 km/h (−35 %) et le splash ;
+    au pas (16 km/h), elle est défaite sans splash. Toujours 0 % de tôle et le moteur qui tourne ; une
+    nouvelle course les refait. À 35, 50 et 70 km/h, le splash a une force de 0,36, 0,41 et 0,76.
+    `tests/rallye_photo.tscn` (`GRIP_CONGERE=1`, `GRIP_SPECIALE=neige`, `GRIP_KMH=90`) photographie le
+    splash.
 - **Les onze voitures de rallye revues** (Bruno : « regarde aussi les paramètres des voitures que m'a fait
   ChatGPT et corrige-les au besoin ») : les réglages de jeu se tiennent. L'adhérence, les freins, la pointe,
   la poussée, le retard du turbo (`dcLow` : la Sport quattro et la F40 creuses en bas, la S4 et sa double
@@ -990,6 +1004,34 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     ligne droite à 250 km/h, et le Kenya tapait le tronc du bout. Écrite dans un format compact
     (`<id>.json` et `<id>.binz` : un point tous les 4 m, en float32 compressé, que `Piste._chargeCompact`
     rééchantillonne) : 7,4 Mo pour les 87 spéciales.
+  - *Les virages renforcés* (Bruno : « pas mal de spéciales ne demandent que peu de freinage car les virages
+    ne sont pas très importants (ex : Fordol) ; ce serait bien qu'il n'y ait pas trop de virages légers les
+    uns après les autres, et en renforcer certains ») : avant de poser les marques, `speciale.py` (`renforce`)
+    roule la route avec une voiture type, la Subaru au pilote prudent (1,2 fois l'adhérence, celle du sol du
+    rallye). Là où l'on roulerait plus de 450 m sans un vrai freinage (40 km/h perdus au moins), un des
+    virages légers (moins de 75°) devient un vrai virage. C'est le plus proche du milieu de la portion, à
+    140 m au moins du virage d'avant : 90 à 120° (plus, jusqu'à 150°, s'il le faut pour qu'on y freine
+    vraiment), 13 à 20 m de rayon au plus serré, tirés d'après le nom de la spéciale et la place du virage
+    (le même à chaque génération). Les autres virages légers de la portion (260 à 420 m autour de lui)
+    s'effacent en une courbe douce qui rend le cap de la route, ou, si elle devait être trop serrée, en un
+    second vrai virage 70 m plus loin au moins ; la suite de la route est décalée d'autant, à la même
+    longueur. Un renforcement n'est gardé que s'il ajoute un vrai freinage, sans effacer de petit freinage
+    ni rendre la spéciale plus rapide, et sans approcher la route à moins de 30 m d'un autre bout
+    d'elle-même. Les vrais virages, les épingles, les spéciales déjà sinueuses et le verglas de Monte-Carlo
+    (jusqu'à 40 m sous son altitude : la glace y fait déjà la difficulté) ne sont jamais touchés. La
+    route n'est donc plus tout à fait celle d'OpenStreetMap, par endroits ; `"renforce": false` dans la fiche
+    d'un rallye la garde telle quelle. 221 virages renforcés sur 69 des 87 spéciales.
+    Mesuré dans le jeu par `tests/freinages_speciales.gd` (headless, la Subaru au pilote prudent, toutes les
+    vraies spéciales ; `GRIP_SPECIALES`, `GRIP_VISE`, `GRIP_VOITURE`, `GRIP_CSV`, `GRIP_DETAIL=1` pour chaque
+    freinage) : les freinages de 20, 40 et 60 km/h au moins par km, la vitesse perdue au freinage par km, la
+    plus longue portion sans freiner. Fordol (Norvège 2) : de 0,95 à 2,37 gros freinages (60 km/h et plus)
+    par km, de 234 à 331 km/h perdus par km, 288 m au plus sans freiner au lieu de 506 ; Norvège 3 : de 0,36
+    à 1,43 gros freinages par km. Les dix spéciales les plus roulantes : de 251 à 294 km/h perdus par km. La
+    Sardaigne, le Portugal, le Mexique, Monte-Carlo 6 : inchangés. Toutes les spéciales ensemble : +1,7 % de
+    temps. Au pilote automatique (`tests/pointe.gd`, la Subaru), Fordol demande 65 s de pied levé au lieu de
+    52 (53 au lieu de 36 à l'attaque), sans un choc ; de même la Norvège 3, la Finlande 1, le Kenya 1, la
+    Suède 1, la Corse 5, le Japon 2 et Monte-Carlo 1 et 4 au pilote prudent. À l'attaque, Monte-Carlo reste
+    à la limite : la voiture y sort, avant comme après, dans les épingles verglacées.
   - *Les sauts sur les vraies routes* : une bosse ne devient tremplin que si l'on retombe sur sa ligne. La
     vitesse qu'on y aura est estimée le long de la trajectoire (22 m/s² en travers, 6 pour accélérer, 12 pour
     freiner, 275 km/h au plus ; à 10 % près de celles du pilote automatique), le vol calculé (la lèvre, la

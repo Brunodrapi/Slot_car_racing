@@ -604,7 +604,7 @@ func _sons(evts: Array) -> void:
 		elif e.type == "borne" and e.car == course.player:
 			son.joue("borne"); secousse = maxf(secousse, 0.25)
 		elif e.type == "neige" and e.car == course.player:
-			son.joue("neige"); secousse = maxf(secousse, 0.3 + 0.4 * float(e.force))
+			son.joue("neige", 0.35 + 0.65 * float(e.force)); secousse = maxf(secousse, 0.1 + 0.6 * float(e.force))
 			neigeEcran.jette(float(e.force))
 		elif e.type == "lap" and e.car == course.player:
 			var p := course.player

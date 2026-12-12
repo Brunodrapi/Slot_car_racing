@@ -318,11 +318,15 @@ var manoeuvreSens := 0.0     # … en marche arrière (-1) ou avant (1) ; il cha
 var bloqueT := 0.0           # coincée, gaz ouverts, depuis tant de secondes
 var objetsTouches := 0       # les arbres, rochers, troncs percutés (ObjetsRallye)
 var bornesFauchees := 0      # les bornes renversées (ObjetsRallye.BORNE : un petit bruit, pas un choc)
-var congeres := 0            # les congères où elle a plongé (ObjetsRallye.CONGERE : le splash, Effets et NeigeEcran)…
-var congereForce := 0.0      # … la dernière : sa force (0,2 à 1)…
-var congereX := 0.0          # … et où
+var congeres := 0            # les congères qu'elle a traversées (ObjetsRallye.CONGERE, défaites)
+var neiges := 0              # la neige qui vole d'une congère, traversée ou écornée (Effets)…
+var congereForce := 0.0      # … la dernière : la force de son splash (0 au pas, 1 lancée)…
+var congereX := 0.0          # … et où était la congère
 var congereY := 0.0
-var _congereT := 1.0         # depuis quand elle ne touche plus de congère (s)
+var splashs := 0             # la neige plein l'écran et le « fouf » (NeigeEcran) : au plus un tous les CONGERE_NOUVELLE
+var _splashT := 1.0          # depuis le dernier (s)…
+var _splashF := 0.0          # … et sa force
+var _frotteT := 1.0          # depuis qu'elle ne s'est plus frottée à une congère (s)
 var _dt := 1.0 / 120.0       # le pas en cours (update)
 var reculT := 0.0            # le nez contre un obstacle : il recule encore tant de secondes…
 var manoeuvreCap := NAN      # … et repartira dans cette direction (de biais, l'obstacle à côté)
@@ -577,12 +581,12 @@ func _objetContact(raceTime: float) -> bool:
 	if O == null: return false
 	var hit := O.contact(x, y, th, cls.length, cls.width)
 	# une borne ne fait pas mur : la voiture la fauche et continue (puis ce qu'il y aurait derrière) ; une
-	# congère non plus : elle y plonge et en ressort freinée (elles se chevauchent : quelques-unes au plus)
+	# congère non plus : elle la traverse, freinée, et la défait (elles se chevauchent : quelques-unes au plus)
 	var n := 0
 	while not hit.is_empty() and n < 4:
 		var so := O.sorte[int(hit[3])]
 		if so == ObjetsRallye.BORNE: _fauche(O, int(hit[3]), hit[0], hit[1])
-		elif so == ObjetsRallye.CONGERE: _congere(hit, n == 0)
+		elif so == ObjetsRallye.CONGERE: _congere(O, int(hit[3]), hit, n == 0)
 		else: break
 		n += 1
 		hit = O.contact(x, y, th, cls.length, cls.width)
@@ -613,37 +617,60 @@ func _fauche(O: ObjetsRallye, id: int, hnx: float, hny: float) -> void:
 	if not degats.is_empty() and not engineStopped: _enfonce(hnx, hny, sp * ObjetsRallye.BORNE_TOLE)
 
 
-## Une congère (le décor « neige ») : on y plonge sans rien casser (Bruno : « il faut qu'il ralentisse
-## beaucoup, que ça fasse un gros splash de neige qui remplisse l'écran, mais pas de dégât »). La voiture
-## en est sortie sans rebond (la neige garde ce qui y rentre) ; en y entrant, elle perd jusqu'à
-## ObjetsRallye.CONGERE_PLONGEE de sa vitesse (de face ; 15 % en la frôlant), puis, tant qu'elle s'y frotte,
-## CONGERE_FREIN. Ni tôle, ni moteur calé, ni abandon, et la pointe ne décroche pas. `freine` : une fois par pas.
-func _congere(hit: PackedFloat64Array, freine: bool) -> void:
+## Une congère (le décor « neige ») : on y entre sans rien casser (Bruno : « il faut qu'il ralentisse beaucoup,
+## que ça fasse un gros splash de neige qui remplisse l'écran, mais pas de dégât »), et elle est défaite
+## (« quand on rentre dedans, ça doit supprimer la congère ») : la voiture qui y entre de biais (plus de
+## ObjetsRallye.CONGERE_ANGLE) y laisse jusqu'à CONGERE_PLONGEE de sa vitesse (de face ; 15 % à peine de
+## biais), et la neige tassée retient presque tout ce qui y entre (CONGERE_RETIENT) : elle ne file pas loin
+## derrière. Frôlée, elle tient : la voiture glisse le long de la rangée, freinée (CONGERE_FREIN) tant qu'elle
+## s'y frotte. Le splash suit la vitesse (« à faible vitesse, pas de splash ») : rien sous CONGERE_SPLASH[0]
+## km/h, le plus gros à CONGERE_SPLASH[1]. Ni tôle, ni moteur calé, ni abandon, et la pointe ne décroche pas.
+## Le fantôme (de l'entraînement) ne la défait pas : il glisse le long, sans splash. `premiere` : une fois par pas.
+func _congere(O: ObjetsRallye, id: int, hit: PackedFloat64Array, premiere: bool) -> void:
 	var hnx := hit[0]
 	var hny := hit[1]
 	var cs := cos(th)
 	var sn := sin(th)
 	var vx := v * cs + vl * sn
 	var vy := v * sn - vl * cs
-	var impact := maxf(0, -vx * hnx - vy * hny)
-	x += hnx * (hit[2] + .035)
-	y += hny * (hit[2] + .035)
-	vx += hnx * impact; vy += hny * impact
 	var sp := Piste.hypot(vx, vy)
-	var garde := exp(-ObjetsRallye.CONGERE_FREIN * _dt) if freine else 1.0
-	if _congereT > ObjetsRallye.CONGERE_NOUVELLE and not fantome:
-		# elle y entre : le gros splash, d'autant plus gros qu'elle y entre vite et de face
-		var face := clampf(0.3 + impact / 8.0, 0, 1)
-		garde *= 1 - ObjetsRallye.CONGERE_PLONGEE * face
+	var impact := maxf(0, -vx * hnx - vy * hny)
+	var face := clampf(0.3 + impact / 8.0, 0, 1)
+	var garde := 1.0
+	var nouvelle := _frotteT > ObjetsRallye.CONGERE_NOUVELLE
+	var entre := not fantome and impact > 0.2 and impact > sp * sin(ObjetsRallye.CONGERE_ANGLE)
+	if entre:
+		# elle y entre : la congère est défaite
+		garde = 1 - ObjetsRallye.CONGERE_PLONGEE * face
+		impact *= ObjetsRallye.CONGERE_RETIENT
+		vx += hnx * impact; vy += hny * impact
 		w *= 0.7
+		O.fauche(id, atan2(vy, vx) if sp > 0.5 else atan2(-hny, -hnx))
 		congeres += 1
-		congereForce = clampf(0.25 + impact / 10.0 + sp / 70.0, 0.2, 1.0)
-		congereX = x - hnx * cls.width * 0.5
-		congereY = y - hny * cls.width * 0.5
-	if not fantome: _congereT = 0.0
+	else:
+		# frôlée : elle tient ; la voiture en est sortie, sans rebond, et glisse le long
+		x += hnx * (hit[2] + .035)
+		y += hny * (hit[2] + .035)
+		vx += hnx * impact; vy += hny * impact
+		if premiere: garde = exp(-ObjetsRallye.CONGERE_FREIN * _dt)
+		if nouvelle and not fantome: garde *= 1 - ObjetsRallye.CONGERE_PLONGEE * face
+		_frotteT = 0.0
 	vx *= garde; vy *= garde
 	v = vx * cs + vy * sn
 	vl = vx * sn - vy * cs
+	if fantome or not (entre or nouvelle): return
+	# la neige qui vole (Effets), et le splash à l'écran (NeigeEcran) : selon la vitesse
+	var S: Array = ObjetsRallye.CONGERE_SPLASH
+	congereForce = clampf((sp * 3.6 - float(S[0])) / (float(S[1]) - float(S[0])), 0, 1) * (0.55 + 0.45 * face)
+	congereX = O.x[id]
+	congereY = O.y[id]
+	neiges += 1
+	# (le long d'une rangée : un nouveau splash au plus tous les CONGERE_NOUVELLE, sauf s'il est bien plus gros —
+	# frôlée d'abord, puis prise de face)
+	if congereForce > 0 and (_splashT > ObjetsRallye.CONGERE_NOUVELLE or congereForce > _splashF + 0.15):
+		splashs += 1
+		_splashT = 0.0
+		_splashF = congereForce
 
 
 ## Le choc contre ce qui ne bouge pas (une protection, un objet) : (hnx, hny) la normale vers la voiture,
@@ -696,7 +723,8 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 	var T := track
 	var c := cls
 	_dt = dt
-	_congereT += dt
+	_splashT += dt
+	_frotteT += dt
 	if abandon: abandonT += dt
 	var wasStopped := engineStopped
 	engineCut = maxf(0, engineCut - dt)

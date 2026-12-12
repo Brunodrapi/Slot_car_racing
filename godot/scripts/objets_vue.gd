@@ -316,6 +316,18 @@ func _sol(c: Lot, i: int) -> void:
 					var a := k * TAU / 14
 					pts.append(o + u * cos(a) * along + u.orthogonal() * sin(a) * across)
 				return pts
+			# défaite (Voiture._congere) : il n'en reste que des paquets de neige éparpillés au ras du sol, poussés
+			# dans le sens où la voiture l'a traversée, et une trace aplatie
+			if O.tombees.has(i):
+				var d := Vector2.from_angle(float(O.tombees[i]))
+				c.polygone(ell.call(p + d * t * 0.4, t * 1.3, t * 0.75), Color(OMBRE_NEIGE, 0.12))
+				for k in 7:
+					var o := p + d * (0.2 + 1.6 * h.randf()) * t + d.orthogonal() * (h.randf() - 0.5) * t * 1.8
+					var a := t * (0.16 + 0.24 * h.randf())
+					c.polygone(ell.call(o + OMBRE_DECALE * a * 0.3, a * 1.45, a * 0.85), Color(OMBRE_NEIGE, 0.22))
+					c.polygone(ell.call(o, a * 1.4, a * 0.8), NEIGE[0])
+					c.polygone(ell.call(o - Vector2(0.08, 0.1) * a, a * 0.9, a * 0.45), NEIGE[2])
+				return
 			c.polygone(ell.call(p + OMBRE_DECALE * t * 0.45, t * 1.55, t * 0.95), OMBRE_NEIGE)
 			c.polygone(ell.call(p, t * 1.5, t * 0.9), NEIGE[0])
 			c.polygone(ell.call(p - Vector2(0.14, 0.18) * t, t * 1.2, t * 0.6), NEIGE[1])

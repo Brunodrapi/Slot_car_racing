@@ -126,12 +126,16 @@ func _bref(s: AudioStream) -> AudioStreamPlayer:
 
 var _joueA := {}
 
-func joue(nom: String) -> void:
+## `fort` : moins fort (de 0 à 1 ; la neige d'une congère traversée doucement).
+func joue(nom: String, fort := 1.0) -> void:
 	if not brefs.has(nom): return
 	var t := Time.get_ticks_msec()
 	if t - int(_joueA.get(nom, -1000)) < 80: return       # pas de rafale (voir echantillons)
 	_joueA[nom] = t
-	brefs[nom].play()
+	var l: AudioStreamPlayer = brefs[nom]
+	if not l.has_meta("db"): l.set_meta("db", l.volume_db)      # son volume à lui (la borne, plus bas)
+	l.volume_db = float(l.get_meta("db")) + linear_to_db(clampf(fort, 0.05, 1.0))
+	l.play()
 
 
 ## La voiture du joueur : son jeu de prises et les réglages de son moteur (audio.js, _voiture).

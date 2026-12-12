@@ -45,7 +45,8 @@ func ajoute(course: Course, dt: float, seule: Voiture = null) -> void:
 	for car in course.cars:
 		if seule != null and car != seule:
 			_retombees[car] = car.atterrissages      # (pas de gerbe en retard quand on la suivra)
-			_congeresVues[car] = car.congeres
+			_congeresVues[car] = car.neiges
+			_splashsVus[car] = car.splashs
 			continue
 		var h := car.th
 		var c := car.cls
@@ -61,9 +62,12 @@ func ajoute(course: Course, dt: float, seule: Voiture = null) -> void:
 			_retombees[car] = car.atterrissages
 			if terre: _retombee(car, course.track.solAt(car.s))
 		# une congère (Voiture._congere) : la neige explose autour de la voiture
-		if car.congeres != int(_congeresVues.get(car, 0)):
-			_congeresVues[car] = car.congeres
-			_splash(car)
+		if car.neiges != int(_congeresVues.get(car, 0)):
+			_congeresVues[car] = car.neiges
+			# la grosse gerbe avec le splash à l'écran ; les congères d'après, dans la foulée, juste une bouffée
+			var gros := car.splashs != int(_splashsVus.get(car, 0))
+			_splashsVus[car] = car.splashs
+			_splash(car, gros)
 		var spin: float = clampf(car.patineFx, 0, 1) if surRoute else 0.0
 		var slip: float = 1 - (1 - clampf(car.slide, 0, 1)) * (1 - spin * 0.85) if surRoute else 0.0
 		var v := absf(car.v)
@@ -124,14 +128,16 @@ func _retombee(car: Voiture, sol: int) -> void:
 			(0.8 + randf() * 0.7) * (0.8 + 0.5 * force), 0.9 + randf() * 0.6, col, 0.65)
 
 
-## UNE CONGÈRE : une grosse gerbe de neige là où la voiture y est entrée, projetée devant elle et de côté,
-## qui la recouvre presque, d'autant plus grosse qu'elle y est entrée fort (Voiture.congereForce).
+## UNE CONGÈRE défaite : une grosse gerbe de neige là où elle était, projetée devant la voiture et de côté,
+## qui la recouvre presque, d'autant plus grosse que la voiture l'a traversée vite (Voiture.congereForce) ; au
+## pas, la neige ne fait que s'effondrer autour d'elle (Bruno : « à faible vitesse, pas de splash »).
 var _congeresVues := {}
+var _splashsVus := {}
 const NEIGE_SPLASH := [Color8(250, 252, 255), Color8(236, 243, 250), Color8(214, 226, 240)]
 
 
-func _splash(car: Voiture) -> void:
-	var f := car.congereForce
+func _splash(car: Voiture, gros := true) -> void:
+	var f := car.congereForce if gros else car.congereForce * 0.25
 	var cs := cos(car.th)
 	var sn := sin(car.th)
 	var vx := car.v * cs + car.vl * sn
@@ -141,14 +147,14 @@ func _splash(car: Voiture) -> void:
 	var oy := car.y - car.congereY
 	var on := maxf(1e-3, Piste.hypot(ox, oy))
 	ox /= on; oy /= on
-	for i in int(26 + 40 * f):
+	for i in int(8 + 58 * f):
 		var a := randf() * TAU
 		var r := randf() * 1.6
-		var jet := (2.0 + randf() * 9.0) * (0.6 + f)
+		var jet := (2.0 + randf() * 9.0) * (0.15 + 1.45 * f)
 		var dx := cos(a) * 0.55 + ox * 0.6 + cs * 0.5
 		var dy := sin(a) * 0.55 + oy * 0.6 + sn * 0.5
 		_bouffee(car.congereX + cos(a) * r, car.congereY + sin(a) * r, dx * jet + vx * 0.35, dy * jet + vy * 0.35,
-			(0.7 + randf() * 1.1) * (0.8 + 0.7 * f), 1.0 + randf() * 0.9, NEIGE_SPLASH[i % 3], 0.85)
+			(0.7 + randf() * 1.1) * (0.6 + 0.9 * f), (0.6 + randf() * 0.6) * (1.0 + 0.5 * f), NEIGE_SPLASH[i % 3], 0.85)
 
 
 func _bouffee(x: float, y: float, vx: float, vy: float, r: float, vie: float, col: Color, opacite := 0.42) -> void:

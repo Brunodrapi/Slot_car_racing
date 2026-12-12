@@ -19,13 +19,14 @@ func _ready() -> void:
 
 
 func jette(force: float) -> void:
-	force = clampf(force, 0.2, 1.0)
+	force = clampf(force, 0.0, 1.0)
+	if force <= 0: return
 	# un nouveau splash par-dessus un autre : on garde le plus fort de ce qui reste
 	if _t > 0 and _force * _t / DUREE > force: return
 	_force = force
 	_t = DUREE
 	_paquets.clear()
-	for k in int(14 + 46 * force):
+	for k in int(6 + 54 * force):
 		var bosses := []
 		for j in 3 + randi() % 3:
 			var a := randf() * TAU

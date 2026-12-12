@@ -57,10 +57,16 @@ const BORNE_ELAN := 0.05          # la part de la vitesse qu'elle prend
 const BORNE_TOLE := 0.06          # ce qu'elle enfonce : tant de fois la vitesse (m/s), sans seuil (Voiture._enfonce)
 const CONGERES := [1.8, 2.8]      # d'une congère à la suivante, le long du bord (m)
 # une congère ne casse rien (Bruno : « il faut qu'il ralentisse beaucoup, que ça fasse un gros splash de neige qui
-# remplisse l'écran, mais pas de dégât ») : on y plonge (Voiture._congere), sans rebond, sans tôle, sans caler
-const CONGERE_PLONGEE := 0.5      # la part de la vitesse qu'elle prend en y entrant de face (0,15 en la frôlant)
-const CONGERE_FREIN := 2.5        # puis tant qu'on s'y frotte : la vitesse fond en exp(-CONGERE_FREIN·t)
-const CONGERE_NOUVELLE := 0.25    # sans la toucher depuis tant (s), on y replonge (un nouveau splash)
+# remplisse l'écran, mais pas de dégât ») : on y entre (Voiture._congere), sans rebond, sans tôle, sans caler, et
+# elle est défaite (Bruno : « quand on rentre dedans, ça doit supprimer la congère ») : il n'en reste qu'un peu
+# de neige éparpillée, qu'on retraverse sans rien sentir. À peine écornée, elle tient : on glisse le long.
+const CONGERE_ANGLE := deg_to_rad(10.0)   # on y entre (et on la défait) en y arrivant plus de biais que ça…
+const CONGERE_PLONGEE := 0.5      # … on y laisse jusqu'à tant de sa vitesse (de face ; 15 % à peine de biais)…
+const CONGERE_RETIENT := 0.85     # … et elle retient tant de ce qui y entre (on ne file pas loin derrière)
+# frôlée, elle tient : la voiture glisse le long de la rangée…
+const CONGERE_FREIN := 2.5        # … et la vitesse fond en exp(-CONGERE_FREIN·t) tant qu'elle s'y frotte
+const CONGERE_SPLASH := [25.0, 90.0]   # km/h : en dessous, pas de splash (Bruno : « à faible vitesse, pas de splash ») ; au-dessus, le plus gros
+const CONGERE_NOUVELLE := 0.25    # la neige plein l'écran et le « fouf » : au plus une fois en tant (s), le long d'une rangée
 const CONGERES_TROU := [0.05, 18.0, 45.0]   # par mètre, la chance d'une trouée, et sa longueur (m)
 
 var sorte := PackedInt32Array()
@@ -74,7 +80,7 @@ var angle := PackedFloat64Array()
 var graine := PackedInt32Array()  # chacun dessiné à sa façon
 var s := PackedFloat64Array()     # où il est le long de la spéciale
 var grille := {}                  # Vector2i → PackedInt32Array
-var tombees := {}                 # les bornes fauchées : objet → l'angle où elle est tombée (au sol, on la traverse)
+var tombees := {}                 # les bornes fauchées, les congères défaites : objet → l'angle où la voiture l'a poussée (on la traverse)
 var aRedessiner: Array[int] = []  # celles qui viennent de tomber, ou de se relever (ObjetsVue redessine leur paquet)
 # la signalisation de la spéciale (Rallye.signalisation) : rien n'y est posé, on voit les panneaux et les tentes
 const PANNEAU_LIBRE := 1.7        # autour d'un panneau (m, en plus de ce qu'on voit de l'objet)
@@ -279,14 +285,14 @@ func voisins(px: float, py: float) -> PackedInt32Array:
 	return res
 
 
-## Une borne fauchée : elle tombe dans le sens où la voiture l'a poussée.
+## Une borne fauchée, une congère défaite : elle tombe (ou la neige part) dans le sens où la voiture l'a poussée.
 func fauche(id: int, an: float) -> void:
 	if tombees.has(id): return
 	tombees[id] = an
 	aRedessiner.append(id)
 
 
-## Une nouvelle course : les bornes fauchées par la précédente se relèvent.
+## Une nouvelle course : les bornes fauchées par la précédente se relèvent, les congères sont refaites.
 func releve() -> void:
 	for id in tombees: aRedessiner.append(id)
 	tombees.clear()
@@ -339,6 +345,6 @@ func matiere(id: int) -> String:
 
 
 ## Un buisson est mou : on le percute comme une pile de pneus (Voiture._choc). (Une congère aussi, mais la
-## voiture n'y va plus : elle y plonge, Voiture._congere.)
+## voiture n'y va plus : elle la traverse, Voiture._congere.)
 func mou(id: int) -> bool:
 	return sorte[id] == CONGERE or sorte[id] == BUISSON

@@ -14,8 +14,13 @@ func _init() -> void:
 	var piste := Piste.charge("res://donnees/circuits/" + circuit)
 	var ok := true
 	for sorte in [ObjetsRallye.BORNE, ObjetsRallye.ROCHER]:
+		# (le premier objet de la sorte où la voiture n'a rien touché d'autre avant d'y arriver)
 		var r := _essai(piste, sorte, kmh / 3.6)
-		if r.is_empty():
+		var saute := 0
+		while not r.is_empty() and r.malPlace and saute < 8:
+			saute += 1
+			r = _essai(piste, sorte, kmh / 3.6, saute)
+		if r.is_empty() or r.malPlace:
 			print("PAS D'OBJET de cette sorte au bord de la route"); ok = ok and sorte != ObjetsRallye.BORNE; continue
 		print("%s à %.0f km/h : %s" % ["BORNE" if sorte == ObjetsRallye.BORNE else "ROCHER (pour comparer)", kmh, r.texte])
 		if sorte == ObjetsRallye.BORNE:
@@ -38,8 +43,9 @@ func _opts() -> Dictionary:
 
 
 ## La voiture lancée droit sur le premier objet de cette sorte, après le départ, au bord d'une portion
-## droite de la route ; ce qu'il en reste 1,5 s plus tard.
-func _essai(piste: Piste, sorte: int, v0: float) -> Dictionary:
+## droite de la route (le `saute`-ième après celui-là) ; ce qu'il en reste 1,5 s plus tard. `malPlace` : la
+## voiture a touché autre chose avant d'y arriver (un muret au bord de la route, là) : l'essai ne dit rien.
+func _essai(piste: Piste, sorte: int, v0: float, saute := 0) -> Dictionary:
 	var course := Course.new(piste, _opts(), Hasard.new(3))
 	var p := course.player
 	var O := piste.objets
@@ -56,7 +62,9 @@ func _essai(piste: Piste, sorte: int, v0: float) -> Dictionary:
 		var droit := true
 		for d in range(0, 40, 4):
 			if absf(piste.lineCurv(pr[0] - d, 0)) > 0.003: droit = false
-		if droit: id = k; break
+		if droit:
+			if saute == 0: id = k; break
+			saute -= 1
 	if id < 0: return {}
 	var pr := piste.project(O.x[id], O.y[id], O.s[id], 30)
 	p.place(pr[0] - 8, pr[2], v0)
@@ -66,6 +74,7 @@ func _essai(piste: Piste, sorte: int, v0: float) -> Dictionary:
 	var son := false
 	var vAvant := p.v
 	var vApres := -1.0
+	var malPlace := false
 	var trace := OS.get_environment("GRIP_TRACE") != ""
 	# jusqu'à 4 m après l'objet (plus loin, dans l'herbe, il y a autre chose)
 	for k in 90:
@@ -74,13 +83,14 @@ func _essai(piste: Piste, sorte: int, v0: float) -> Dictionary:
 		var v0_ := p.v
 		course.step(1.0)
 		for e in course.evenements: if e.type == "borne": son = true
+		if p.barrierHits != h0 and p.s < pr[0] - 3.5: malPlace = true
 		if vApres < 0 and (p.bornesFauchees != b0 or p.barrierHits != h0): vAvant = v0_; vApres = p.v
 		if trace: print("  %2d s %+.1f lat %+.2f v %.1f chocs %d objets %d bornes %d décroche %.2f" % [k, p.s - pr[0], p.lat, p.v * 3.6, p.barrierHits, p.objetsTouches, p.bornesFauchees, p.decroche])
 		if p.s > pr[0] + 4 or p.engineStopped: break
 	if vApres < 0: vApres = p.v
 	var tombee: bool = O.tombees.has(id)
 	var r := { tombee = tombee, traversee = p.s > pr[0] + 2, cale = p.engineStopped, decroches = p.decroches - avant.decroches,
-		perte = 1.0 - vApres / maxf(0.1, vAvant), degats = p.damage - avant.degats, son = son }
+		perte = 1.0 - vApres / maxf(0.1, vAvant), degats = p.damage - avant.degats, son = son, malPlace = malPlace }
 	r.texte = "%s · vitesse %.0f → %.0f km/h (−%.0f %%) · tôle +%.1f %% · %s · pointe décrochée %d fois · chocs %d%s" % [
 		"tombée" if tombee else ("percuté" if sorte != ObjetsRallye.BORNE else "debout"), vAvant * 3.6, vApres * 3.6, r.perte * 100, r.degats * 100,
 		"moteur calé" if r.cale else "moteur tourne", r.decroches, p.barrierHits - avant.chocs, " · son de la borne" if son else ""]

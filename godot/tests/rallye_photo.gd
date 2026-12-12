@@ -16,7 +16,7 @@
 ## GRIP_BORNE=1 (une spéciale à bornes : GRIP_SPECIALE=montecarlo-1) : la voiture posée sur la rangée de bornes,
 ## 10 m avant l'une d'elles ; une photo en la fauchant (borne-1), puis la borne couchée derrière (borne-2).
 ## GRIP_CONGERE=1 (GRIP_SPECIALE=neige) : la voiture lancée de biais dans la rangée de congères ; le splash
-## (congere-1, à l'entrée), puis 0,4 s (congere-2) et 1 s après (congere-3).
+## (congere-1, à l'entrée), puis 0,4 s (congere-2) et 1 s après (congere-3) ; lancée à GRIP_KMH (90).
 ## GRIP_VOITURE=<id> : une autre voiture de rallye (donnees/rallye-voitures.json).
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
@@ -154,17 +154,20 @@ func _process(dt: float) -> void:
 				if not droit: continue
 				var pr := T.project(O.x[k], O.y[k], O.s[k], 30)
 				var cote := signf(pr[2])
-				var lat0: float = cote * (absf(pr[2]) - O.r[k] - p.cls.width / 2 - 2.0)
-				var s0: float = pr[0] - 2.0 / tan(deg_to_rad(25.0))
-				p.place(s0, lat0, 25.0)
+				var v0 := float(OS.get_environment("GRIP_KMH")) / 3.6 if OS.get_environment("GRIP_KMH") != "" else 25.0
+				var loin := 2.0 if v0 > 8.3 else 0.9
+				var lat0: float = cote * (absf(pr[2]) - O.r[k] - p.cls.width / 2 - loin)
+				var s0: float = pr[0] - loin / tan(deg_to_rad(25.0))
+				p.place(s0, lat0, v0)
 				p.posePointe()
 				p.th = T.headingAt(s0) - cote * deg_to_rad(25.0)
-				p.v = 25.0; p.vl = 0; p.w = 0
+				p.v = v0; p.vl = 0; p.w = 0
 				p.decroche = 1e-3
+				jeu.effets.fumee.clear()        # (la poussière d'avant le saut de la voiture : rien à voir ici)
 				etapes = 1; derniere = t
 				print("  congère %d à %.0f m" % [k, pr[0]])
 				break
-		elif etapes == 1 and p.congeres > 0:
+		elif etapes == 1 and p.neiges > 0:
 			etapes = 2; derniere = t
 			await get_tree().create_timer(0.06).timeout
 			await _photo("congere-1")
