@@ -79,14 +79,17 @@ func _choix() -> void:
 		voitureId = CourseEnLigne.voitureDe(enLigne, voitureId)
 
 
-## GRIP RALLYE : le contre-la-montre sur la terre (Rallye), pas en ligne. « rally » : la pointe aimantée
-## (Voiture._pointe) ; « rallyold » : la première conduite, gardée pour comparer.
+## GRIP RALLYE : le contre-la-montre sur la terre (Rallye). « rally » : la pointe aimantée
+## (Voiture._pointe) ; « rallyold » : la première conduite, gardée pour comparer. En ligne : la table d'un
+## rallye (RallyeTable), toujours la pointe aimantée.
 const RALLYES := ["rally", "rallyold"]
 func rallye() -> bool:
-	return enLigne == null and String(App.reglages.get("mode", "")) in RALLYES
+	if enLigne != null: return enLigne.get("rallye") is Dictionary and not (enLigne.rallye as Dictionary).is_empty()
+	return String(App.reglages.get("mode", "")) in RALLYES
 
 
 func pointe() -> bool:
+	if enLigne != null: return rallye()
 	return rallye() and String(App.reglages.get("mode", "")) == "rally"
 
 
@@ -223,6 +226,8 @@ func _depart() -> void:
 	if enLigne == null and not programme.is_empty(): Championnat.grille(course, programme)
 	# le rallye complet : la voiture repart avec la tôle de la spéciale d'avant (moins ce que l'assistance a réparé)
 	if enLigne == null and App.epreuveRallye != null and rallye(): App.epreuveRallye.poseTole(course.player)
+	# le rallye en ligne : la tôle de la spéciale d'avant, et le temps de l'assistance dans le chrono de celle-ci
+	if enLigne != null and rallye() and not course.spectator: _toleTable()
 	prec.clear()
 	if nuit:
 		nuit.queue_free()
@@ -231,17 +236,23 @@ func _depart() -> void:
 	if _nuit() or piste.tunnels.size():
 		nuit = Nuit.new(self, _nuit())
 		add_child(nuit)
+	# en ligne sans contact (le rallye à plusieurs : tout le monde part de la même ligne) : les voitures des
+	# autres se voient à travers, la sienne par-dessus
+	var traversees := enLigne != null and course.noContact and not course.spectator
 	for car in course.cars:
 		var vue := VoitureVue.new(Catalogue.dessin(car.cls.id, car.livree))
 		vue.nuit = _nuit()
-		if car.fantome:
+		if car.fantome or (traversees and car != course.player):
 			# Le fantôme se voit à travers (FANTOME_ALPHA), son ombre aussi.
-			vue.modulate = Color(1, 1, 1, 0.42)
-			vue.ombre.modulate.a *= 0.42
+			var a := 0.42 if car.fantome else 0.55
+			vue.modulate = Color(1, 1, 1, a)
+			vue.ombre.modulate.a *= a
 		add_child(vue)
 		vues.append(vue)
 		if nuit: nuit.ajouteVoiture(vue, car)
 		prec.append(PackedFloat64Array([car.x, car.y, car.th]))
+	if traversees and vues.size() > 1:
+		move_child(vues[course.cars.find(course.player)], vues[-1].get_index())
 	camInit = false
 	finieDepuis = -1.0
 	enPause = false
@@ -254,8 +265,26 @@ func _depart() -> void:
 	son.silence()
 	pause.visible = false
 	hud.nouvelleCourse(course)
+	if course.player.penaliteDepart > 0:
+		hud.annonce(Textes.t("rallyServiceDone", "+%.1f s" % course.player.penaliteDepart).to_upper(), Color("#ffb4a2"))
 	spectateur.visible = course.spectator
 	if course.spectator: spectateur.commence(course)
+
+
+## LE RALLYE EN LIGNE : à la première spéciale, une voiture neuve ; ensuite celle qu'on a laissée (moins ce que
+## l'assistance a réparé), et ce que l'assistance a coûté, compté dans le chrono de cette spéciale.
+func _toleTable() -> void:
+	var p := course.player
+	if int(enLigne.get("championnat", {}).get("index", 0)) == 0:
+		App.toleRallye = PackedFloat32Array()
+		App.penaliteRallye = 0.0
+	if App.toleRallye.size() == Voiture.ENFONCE_zones and not p.degats.is_empty():
+		p.enfoncement = App.toleRallye.duplicate()
+		var m := 0.0
+		for z in p.enfoncement: m = maxf(m, z)
+		p.damage = clampf(m / Voiture.ENFONCE_max, 0.0, 1.0)
+	p.penaliteDepart = App.penaliteRallye
+	App.penaliteRallye = 0.0
 
 
 func _courseEnLigne(_modele: Voiture.Modele, _cat: String, h: Hasard) -> Course:
@@ -715,7 +744,7 @@ func _process(dt: float) -> void:
 		finieDepuis += dt
 		if finieDepuis > 2.5:
 			App.derniereCourse = course
-			if App.epreuveRallye != null: App.epreuveRallye.arrivee(course)
+			if App.epreuveRallye != null and not App.epreuveRallye.table: App.epreuveRallye.arrivee(course)
 			App.aller("resultats")
 			finieDepuis = -100.0
 

@@ -60,6 +60,8 @@ func _ready() -> void:
 
 # ---------- le dessin ----------
 func _draw() -> void:
+	# (l'écran qu'on quitte se dessine parfois une dernière fois, quand l'épreuve est déjà rangée)
+	if classement and App.epreuveRallye == null: return
 	tel = Tel.actif()
 	k = size.x / 390.0 if tel else clampf(size.y / 720.0, 0.75, 2.0)
 	W = size.x / k
@@ -295,18 +297,23 @@ func _classement() -> void:
 	var suivante := ""
 	if not e.termine and e.etape < sp.size():
 		suivante = Textes.t("stageNum", e.etape + 1) + " · " + Rallye.nomSpeciale(String(sp[e.etape].id))
+	# les boutons : la spéciale suivante et le menu ; en ligne (la table d'un rallye), retour à la table —
+	# l'hôte y donnera le départ de la suivante — et quitter la table
+	var principal := Textes.t("rallyToTable") if e.table else (Textes.t("rallyNext") if suivante != "" else "")
+	var second := [func(): Reseau.net.leave(); App.enLigne = null; App.aller("accueil"), Textes.t("rallyLeaveTable")] if e.table \
+		else [func(): App.aller("accueil"), Textes.t("rallyMenu")]
 	if tel:
 		var y := basBoutons - hBtn
-		boutons.append([Rect2(marge, y, W - 2 * marge, hBtn), func(): App.aller("accueil"), false, Textes.t("rallyMenu")])
-		if suivante != "":
+		boutons.append([Rect2(marge, y, W - 2 * marge, hBtn), second[0], false, second[1]])
+		if principal != "":
 			y -= hBtn + 10
-			boutons.insert(0, [Rect2(marge, y, W - 2 * marge, hBtn), e.depart, true, Textes.t("rallyNext")])
+			boutons.insert(0, [Rect2(marge, y, W - 2 * marge, hBtn), e.depart, true, principal])
 	else:
 		var wB := 300.0
 		var x := W - marge - wB
-		boutons.append([Rect2(x, basBoutons - hBtn, wB, hBtn), func(): App.aller("accueil"), false, Textes.t("rallyMenu")])
-		if suivante != "":
-			boutons.insert(0, [Rect2(x - 12 - 380, basBoutons - hBtn, 380, hBtn), e.depart, true, Textes.t("rallyNext")])
+		boutons.append([Rect2(x, basBoutons - hBtn, wB, hBtn), second[0], false, second[1]])
+		if principal != "":
+			boutons.insert(0, [Rect2(x - 12 - 380, basBoutons - hBtn, 380, hBtn), e.depart, true, principal])
 	var basTableau: float = boutons[0][0].position.y - (12.0 if tel else 16.0)
 	# (au-dessus des boutons, la prochaine spéciale)
 	if suivante != "":
@@ -370,7 +377,11 @@ func _tableau(r: Rect2) -> void:
 	_carte(r)
 	var n := classe.size()
 	var hEnt := 26.0 if tel else 34.0
-	var hl := minf((r.size.y - hEnt - 8) / maxf(1, n), 58.0 if tel else 74.0)
+	var forfaits := classe.any(func(p): return bool(p.get("forfait", false)))
+	var hNote := 20.0 if forfaits else 0.0
+	var hl := minf((r.size.y - hEnt - 8 - hNote) / maxf(1, n), 58.0 if tel else 74.0)
+	if forfaits:
+		Style.texte(self, Textes.t("rallyForfaitNote", int(RallyeTable.FORFAIT_PLUS)), Vector2(r.position.x + 12, r.end.y - 8), 11 if tel else 13, Paddock.PC_ROUGE, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24)
 	var fE := 11 if tel else 14
 	var fN := 15 if tel else 21
 	var fT := 13 if tel else 18
@@ -421,7 +432,9 @@ func _tableau(r: Rect2) -> void:
 		if p.abandon:
 			Style.texte(self, Textes.t("rallyDnf"), Vector2(cTotal - wTemps * 2, cy + fT * 0.36), fT, Paddock.PC_ROUGE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps * 2)
 			continue
-		Style.texte(self, Style.temps(float(p.temps)), Vector2(cES - wTemps, cy + fT * 0.36), fT, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+		# (en ligne, qui n'est pas arrivé prend le temps forfaitaire : en rouge, marqué)
+		var forfait := bool(p.get("forfait", false))
+		Style.texte(self, Style.temps(float(p.temps)) + ("*" if forfait else ""), Vector2(cES - wTemps, cy + fT * 0.36), fT, Paddock.PC_ROUGE if forfait else Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
 		Style.texte(self, Style.temps(float(p.total)), Vector2(cTotal - wTemps, cy + fT * 0.36), fT, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
 		if not tel and i > 0:
 			Style.texte(self, "+" + Style.temps(float(p.total) - tete), Vector2(cEcart - wTemps, cy + fT * 0.36), fT, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
@@ -592,6 +605,7 @@ func _touche(p: Vector2) -> void:
 		_recule()
 		return
 	if classement:
+		if App.epreuveRallye == null: return
 		for o in options:
 			if o[0].has_point(p):
 				_repare(o[1])
@@ -657,13 +671,14 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if classement and (App.epreuveRallye == null or boutons.is_empty()): return
 	if classement:
 		if e.is_action_pressed("ui_accept"):
 			get_viewport().set_input_as_handled()
 			boutons[0][1].call()
 		elif e.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
-			App.aller("accueil")
+			boutons[-1][1].call()          # MENU PRINCIPAL, ou QUITTER LA TABLE en ligne
 		elif _service() and (e.is_action_pressed("ui_left") or e.is_action_pressed("ui_up")):
 			get_viewport().set_input_as_handled()
 			_repare(App.epreuveRallye.reparation - 1)

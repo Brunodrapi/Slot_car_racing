@@ -254,7 +254,7 @@ func _carteRallye(i: int, r: Rect2) -> void:
 	var carre := Rect2(r.position.x + 12, r.position.y + 10, m, m)
 	draw_rect(carre, c[0])
 	if _nuit(): draw_rect(carre, Color(NUIT_FOND, 0.6))
-	_carteDesSpeciales(R, carre.grow(-7), c[1])
+	carteDesSpeciales(self, R, carre.grow(-7), c[1])
 	var x := carre.end.x + 14
 	var place := r.end.x - 14 - x
 	var fN := 24 if tel else 32
@@ -403,8 +403,9 @@ static func _points(S: Dictionary, o := Vector2.ZERO) -> PackedVector2Array:
 
 
 ## La carte d'un rallye dans `r` : toutes ses spéciales à leur vraie place (S.o), à l'encre du rallye, leur
-## départ en vert. Les premières spéciales n'ont pas de place sur une carte : chacune dans sa case.
-func _carteDesSpeciales(R: Dictionary, r: Rect2, encre: Color) -> void:
+## départ en vert. Les premières spéciales n'ont pas de place sur une carte : chacune dans sa case. (La table
+## en ligne, SalonRallye, la dessine aussi.)
+static func carteDesSpeciales(ci: CanvasItem, R: Dictionary, r: Rect2, encre: Color) -> void:
 	var sp: Array = R.speciales
 	if sp.is_empty(): return
 	var cases := []
@@ -440,9 +441,9 @@ func _carteDesSpeciales(R: Dictionary, r: Rect2, encre: Color) -> void:
 		for pts in traces:
 			var p := PackedVector2Array()
 			for q in pts: p.append(o + (q - b.position) * sc)
-			draw_polyline(p, Color(0, 0, 0, 0.5), 4, true)
-			draw_polyline(p, Color(encre, 0.9), 2, true)
-		for pts in traces: draw_circle(o + (pts[0] - b.position) * sc, 3, Color("#3cc84b"))
+			ci.draw_polyline(p, Color(0, 0, 0, 0.5), 4, true)
+			ci.draw_polyline(p, Color(encre, 0.9), 2, true)
+		for pts in traces: ci.draw_circle(o + (pts[0] - b.position) * sc, 3, Color("#3cc84b"))
 
 
 ## Le tracé de la spéciale dans `r`, coloré par surface : le départ, les intermédiaires, les sauts, l'arrivée.
@@ -480,8 +481,18 @@ func _trace(S: Dictionary, r: Rect2) -> void:
 
 # ---------- les gestes ----------
 func _choisit(i: int) -> void:
+	# ouvert depuis la table en ligne (SalonRallye, App.choixTable) : le rallye de la table, ou une spéciale de
+	# plus à son programme ; puis on y retourne
+	if App.choixTable == "rallye" and niveau == 0:
+		_pourLaTable({ id = String(liste[i].id) })
+		return
+	if App.choixTable == "speciale" and niveau == 1:
+		var l: Array = (Reseau.net.settings().get("rallye", {}).get("speciales", []) as Array).duplicate()
+		l.append(String(liste[i].id))
+		_pourLaTable({ speciales = l })
+		return
 	if niveau == 0:
-		if App.rallyeEntier:
+		if App.rallyeEntier and App.choixTable == "":
 			App.epreuveRallye = preload("res://scripts/rallye_complet.gd").new(liste[i], App.reglages.nom, Catalogue.rallyeChoisi(App.reglages))
 			App.epreuveRallye.depart()
 			return
@@ -500,7 +511,14 @@ func _recule() -> void:
 		_rallyes()
 		choix = maxi(0, liste.find(r))
 		queue_redraw()
+	elif App.choixTable != "": App.aller("salon")
 	else: App.aller("garageRallye")
+
+
+## Le choix fait pour la table : l'hôte le pose sur la table (SalonRallye.regle), et retourne au salon.
+func _pourLaTable(patch: Dictionary) -> void:
+	SalonRallye.regle(patch)
+	App.aller("salon")
 
 
 ## Le doigt (et la souris, que le jeu change aussi en doigt) : un appui sans glisser choisit ce qu'il

@@ -27,6 +27,12 @@ var championnatSolo := {}
 var championnatResultats := {}
 var enLigne = null                     # la course de la table en ligne (Net.onStart), ou null
 var resultatsGo := 0                   # en ligne : la course (son départ) dont championnatResultats tient les points
+# LE RALLYE EN LIGNE (RallyeTable) : la tôle de sa voiture d'une spéciale à l'autre, le temps de l'assistance
+# à compter dans la spéciale suivante ; et le choix d'un rallye ou d'une spéciale pour la table (ChoixSpeciale
+# ouvert depuis la table : « rallye » ou « speciale », vide sinon)
+var toleRallye := PackedFloat32Array()
+var penaliteRallye := 0.0
+var choixTable := ""
 
 
 func _ready() -> void:
@@ -319,7 +325,13 @@ func lanceCourseRapide() -> void:
 
 func finSession(course: Course) -> void:
 	var programme: Dictionary = enLigne.get("championnat", {}) if enLigne != null else championnatSolo
-	championnatResultats = Championnat.attribue(programme, course) if not programme.is_empty() else {}
+	# le rallye en ligne : les temps de la spéciale, la tôle qu'on garde, et le classement aux temps cumulés
+	if enLigne != null and RallyeTable.du(programme):
+		championnatResultats = RallyeTable.attribue(programme, course)
+		toleRallye = course.player.enfoncement.duplicate() if not course.player.degats.is_empty() and not course.spectator else PackedFloat32Array()
+		epreuveRallye = EpreuveRallye.new({}, "", "", false)
+		epreuveRallye.depuisTable(championnatResultats, enLigne.get("rallye", {}), Reseau.net.pid)
+	else: championnatResultats = Championnat.attribue(programme, course) if not programme.is_empty() else {}
 	# en ligne, l'hôte garde ces points tout de suite : s'il recharge avant de passer à la suite, ils
 	# ne sont pas perdus (RepriseTable)
 	resultatsGo = int(Reseau.net.settings().get("go", 0)) if enLigne != null else 0
@@ -350,7 +362,9 @@ func championnatSuivant(resultats: Dictionary, precedent: Dictionary) -> Diction
 
 func sessionSuivante() -> void:
 	if enLigne != null:
-		if Reseau.net.isHost():
+		if Reseau.net.isHost() and RallyeTable.du(championnatResultats):
+			Reseau.net.table.championnat = RallyeTable.suivant(championnatResultats)
+		elif Reseau.net.isHost():
 			Reseau.net.table.championnat = championnatSuivant(championnatResultats, Reseau.net.settings().get("championnat", {}))
 		resultatsGo = 0
 		retourTable()
@@ -398,7 +412,6 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 			neuf = PaddockTel.new("champ") if ChampTel.enCours() else ChampionnatTel.new()
 		elif nom == "paddock" and mode in ["race", "timetrial", "training"]: neuf = PaddockTel.new(mode)
 		elif nom == "resultats" and derniereCourse != null: neuf = ResultatsTel.new(derniereCourse, bool(opts.get("podium", false)))
-		elif nom == "salon": neuf = SalonTel.new()
 		elif nom == "installer": neuf = InstallerTel.new()
 		if neuf != null:
 			ecran = neuf
@@ -418,7 +431,8 @@ func aller(nom: String, opts: Dictionary = {}) -> void:
 		"comment": ecran = CommentJouer.new()
 		"garageRallye", "classementRallye": ecran = preload("res://scripts/ui/garage_rallye.gd").new()
 		"speciales": ecran = ChoixSpeciale.new()
-		"salon": ecran = Salon.new()
+		# SLOTLESS RALLY : le multijoueur est celui des rallyes (SalonRallye), au téléphone comme à l'ordinateur
+		"salon": ecran = SalonRallye.new()
 		"programme": ecran = ProgrammeCourse.new()
 	get_tree().root.add_child.call_deferred(ecran)
 
@@ -453,7 +467,8 @@ func _tourne() -> void:
 
 ## L'hôte a donné le départ : tous les écrans de la table partent en course en même temps.
 func demarreEnLigne(cfg: Dictionary) -> void:
-	if Catalogue.circuits().filter(func(c): return c.id == cfg.trackId).is_empty():
+	var speciale: bool = cfg.get("rallye") is Dictionary and not (cfg.rallye as Dictionary).is_empty() and not Rallye.infoSpeciale(String(cfg.trackId)).is_empty()
+	if not speciale and Catalogue.circuits().filter(func(c): return c.id == cfg.trackId).is_empty():
 		# un circuit que cette version n'a pas (un circuit perso du jeu web) : on reste au salon
 		Reseau.net.error = "table introuvable"
 		Reseau.net.backToLobby()
@@ -465,7 +480,7 @@ func demarreEnLigne(cfg: Dictionary) -> void:
 ## L'invité ne voit plus l'hôte (Net._hotePerdu) : il sort de la course, et l'attend au salon.
 func hotePerdu() -> void:
 	enLigne = null
-	if not (ecran is Salon or ecran is SalonTel): aller("salon")
+	if not (ecran is Salon or ecran is SalonTel or ecran is SalonRallye): aller("salon")
 
 
 ## Après le drapeau, ou en quittant une course en ligne : la table reste ouverte.

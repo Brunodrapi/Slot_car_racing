@@ -205,6 +205,7 @@ var lapTimes: Array[float] = []
 var lapSale := false
 var bestLap := -1.0
 var lapStart := 0.0
+var penaliteDepart := 0.0   # le rallye en ligne : le temps de l'assistance d'avant, compté dans le chrono de la spéciale
 var inters := PackedFloat64Array()   # GRIP RALLYE, la spéciale : les temps aux intermédiaires (Piste.intermediaires)
 var throttle := 0.0
 var offT := 0.0
@@ -450,14 +451,16 @@ func _advance(dss: float, raceTime: float) -> void:
 				started = true; lapSale = false; lapStart = raceTime
 		elif lap == 0:
 			for si in T.intermediaires:
-				if before < si and after >= si and inters.size() < T.intermediaires.size(): inters.append(raceTime - lapStart)
+				if before < si and after >= si and inters.size() < T.intermediaires.size(): inters.append(raceTime - lapStart + penaliteDepart)
 			if before < T.arrivee and after >= T.arrivee:
-				var lt := raceTime - lapStart
+				var lt := raceTime - lapStart + penaliteDepart
 				lapTimes.append(lt)
 				lapOk.append(not lapSale)
 				if not lapSale and (bestLap < 0 or lt < bestLap): bestLap = lt
 				if bestLapBrut < 0 or lt < bestLapBrut: bestLapBrut = lt
 				lap += 1
+				# l'heure de l'arrivée (en ligne, l'hôte en tire celle de l'arrivée : NetDrive, finishTime)
+				lapStart = raceTime
 		s = T.wrap_(after)
 		return
 	if before < T.length / 2 and after >= T.length / 2:

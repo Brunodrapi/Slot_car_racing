@@ -370,7 +370,7 @@ func _draw() -> void:
 	var speciale := course.track.ouverte
 	var meilleur := p.bestLap
 	if speciale:
-		enTour = p.lapTimes[-1] if p.finished and p.lapTimes.size() else (course.time - p.lapStart if p.started else 0.0)
+		enTour = p.lapTimes[-1] if p.finished and p.lapTimes.size() else (course.time - p.lapStart + p.penaliteDepart if p.started else p.penaliteDepart)
 		meilleur = float(App.reglages.get("recordsRallye", {}).get(jeu._cleRallye(), -1.0))
 	_chrono(px, y0, pw, ph, Textes.t(course.phase) if course.dureeSession > 0 else (Textes.t("stage") if speciale else (Textes.t("lapVoid") if nul else Textes.t("lap"))), Style.temps(maxf(0, course.dureeSession - course.time)) if course.dureeSession > 0 else Style.temps(enTour), true, drapeaux, nul, mobile)
 	_chrono(px, y0 + ph + 4, pw, ph, Textes.t("best"), Style.temps(meilleur), false, [], false, mobile)

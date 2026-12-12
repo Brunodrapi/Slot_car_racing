@@ -69,6 +69,10 @@ const NET_FINISH_GRACE := 30.0
 # Rallye.stop), au plus ARRIVEE_SPECIALE_MAX
 const ARRIVEE_SPECIALE := 6.0
 const ARRIVEE_SPECIALE_MAX := 18.0
+# LE RALLYE EN LIGNE (RallyeTable) : le premier arrivé, l'hôte attend les autres tant de secondes (sur une
+# spéciale, les écarts se comptent en dizaines de secondes, pas en dixièmes) ; qui n'est pas arrivé prend le
+# temps forfaitaire.
+const RALLYE_GRACE := 120.0
 var _arriveeT := -1.0
 # GRIP RALLYE : revenir sur la piste coûte tant de secondes au chrono
 const PENALITE_PISTE := 30.0
@@ -153,6 +157,10 @@ func _buildGrid(opts: Dictionary) -> void:
 		var joueur: bool = (h != null and bool(h.get("local", false))) if humans != null else humain
 		var s0 := T.length - 8 - i * gap
 		var lat0 := (1.0 if i % 2 == 0 else -1.0) * minf(T.halfWidth * 0.45, c.width * 0.9)
+		# une spéciale à plusieurs (le rallye en ligne) : tout le monde sur la ligne, les voitures se traversent
+		if T.ouverte and humans != null:
+			s0 = T.depart - c.length * 0.6
+			lat0 = 0.0
 		var ai: Dictionary = roster[i % roster.size()]
 		var modele: Voiture.Modele
 		if h != null:
@@ -302,6 +310,12 @@ func step(gaz: float) -> void:
 			_finish()
 
 
+## En ligne, le temps laissé aux autres après le premier arrivé : 30 s sur un circuit, RALLYE_GRACE sur une
+## spéciale.
+func graceArrivee() -> float:
+	return RALLYE_GRACE if track.ouverte else NET_FINISH_GRACE
+
+
 ## La coche des stands du joueur : une intention, pas une quatrième position de ligne.
 func demandeStand(oui: bool) -> void:
 	if stands: player.pitAsk = oui
@@ -421,9 +435,11 @@ func _simulate(gaz: float) -> void:
 				car.finished = true
 				car.finishTime = car.lapTimes[-1]
 				evenements.append({ type = "finish", car = car })
-				if state == "racing":
+				if state == "racing" and netDrive == null:
 					state = "finishing"; finishTimer = ARRIVEE_SPECIALE; finishDeadline = time + finishTimer
 					_arriveeT = time
+				elif state == "racing" and netDrive.host:
+					state = "finishing"; finishTimer = RALLYE_GRACE; finishDeadline = time + finishTimer
 			if mode == "race" and dureeSession <= 0 and car.lap >= laps and not car.finished:
 				car.finished = true
 				car.finishTime = time

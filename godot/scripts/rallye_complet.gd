@@ -18,9 +18,11 @@ const REPARATION_BASE := 5.0
 const REPARATION_PLEINE := 80.0
 var enfoncement := PackedFloat32Array()    # la tôle du joueur à l'arrivée de la dernière spéciale (vide : neuve)
 var reparation := 0                        # le niveau choisi pour la prochaine assistance
+var table := false                         # le rallye en ligne (RallyeTable) : le classement vient de la table
 
-func _init(r: Dictionary, joueur: String, voiture: String) -> void:
+func _init(r: Dictionary, joueur: String, voiture: String, ia := true) -> void:
 	rallye = r
+	if not ia: return
 	classe.append({nom = joueur, voiture = voiture, joueur = true, total = 0.0, temps = 0.0, abandon = false})
 	var autos := Catalogue.voituresDe("rally")
 	autos.shuffle()
@@ -83,7 +85,33 @@ func poseTole(car: Voiture) -> void:
 	car.damage = clampf(m / Voiture.ENFONCE_max, 0.0, 1.0)
 
 
+## LE RALLYE EN LIGNE, vu de cet écran après une spéciale : le classement aux temps cumulés de la table
+## (RallyeTable.attribue), la tôle de sa voiture (App.toleRallye) pour l'assistance.
+func depuisTable(p: Dictionary, r: Dictionary, moi: String) -> void:
+	table = true
+	var sp := (p.get("manches", []) as Array).map(func(m): return { id = String(m.circuit) })
+	var nom := RallyeTable.nom(r)
+	rallye = { id = String(r.get("id", "")), nom = nom, nom_en = nom, speciales = sp }
+	etape = int(p.get("faites", 0))
+	termine = etape >= sp.size()
+	classe = RallyeTable.classe(p, moi)
+	var assiste: bool = bool(r.get("assistance", true)) and bool(r.get("degats", true))
+	enfoncement = App.toleRallye.duplicate() if assiste else PackedFloat32Array()
+	reparation = 0
+
+
 func depart() -> void:
+	# en ligne : l'assistance choisie va au chrono de la spéciale suivante (Voiture.penaliteDepart), puis
+	# retour à la table, où l'hôte donnera le départ
+	if table:
+		App.penaliteRallye = cout(reparation) if not termine else 0.0
+		# (sans assistance, la tôle repart telle quelle : App.toleRallye, gardée par App.finSession)
+		if not termine and enfoncement.size():
+			var part: float = REPARATIONS[reparation]
+			for i in enfoncement.size(): enfoncement[i] *= 1.0 - part
+			App.toleRallye = enfoncement.duplicate()
+		App.sessionSuivante()
+		return
 	if etape > 0: _assistance()
 	App.reglages.speciale = rallye.speciales[etape].id
 	App.reglages.mode = "rally"

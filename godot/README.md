@@ -966,6 +966,51 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     voitures de rallye (GRIP_VOITURE) : la Delta S4 en Corse 1, Finlande 1, Mexique 2, Suède 1 et sur le
     croquis, la Mini en Corse 1, Finlande 1 et au Kenya 1, la Subaru à Monte-Carlo 1, la F40 en Grèce 2 —
     rien à signaler (la Mini, traction, met 255 s en Corse 1 contre 207 pour la Delta S4).
+- **L'assistance entre les spéciales** (Bruno : « Dans les rallyes complet entre les spéciales, il faut pouvoir
+  réparer la voiture. Cette réparation va coûter du temps en fonction d'un niveau de réparation à faire sur le
+  temps total ») : la tôle d'une spéciale suit la voiture à la suivante (`EpreuveRallye.enfoncement`,
+  `poseTole`). Au classement, entre deux spéciales, la carte ASSISTANCE (à gauche du tableau à l'ordinateur,
+  au-dessus des boutons au téléphone) : l'état de la voiture (la part intacte, en barre), puis AUCUNE,
+  PARTIELLE (la moitié des dégâts) ou COMPLÈTE, chacune avec ce qu'elle coûte et ce qu'elle laisse, et le
+  total et la place qu'on aurait après. Le prix : 5 s + 80 s × la part des dégâts réparée
+  (`REPARATION_BASE`, `REPARATION_PLEINE`) — la moitié d'une voiture à 65 % coûte 19 s, la remettre à neuf
+  33 s ; rien si elle est intacte. Le temps s'ajoute au total (et se voit sur sa ligne : « assistance +19,0 s »),
+  le classement se refait avec. Les flèches (ou le doigt) choisissent, SPÉCIALE SUIVANTE la fait.
+  `tests/assistance_rallye.tscn` vérifie le prix, la réparation partielle et complète, la place, la tôle posée.
+- **Le rallye à plusieurs** (Bruno : « le multijoueur doit aussi être mis à jour vis-à-vis du rallye : soit
+  rallye complet, soit un choix de spéciales dans divers rallyes, un peu comme l'option championnat […] de
+  jour, de nuit, etc. ») : MULTIJOUEUR mène à la table d'un rallye (`scripts/ui/salon_rallye.gd`, qui
+  remplace le salon des circuits au téléphone comme à l'ordinateur ; `scripts/reseau/rallye_table.gd`).
+  - *L'entrée* : OUVRIR UNE TABLE (un code de quatre lettres) ou REJOINDRE avec le code d'un ami.
+  - *La table* : les pilotes (leur voiture, hôte, toi, prêt ou non) ; TA VOITURE, une voiture de rallye, ‹ › ;
+    l'ÉPREUVE — RALLYE COMPLET (un rallye, ‹ › ou toucher sa carte pour le prendre dans la liste des rallyes ;
+    ses spéciales et leurs kilomètres) ou SPÉCIALES AU CHOIX (« + AJOUTER UNE SPÉCIALE » ouvre la liste des
+    rallyes, on y touche une spéciale de n'importe quel rallye, ✕ la retire ; jusqu'à 12, dans l'ordre où on les
+    ajoute) — ; puis JOUR / NUIT, DÉGÂTS, ASSISTANCE. L'hôte règle, les autres voient ; il retrouve sa dernière
+    table (`App.reglages.tableRallye`). En bas : PRÊT pour les invités, DÉPART ! pour l'hôte quand tout le monde
+    l'est (au moins deux pilotes, tous avec cette version : `rallyeTable` sur le fil).
+  - *Une spéciale en ligne* : la formule « ghost » de la table (sans contact, les voitures des autres en
+    transparence), sans IA ; tout le monde part en même temps de la même ligne ; la pointe aimantée, la nuit
+    et les dégâts de la table. Le premier arrivé, l'hôte attend les autres 120 s (`Course.RALLYE_GRACE`, au
+    lieu des 30 s d'un circuit ; les dix dernières bipent) ; qui n'est pas arrivé (encore en route, ou
+    abandon) prend le temps forfaitaire : celui du plus lent arrivé + 30 s (`RallyeTable.FORFAIT_PLUS`), il
+    reste au rallye, marqué d'un * rouge au classement. Pas de records en ligne.
+  - *Le programme* (comme le championnat d'une table de circuits, `Net.table.championnat`, gardé par
+    RepriseTable) : une manche par spéciale, les temps de chacun, le classement aux temps cumulés — le même
+    écran que le rallye complet solo, avec RETOUR À LA TABLE et QUITTER LA TABLE. Pendant le rallye, la table
+    montre « EN COURS · ES n / N » et le classement ; l'épreuve et les voitures ne changent plus jusqu'à
+    l'arrivée (l'hôte peut ARRÊTER LE RALLYE). Le rallye fini, DÉPART ! en lance un nouveau.
+  - *L'assistance en ligne* (la case ASSISTANCE, avec les dégâts) : chacun la choisit sur son classement ;
+    sa tôle le suit d'une spéciale à l'autre sur son écran (`App.toleRallye`), et le temps des mécaniciens
+    s'ajoute au chrono de sa spéciale suivante (`Voiture.penaliteDepart`, annoncé au départ, « ASSISTANCE
+    +19,0 S ») : c'est ce chrono qui passe sur le fil, l'hôte le compte sans rien savoir de plus.
+  - `tests/table_rallye_photo.tscn` (une salle factice, deux amis simulés ; PC, et `GRIP_TACTILE=1
+    GRIP_CSS=390` au téléphone) : le calcul (les spéciales d'un rallye, le forfait, le classement, la suite,
+    la fin), l'entrée, la table de l'hôte, le rallye suivant, les spéciales au choix ajoutées par la liste des
+    rallyes, la nuit sans dégâts, la table gardée, un rallye en cours (rien ne change, ARRÊTER), la table d'un
+    invité et PRÊT. `tests/rallye_en_ligne.tscn`, de bout en bout : deux spéciales courues en ligne (le
+    pilote automatique), la voiture cabossée, Léa au forfait, l'assistance partielle, la tôle et le temps
+    d'assistance retrouvés à la spéciale suivante, le classement final, la table rouverte.
 - **L'essai** : `bash godot/outils/publie-web.sh --essai essais/rally` exporte la branche à côté de la
   recette (brunodrapi.github.io/Slot_car_racing/essais/rally/), avec les décors de la recette
   (`window.GRIP_DECORS`) et un cache de service worker à son nom (« GRIP-essai-sw-cache-… »). Ce nom ne

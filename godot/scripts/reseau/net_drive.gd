@@ -378,7 +378,7 @@ func acceptMeta(c: Voiture, m: Dictionary, _s: Dictionary) -> void:
 	if oldLap != c.lap: race.ajouteEvenement({ type = "lap", car = c })
 	if c.finished and not wasFinished and race.state == "racing":
 		race.state = "finishing"
-		race.finishDeadline = c.finishTime + NET_FINISH_GRACE
+		race.finishDeadline = c.finishTime + race.graceArrivee()
 		race.finishTimer = maxf(0, race.finishDeadline - race.time)
 		lastControl = -INF
 

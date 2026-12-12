@@ -127,7 +127,7 @@ func open(nom: String, asHost: bool, code_: String = "", spectator := false, r: 
 		elif asHost:
 			table.go = 0
 			table.championnat = {}
-		mine = { pid = pid, protocol = DRIVE_PROTOCOL, grilleIA = true, programmeCourse = 2, championnatClm = 1, name = nom if nom != "" else "Pilote", car = null, ready = false,
+		mine = { pid = pid, protocol = DRIVE_PROTOCOL, grilleIA = true, programmeCourse = 2, championnatClm = 1, rallyeTable = 1, name = nom if nom != "" else "Pilote", car = null, ready = false,
 			spectator = not asHost and spectator }
 		room.onPeers(func(_p) -> void: peers = room.peers(); pump())
 		var err: String = await room.claim(code, asHost)
@@ -336,8 +336,11 @@ func grilleCompatible(t: Dictionary) -> bool:
 		or (t.get("mode") == "ghost" and bool(t.get("programme", {}).get("clm", false)))
 	# le championnat de contre-la-montre n'est connu que de la version Godot : tous les pilotes doivent l'avoir
 	var clm: bool = bool(t.get("championnat", {}).get("clm", false)) or (t.get("mode") == "ghost" and bool(t.get("programme", {}).get("clm", false)))
+	# une table de rallye (RallyeTable) : seuls ceux qui ont les rallyes s'y assoient
+	var rallye := RallyeTable.est(t)
 	return supporteIA and (not programme or members().all(func(m): return int(m.q.get("programmeCourse", 0)) >= 2)) \
-		and (not clm or members().all(func(m): return int(m.q.get("championnatClm", 0)) >= 1))
+		and (not clm or members().all(func(m): return int(m.q.get("championnatClm", 0)) >= 1)) \
+		and (not rallye or members().all(func(m): return int(m.q.get("rallyeTable", 0)) >= 1))
 
 
 func canStart() -> bool:
@@ -350,8 +353,10 @@ func canStart() -> bool:
 		return mod.is_empty() or mod.cat == cat
 	var pilotes := m.map(func(x): return [x.pid, x.car])
 	var programme: Dictionary = t.get("championnat", {})
-	var memeGrille: bool = programme.is_empty() or programme.get("pilotes", pilotes) == pilotes
-	return creator and m.size() >= 2 and memeGrille and grilleCompatible(t) and m.all(func(x): return x.ready and x.car is Dictionary \
+	# (un rallye fini : le suivant part avec qui est là)
+	var memeGrille: bool = programme.is_empty() or RallyeTable.fini(programme) or programme.get("pilotes", pilotes) == pilotes
+	var epreuve: bool = not RallyeTable.est(t) or RallyeTable.speciales(t.rallye).size() > 0
+	return creator and m.size() >= 2 and memeGrille and epreuve and grilleCompatible(t) and m.all(func(x): return x.ready and x.car is Dictionary \
 		and int(x.q.get("protocol", 0)) == DRIVE_PROTOCOL and conforme.call(x))
 
 
@@ -362,6 +367,13 @@ func start() -> void:
 	var programme: Dictionary = table.get("championnat", {})
 	var go := int(SalleRTC.maintenant())
 	var clm: bool = table.mode == "ghost" and bool(options.get("clm", false))
+	# le rallye : son programme (une manche par spéciale), neuf au premier départ ou après un rallye fini
+	if RallyeTable.est(table):
+		if programme.is_empty() or RallyeTable.fini(programme):
+			programme = RallyeTable.programme(table.rallye, go % 100000)
+			programme.pilotes = members().filter(func(m): return not m.q.get("spectator", false)).slice(0, NET_SEATS).map(func(m): return [m.pid, m.car])
+		setTable({ go = go, championnat = programme })
+		return
 	if programme.is_empty() and ((table.mode in ["race", "duel"] and Championnat.actif(options)) or clm):
 		var categorie := Championnat.categorieTable(table, String(mine.car.get("modelId", "")))
 		programme = Championnat.programme(options, String(table.trackId), int(table.laps), go % 100000, categorie)
@@ -431,10 +443,13 @@ func pump() -> void:
 			livery = i, local = x.p == pid })
 	var programme: Dictionary = t.get("championnat", {})
 	var manche := Championnat.manche(programme)
+	# le rallye : sa nuit et ses dégâts à lui (RallyeTable)
+	var rallye: Dictionary = t.rallye if RallyeTable.est(t) else {}
+	var nuit: bool = bool(rallye.get("nuit", false)) if rallye.size() else t.get("timeOfDay") == "night"
 	onStart.call({ mode = t.get("mode", "race"), trackId = manche.get("circuit", t.get("trackId", "monza")),
-		laps = manche.get("tours", t.get("laps", 3)), championnat = programme.duplicate(true),
-		difficulty = t.get("difficulty", "medium"), timeOfDay = "night" if t.get("timeOfDay") == "night" else "day",
-		degats = t.get("degats", false) == true, aiCount = int(t.get("aiCount", -1)),
+		laps = manche.get("tours", t.get("laps", 3)), championnat = programme.duplicate(true), rallye = rallye.duplicate(true),
+		difficulty = t.get("difficulty", "medium"), timeOfDay = "night" if nuit else "day",
+		degats = bool(rallye.get("degats", true)) if rallye.size() else t.get("degats", false) == true, aiCount = int(t.get("aiCount", -1)),
 		cat = t.get("cat", "all") if t.get("cat") else "all", go = go, spectator = bool(mine.get("spectator", false)),
 		humans = humans })
 
