@@ -790,6 +790,21 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   la terre du croquis, Delta S4 97,1 s, 205 T16 97,2, Subaru 98,8, Sport quattro 100,0, 959 101,9, F40 102,5,
   M1 103,6, M3 105,6, Stratos 105,7, Alpine 111,6, Mini 119,0. À l'attaque (1,7), les propulsions à moteur
   central (F40, M1, Stratos) sortent le plus : c'est voulu, elles décrochent plus sec (`cliff`).
+- **Les dessins des onze voitures vérifiés** (Bruno : « vérifie aussi les dessins des voitures avec tes
+  outils ») : le jeu étire chaque image de dessus à la longueur de la voiture et à longueur / `dessin.ratio`
+  de large. Six ratios n'étaient pas ceux des images : la largeur du dessin était écrasée de 11 % (M3, F40),
+  8 % (Stratos), 7 % (Subaru), 6 % (Delta S4), 5 % (205 T16, Mini) et 3 % (Alpine, Sport quattro), et les
+  pastilles de numéro devenaient ovales. Les ratios sont maintenant ceux des images : rien n'est écrasé, les
+  voitures sont dessinées un peu plus larges (la M3 2,55 m au lieu de 2,28, la F40 2,48 au lieu de 2,20), et
+  la collision ne change pas (la largeur de caisse). Le reste concorde : les pneus tombent au centre des
+  ailes dessinées (à 2 % près), les ombres épousent les silhouettes (98 %), les vignettes du garage ont les
+  mêmes livrées et les mêmes numéros. Ce qui reste du style des dessins : les roues sont dessinées plus près
+  du centre que les vrais essieux sur la Mini (1,65 m contre 2,04), la 205 T16 (2,10 contre 2,54) et la
+  Delta S4 (2,15 contre 2,44). Seul un nouveau dessin y changerait quelque chose. Deux outils :
+  `tests/dessins_rallye.gd` (headless) compare chaque image à ses données (proportion, ombre, ailes,
+  vignette, empattement) et imprime « DESSINS OK » ; `tests/voitures_rallye_photo.tscn` photographie les
+  onze voitures telles que le jeu les dessine, avec le cadre de collision et les essieux
+  (`GRIP_RATIO=image` pour comparer). `tests/rallye_photo.tscn` prend `GRIP_VOITURE=<id>`.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
   au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
   spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les

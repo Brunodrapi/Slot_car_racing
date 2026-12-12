@@ -17,7 +17,7 @@
     "dcHigh": 1,
     "wheelbase": 2.525,
     "dessin": {
-      "ratio": 1.89,
+      "ratio": 1.765,
       "arriere": 0.22,
       "avant": 0.79
     }
@@ -40,7 +40,7 @@
     "dcHigh": 1,
     "wheelbase": 2.18,
     "dessin": {
-      "ratio": 1.83,
+      "ratio": 1.68,
       "arriere": 0.21,
       "avant": 0.76
     }
@@ -63,7 +63,7 @@
     "dcHigh": 1,
     "wheelbase": 2.036,
     "dessin": {
-      "ratio": 1.72,
+      "ratio": 1.628,
       "arriere": 0.23,
       "avant": 0.77
     }
@@ -86,7 +86,7 @@
     "dcHigh": 1,
     "wheelbase": 2.1,
     "dessin": {
-      "ratio": 1.88,
+      "ratio": 1.818,
       "arriere": 0.24,
       "avant": 0.79
     }
@@ -109,7 +109,7 @@
     "dcHigh": 1,
     "wheelbase": 2.224,
     "dessin": {
-      "ratio": 1.87,
+      "ratio": 1.81,
       "arriere": 0.24,
       "avant": 0.77
     }
@@ -132,7 +132,7 @@
     "dcHigh": 1,
     "wheelbase": 2.44,
     "dessin": {
-      "ratio": 1.79,
+      "ratio": 1.68,
       "arriere": 0.24,
       "avant": 0.78
     }
@@ -155,7 +155,7 @@
     "dcHigh": 1,
     "wheelbase": 2.54,
     "dessin": {
-      "ratio": 1.77,
+      "ratio": 1.68,
       "arriere": 0.23,
       "avant": 0.78
     }
@@ -178,7 +178,7 @@
     "dcHigh": 1,
     "wheelbase": 2.562,
     "dessin": {
-      "ratio": 1.91,
+      "ratio": 1.707,
       "arriere": 0.23,
       "avant": 0.79
     }
@@ -201,7 +201,7 @@
     "dcHigh": 1,
     "wheelbase": 2.56,
     "dessin": {
-      "ratio": 1.84,
+      "ratio": 1.858,
       "arriere": 0.2,
       "avant": 0.77
     }
@@ -224,7 +224,7 @@
     "dcHigh": 1,
     "wheelbase": 2.45,
     "dessin": {
-      "ratio": 2.01,
+      "ratio": 1.787,
       "arriere": 0.22,
       "avant": 0.77
     }

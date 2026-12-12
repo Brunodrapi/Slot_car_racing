@@ -17,6 +17,7 @@
 ## 10 m avant l'une d'elles ; une photo en la fauchant (borne-1), puis la borne couchée derrière (borne-2).
 ## GRIP_CONGERE=1 (GRIP_SPECIALE=neige) : la voiture lancée de biais dans la rangée de congères ; le splash
 ## (congere-1, à l'entrée), puis 0,4 s (congere-2) et 1 s après (congere-3).
+## GRIP_VOITURE=<id> : une autre voiture de rallye (donnees/rallye-voitures.json).
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -46,6 +47,7 @@ func _ready() -> void:
 	R.nomChoisi = true; R.nuit = false; R.nuitRallye = OS.get_environment("GRIP_NUIT") == "1"; R.voiture = "porsche991gt3r"; R.livree = 0; R.tours = 3
 	if OS.get_environment("GRIP_REMISE") != "": R.degats = true
 	if OS.get_environment("GRIP_SPECIALE") != "": R.speciale = OS.get_environment("GRIP_SPECIALE")
+	if OS.get_environment("GRIP_VOITURE") != "": R.voitureRallye = OS.get_environment("GRIP_VOITURE")
 	if OS.get_environment("GRIP_POINTS") != "": points = Array(OS.get_environment("GRIP_POINTS").split(",")).map(func(x): return float(x))
 	get_tree().create_timer(300.0, true, false, true).timeout.connect(func(): print("trop long"); get_tree().quit(1))
 	await get_tree().create_timer(0.8).timeout
