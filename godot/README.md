@@ -750,7 +750,7 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   (`Piste.ouverte`) : pas de tour — le chrono part sur la ligne de départ, chaque intermédiaire s'annonce avec
   l'écart à son record (vert en avance, rouge en retard), il s'arrête sur l'arrivée ; la voiture lève le pied
   et s'arrête, puis les résultats. Le tableau de bord dit SPÉCIALE et INTER 1/3 au lieu du tour, le record de
-  la spéciale dessous (aujourd'hui : la ligne d'avancée en sections, plus bas) ; la minicarte montrait le
+  la spéciale dessous (aujourd'hui : la ligne d'avancée en sections, plus bas, et plus de boîte INTER) ; la minicarte montrait le
   départ en vert et l'arrivée en rouge (une spéciale n'a plus de carte). Pas de décor du jeu web :
   Godot dessine le sol (`scripts/foret_vue.gd`) — une prairie, et de chaque côté la forêt d'automne de Stand
   de frites, de sa lisière (7 à 15 m du bord, plus loin dans quelques clairières) jusqu'au terrain d'un autre
@@ -791,7 +791,8 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     remet gratuitement une voiture coincée gaz ouverts depuis 4 s reste. `tests/rallye_photo.tscn`
     (GRIP_REMISE=1) l'essaie au doigt et à la souris.
   - *Le tableau de bord* : plus de « TT » en rallye, ni de jauge des dégâts (ils se voient et se sentent sur
-    la voiture), ni de minicarte (Bruno : « je ne veux plus de carte »), ni de « MEILLEUR ». Sous le chrono
+    la voiture), ni de minicarte (Bruno : « je ne veux plus de carte »), ni de « MEILLEUR », ni de boîte INTER
+    en haut à droite (« vire le "inter" aussi » : la ligne montre déjà les sections passées). Sous le chrono
     de la spéciale, comme dans Rally Origins (« l'avancement sur une ligne juste en dessous du temps, avec le
     meilleur temps qui avance (point) en rouge et nous en noir ; divisée en un nombre de segments égal aux
     sections ») : un segment par section, tous de la même longueur (`Hud.ligneSections`) ; le point noir,

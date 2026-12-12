@@ -371,35 +371,33 @@ func _draw() -> void:
 	var cx := pb.get_center().x
 	draw_rect(Rect2(cx - ec - bw, pb.position.y + (pb.size.y - bh) / 2, bw, bh), Color("#fff0d4"))
 	draw_rect(Rect2(cx + ec, pb.position.y + (pb.size.y - bh) / 2, bw, bh), Color("#fff0d4"))
-	# Le tour
+	# Le tour ; la spéciale n'a plus sa boîte des intermédiaires (Bruno : « vire le "inter" aussi ») : la
+	# ligne d'avancée en sections les montre déjà
 	var lapW := 108.0 if mobile else 150.0
 	var lapH := 34.0 if mobile else 46.0
-	var lapY := maxf(y0 + headH + 6, y0 + ph * 2 + 12) if px + pw > xe - lapW - 4 else y0 + headH + 6
-	Style.biseau(self, Rect2(xe - lapW, lapY, lapW, lapH), Style.PAPIER)
-	var num := str(p.lap + 1 if tt or course.dureeSession > 0 else mini(course.laps, p.lap + 1))
-	var tot := "" if tt or course.dureeSession > 0 else "/%d" % course.laps
-	var etiquette := Textes.t("lap")
-	# la spéciale : les intermédiaires passés, au lieu du tour
-	if speciale:
-		etiquette = Textes.t("stageSplit")
-		num = str(p.inters.size())
-		tot = "/%d" % course.track.intermediaires.size()
-	var fGrand := 30 if mobile else 40
-	var fMoyen := 19 if mobile else 25
-	var fPetit := 15 if mobile else 19
-	var wl := Style.largeur(etiquette, fPetit)
-	var wn := Style.largeur(num, fGrand)
-	var wt := Style.largeur(tot, fMoyen)
-	var x := xe - lapW + maxf(8, (lapW - (wl + 6 + wn + 2 + wt)) / 2)
-	var base := lapY + lapH * 0.82
-	Style.texte(self, etiquette, Vector2(x, base), fPetit, Style.ENCRE); x += wl + 6
-	Style.texte(self, num, Vector2(x, base + (1 if mobile else 2)), fGrand, Style.ENCRE); x += wn + 2
-	if tot != "": Style.texte(self, tot, Vector2(x, base), fMoyen, Style.ENCRE)
+	var descendue := not speciale and px + pw > xe - lapW - 4
+	var lapY := maxf(y0 + headH + 6, y0 + ph * 2 + 12) if descendue else y0 + headH + 6
+	if not speciale:
+		Style.biseau(self, Rect2(xe - lapW, lapY, lapW, lapH), Style.PAPIER)
+		var num := str(p.lap + 1 if tt or course.dureeSession > 0 else mini(course.laps, p.lap + 1))
+		var tot := "" if tt or course.dureeSession > 0 else "/%d" % course.laps
+		var etiquette := Textes.t("lap")
+		var fGrand := 30 if mobile else 40
+		var fMoyen := 19 if mobile else 25
+		var fPetit := 15 if mobile else 19
+		var wl := Style.largeur(etiquette, fPetit)
+		var wn := Style.largeur(num, fGrand)
+		var wt := Style.largeur(tot, fMoyen)
+		var x := xe - lapW + maxf(8, (lapW - (wl + 6 + wn + 2 + wt)) / 2)
+		var base := lapY + lapH * 0.82
+		Style.texte(self, etiquette, Vector2(x, base), fPetit, Style.ENCRE); x += wl + 6
+		Style.texte(self, num, Vector2(x, base + (1 if mobile else 2)), fGrand, Style.ENCRE); x += wn + 2
+		if tot != "": Style.texte(self, tot, Vector2(x, base), fMoyen, Style.ENCRE)
 	# le premier est arrivé : le damier et les secondes qui restent aux autres (rouge, qui bat, sur les dix
 	# dernières), sous les chronos, ou sous la boîte du tour quand elle y est descendue
 	var reste := course.resteArrivee()
 	if reste >= 0:
-		var yD := lapY + lapH + 8 if px + pw > xe - lapW - 4 else sousChronos
+		var yD := lapY + lapH + 8 if descendue else sousChronos
 		_damierArrivee(reste, Rect2(px, yD, pw, 44.0 if mobile else 52.0), mobile)
 		sousChronos = yD + (44.0 if mobile else 52.0) + 6
 	# La carte, sous la position : son origine sert aussi au classement du téléphone (render.js, mmY, mmBas)
@@ -448,7 +446,7 @@ func _draw() -> void:
 	if not speciale: _minicarte(p, taille, mo)
 	# Le levier (pas en rallye : les notes du copilote), la vitesse
 	# (sous les chronos, ou sous la boîte du tour quand elle y est descendue, comme le damier de l'arrivée)
-	if rallye: _notes(p, px, maxf(lapY + lapH + 8, sousChronos) if px + pw > xe - lapW - 4 else sousChronos, pw, mobile)
+	if rallye: _notes(p, px, maxf(lapY + lapH + 8, sousChronos) if descendue else sousChronos, pw, mobile)
 	else: _levierDessin(p)
 	# la jauge de tôle, quand les dégâts coûtent (render.js, toleSeule)
 	if not course.degats.is_empty() and not rallye: _jaugeTole(p)
