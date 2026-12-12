@@ -10,9 +10,13 @@
 ## App.epreuveRallye) : le rallye, après quelle spéciale ; à l'arrivée, le vainqueur et sa voiture ; puis
 ## le tableau — la place, le pilote (toi en rouge), sa voiture, son temps de la dernière spéciale, son total,
 ## l'écart au premier. SPÉCIALE SUIVANTE (Entrée), MENU PRINCIPAL (Échap).
+## L'ASSISTANCE (entre deux spéciales, les dégâts en marche ; EpreuveRallye.REPARATIONS) : l'état de la voiture,
+## puis AUCUNE, PARTIELLE ou COMPLÈTE avec ce que chacune coûte et ce qu'elle laisse de dégâts, et le total
+## (et la place) qu'on aurait après. Les flèches (ou le doigt) choisissent ; SPÉCIALE SUIVANTE la fait.
 extends Control
 
 const NUIT_FOND := Color("#1a2238")
+const Epreuve := preload("res://scripts/rallye_complet.gd")
 
 var classement := false
 var k := 1.0
@@ -34,6 +38,7 @@ var _voirChoix := false          # au clavier : la page défile jusqu'à la cart
 var _bornes := {}                # pour chaque mesure : [le plus petit, le plus grand] des voitures de rallye
 # le classement
 var boutons: Array = []          # [Rect2, Callable]
+var options: Array = []          # l'assistance : [Rect2, niveau]
 
 
 func _ready() -> void:
@@ -310,9 +315,22 @@ func _classement() -> void:
 		var xs := marge
 		Style.texte(self, suivante, Vector2(xs, ys), fS, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, (W - 2 * marge) if tel else (boutons[0][0].position.x - 16 - marge))
 		if tel: basTableau -= fS + 8
-	# à l'arrivée : le vainqueur, sa voiture
+	# entre deux spéciales : l'assistance (à gauche du tableau à l'ordinateur, au-dessus des boutons au téléphone)
 	var x0 := marge
 	var place := W - 2 * marge
+	options.clear()
+	if _service():
+		if tel:
+			var hs := 150.0 if e.etat() > 0.0 else 70.0
+			var rs := Rect2(marge, basTableau - hs, W - 2 * marge, hs)
+			_assistanceTel(rs)
+			basTableau = rs.position.y - 12
+		else:
+			var rs := Rect2(x0, haut, clampf(W * 0.3, 300.0, 420.0), basTableau - haut)
+			_assistancePc(rs)
+			x0 = rs.end.x + 18
+			place = W - marge - x0
+	# à l'arrivée : le vainqueur, sa voiture
 	if e.termine and not e.classe.is_empty() and not e.classe[0].abandon:
 		var g: Dictionary = e.classe[0]
 		var hv := 150.0 if tel else basTableau - haut
@@ -397,7 +415,9 @@ func _tableau(r: Rect2) -> void:
 			Style.texte(self, String(p.nom), Vector2(cNom, cy + fN * 0.36), fN, couleur, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
 		else:
 			Style.texte(self, nom, Vector2(cNom, cy - 2), fN, couleur, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
-			Style.texte(self, String(Catalogue.voiture(String(p.voiture)).get("nom", "")), Vector2(cNom, cy + 18), 13, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
+			var sous := String(Catalogue.voiture(String(p.voiture)).get("nom", ""))
+			if float(p.get("assistance", 0.0)) > 0.0: sous += "  ·  " + Textes.t("rallyServiceDone", _secondes(float(p.assistance)))
+			Style.texte(self, sous, Vector2(cNom, cy + 18), 13, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, placeNom)
 		if p.abandon:
 			Style.texte(self, Textes.t("rallyDnf"), Vector2(cTotal - wTemps * 2, cy + fT * 0.36), fT, Paddock.PC_ROUGE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps * 2)
 			continue
@@ -405,6 +425,145 @@ func _tableau(r: Rect2) -> void:
 		Style.texte(self, Style.temps(float(p.total)), Vector2(cTotal - wTemps, cy + fT * 0.36), fT, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
 		if not tel and i > 0:
 			Style.texte(self, "+" + Style.temps(float(p.total) - tete), Vector2(cEcart - wTemps, cy + fT * 0.36), fT, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+
+
+## L'assistance a-t-elle lieu : entre deux spéciales d'un rallye pas fini, les dégâts en marche.
+func _service() -> bool:
+	var e = App.epreuveRallye
+	return e != null and not e.termine and e.etape > 0 and e.etape < e.rallye.speciales.size() and e.enfoncement.size() > 0
+
+
+func _voitureJoueur() -> String:
+	for l in App.epreuveRallye.classe:
+		if l.joueur: return String(l.voiture)
+	return ""
+
+
+## « +33,0 s » (rien : « 0 s »).
+func _secondes(c: float) -> String:
+	if c <= 0.0: return "0 s"
+	var t := "%.1f" % c
+	return "+" + (t.replace(".", ",") if Textes.langue() == "fr" else t) + " s"
+
+
+## 1er, 2e… / 1st, 2nd…
+func _rang(n: int) -> String:
+	if Textes.langue() == "fr": return "1er" if n == 1 else "%de" % n
+	var fin := "th"
+	if n % 100 < 11 or n % 100 > 13: fin = ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][n % 10]
+	return "%d%s" % [n, fin]
+
+
+## La couleur de l'état (la part intacte) : vert, jaune, rouge.
+func _couleurEtat(sain: float) -> Color:
+	return Style.VERT if sain > 0.66 else (Style.LIGNE_JAUNE if sain > 0.33 else Paddock.PC_ROUGE)
+
+
+## La barre de l'état : la part intacte en plein, celle que l'assistance choisie rendrait en clair.
+func _barreEtat(r: Rect2) -> void:
+	var e = App.epreuveRallye
+	var sain := 1.0 - float(e.etat())
+	var apres := 1.0 - float(e.resteApres(e.reparation))
+	draw_rect(r, Color(Paddock.PC_BORD, 0.35))
+	if apres > sain: draw_rect(Rect2(r.position, Vector2(r.size.x * apres, r.size.y)), Color(_couleurEtat(apres), 0.4))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * sain, r.size.y)), _couleurEtat(sain))
+	draw_rect(r, Paddock.PC_BORD, false, 1.5)
+
+
+## Ce qu'une option laisse : « reste 17 % de dégâts », « voiture remise à neuf ».
+func _resteTexte(n: int) -> String:
+	var e = App.epreuveRallye
+	var reste: float = e.resteApres(n)
+	if reste <= 0.0: return Textes.t("rallyRepairAll")
+	return Textes.t("rallyRepairLeft", roundi(reste * 100))
+
+
+## Le total et la place qu'on aurait après l'assistance choisie.
+func _apresTexte() -> String:
+	var e = App.epreuveRallye
+	var total := 0.0
+	for l in e.classe:
+		if l.joueur: total = float(l.total) + float(e.cout(e.reparation))
+	return Textes.t("rallyAfterService", [Style.temps(total), _rang(e.placeApres(e.reparation))])
+
+
+## L'assistance à l'ordinateur : une carte haute — le titre, la voiture, son état, les trois niveaux.
+func _assistancePc(r: Rect2) -> void:
+	var e = App.epreuveRallye
+	_carte(r)
+	var bande := Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4, 44))
+	draw_rect(bande, Style.NUIT_PLEINE)
+	Style.texte(self, Textes.t("rallyService"), Vector2(bande.position.x, bande.get_center().y + 22 * 0.36), 22, Paddock.PC_CREME, HORIZONTAL_ALIGNMENT_CENTER, bande.size.x)
+	var x := r.position.x + 16
+	var w := r.size.x - 32
+	var intacte: bool = e.etat() <= 0.0
+	# la place qui reste pour le dessin, une fois l'état, les niveaux et le total posés
+	var hOpt := 54.0
+	var bas := 50.0 + (0.0 if intacte else 3 * (hOpt + 8))
+	var hImg := clampf(r.size.y - 44 - 58 - bas - 24, 60.0, 150.0)
+	var y := bande.end.y + 8
+	_dessin(_voitureJoueur(), Rect2(x, y, w, hImg))
+	y += hImg + 10
+	var sain := 1.0 - float(e.etat())
+	Style.texte(self, Textes.t("rallyCarState"), Vector2(x, y + 14), 14, Paddock.PC_MUET)
+	var pc := "%d %%" % roundi(sain * 100)
+	Style.texte(self, pc, Vector2(x, y + 15), 20, _couleurEtat(sain) if sain <= 0.66 else Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_RIGHT, w)
+	_barreEtat(Rect2(x, y + 24, w, 12))
+	y += 48
+	if intacte:
+		Style.texte(self, Textes.t("rallyIntact"), Vector2(x, y + 18), 16, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_LEFT, w)
+		return
+	for n in Epreuve.REPARATIONS.size():
+		var ro := Rect2(x, y, w, hOpt)
+		var choisi: bool = n == e.reparation
+		draw_rect(ro, Paddock.PC_CREME if choisi else Color(0, 0, 0, 0.035))
+		draw_rect(ro, Paddock.PC_ROUGE if choisi else Paddock.PC_BORD, false, 3 if choisi else 1.5)
+		Style.texte(self, Textes.t("rallyRepair%d" % n), Vector2(ro.position.x + 12, ro.position.y + 24), 19, Paddock.PC_ROUGE if choisi else Paddock.PC_ENCRE)
+		Style.texte(self, _resteTexte(n), Vector2(ro.position.x + 12, ro.position.y + 44), 13, Paddock.PC_MUET)
+		Style.texte(self, _secondes(e.cout(n)), Vector2(ro.position.x, ro.get_center().y + 19 * 0.36), 19, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_RIGHT, ro.size.x - 12)
+		options.append([ro, n])
+		y += hOpt + 8
+	Style.texte(self, Textes.t("rallyServiceHint"), Vector2(x, y + 12), 13, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, w)
+	Style.texte(self, _apresTexte(), Vector2(x, y + 34), 15, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_LEFT, w)
+
+
+## L'assistance au téléphone : une carte basse — le titre et l'état sur une ligne, les trois niveaux côte à
+## côte, le total d'après.
+func _assistanceTel(r: Rect2) -> void:
+	var e = App.epreuveRallye
+	_carte(r)
+	var x := r.position.x + 12
+	var w := r.size.x - 24
+	var y := r.position.y + 22
+	Style.texte(self, Textes.t("rallyService"), Vector2(x, y), 16, Paddock.PC_ENCRE)
+	var sain := 1.0 - float(e.etat())
+	var etat := Textes.t("rallyCarState") + "  " + "%d %%" % roundi(sain * 100)
+	Style.texte(self, etat, Vector2(x, y), 12, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, w)
+	_barreEtat(Rect2(x, y + 9, w, 9))
+	y += 26
+	if e.etat() <= 0.0:
+		Style.texte(self, Textes.t("rallyIntact"), Vector2(x, y + 10), 13, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_LEFT, w)
+		return
+	var n: int = Epreuve.REPARATIONS.size()
+	var wo := (w - 8.0 * (n - 1)) / n
+	for i in n:
+		var ro := Rect2(x + i * (wo + 8), y, wo, 56)
+		var choisi: bool = i == e.reparation
+		draw_rect(ro, Paddock.PC_CREME if choisi else Color(0, 0, 0, 0.035))
+		draw_rect(ro, Paddock.PC_ROUGE if choisi else Paddock.PC_BORD, false, 3 if choisi else 1.5)
+		Style.texte(self, Textes.t("rallyRepair%d" % i), Vector2(ro.position.x, ro.position.y + 23), 14, Paddock.PC_ROUGE if choisi else Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, ro.size.x)
+		Style.texte(self, _secondes(e.cout(i)), Vector2(ro.position.x, ro.position.y + 44), 14, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, ro.size.x)
+		options.append([ro, i])
+	y += 56 + 22
+	Style.texte(self, _apresTexte(), Vector2(x, y), 12, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, w)
+
+
+## Choisir le niveau de l'assistance.
+func _repare(n: int) -> void:
+	var e = App.epreuveRallye
+	if not _service() or e.etat() <= 0.0: return
+	e.reparation = clampi(n, 0, Epreuve.REPARATIONS.size() - 1)
+	queue_redraw()
 
 
 # ---------- les gestes ----------
@@ -433,6 +592,10 @@ func _touche(p: Vector2) -> void:
 		_recule()
 		return
 	if classement:
+		for o in options:
+			if o[0].has_point(p):
+				_repare(o[1])
+				return
 		for b in boutons:
 			if b[0].has_point(p):
 				b[1].call()
@@ -501,6 +664,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 			App.aller("accueil")
+		elif _service() and (e.is_action_pressed("ui_left") or e.is_action_pressed("ui_up")):
+			get_viewport().set_input_as_handled()
+			_repare(App.epreuveRallye.reparation - 1)
+		elif _service() and (e.is_action_pressed("ui_right") or e.is_action_pressed("ui_down")):
+			get_viewport().set_input_as_handled()
+			_repare(App.epreuveRallye.reparation + 1)
 		return
 	var cols := 0
 	for r in cartes:

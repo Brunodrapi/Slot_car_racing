@@ -7,6 +7,18 @@ var etape := 0
 var classe := []
 var termine := false
 
+# L'ASSISTANCE ENTRE LES SPÉCIALES (Bruno : « dans les rallyes complets, entre les spéciales, il faut pouvoir
+# réparer la voiture. Cette réparation va coûter du temps en fonction d'un niveau de réparation, sur le temps
+# total ») : la tôle de la voiture du joueur passe d'une spéciale à l'autre (`enfoncement`, ses huit zones,
+# comme Voiture.enfoncement), et entre deux spéciales on choisit d'en réparer rien, la moitié ou tout. Le
+# temps des mécaniciens s'ajoute au total : REPARATION_BASE pour ouvrir le capot, plus REPARATION_PLEINE pour
+# une épave remise à neuf, à proportion de ce qu'on répare (35 % de dégâts réparés en entier : 33 s).
+const REPARATIONS := [0.0, 0.5, 1.0]       # la part des dégâts réparée : aucune, partielle, complète
+const REPARATION_BASE := 5.0
+const REPARATION_PLEINE := 80.0
+var enfoncement := PackedFloat32Array()    # la tôle du joueur à l'arrivée de la dernière spéciale (vide : neuve)
+var reparation := 0                        # le niveau choisi pour la prochaine assistance
+
 func _init(r: Dictionary, joueur: String, voiture: String) -> void:
 	rallye = r
 	classe.append({nom = joueur, voiture = voiture, joueur = true, total = 0.0, temps = 0.0, abandon = false})
@@ -17,7 +29,62 @@ func _init(r: Dictionary, joueur: String, voiture: String) -> void:
 		classe.append({nom = noms[i], voiture = autos[i].id, joueur = false, total = 0.0,
 			temps = 0.0, abandon = false, allure = 0.75 + 0.045 * i})
 
+## Les dégâts de la voiture du joueur, de 0 (neuve) à 1 (l'épave) : sa zone la plus enfoncée.
+func etat() -> float:
+	var m := 0.0
+	for z in enfoncement: m = maxf(m, z)
+	return clampf(m / Voiture.ENFONCE_max, 0.0, 1.0)
+
+
+## Ce que coûte le niveau de réparation `n` (s), et les dégâts qui resteront après.
+func cout(n: int) -> float:
+	var part: float = REPARATIONS[n]
+	if part <= 0.0 or etat() <= 0.0: return 0.0
+	return REPARATION_BASE + REPARATION_PLEINE * etat() * part
+
+
+func resteApres(n: int) -> float:
+	return etat() * (1.0 - float(REPARATIONS[n]))
+
+
+## La place qu'aurait le joueur au classement, son total augmenté de l'assistance `n`.
+func placeApres(n: int) -> int:
+	var moi: Dictionary = {}
+	for l in classe:
+		if l.joueur: moi = l
+	if moi.is_empty() or moi.abandon: return 0
+	var t := float(moi.total) + cout(n)
+	var place := 1
+	for l in classe:
+		if not l.joueur and not l.abandon and float(l.total) < t: place += 1
+	return place
+
+
+## L'assistance faite : son temps au total du joueur, la tôle réparée d'autant (chaque zone).
+func _assistance() -> void:
+	var c := cout(reparation)
+	if c > 0.0:
+		var part: float = REPARATIONS[reparation]
+		for i in enfoncement.size(): enfoncement[i] *= 1.0 - part
+		for l in classe:
+			if l.joueur:
+				l.total += c
+				l.assistance = float(l.get("assistance", 0.0)) + c
+		classe.sort_custom(_avant)
+	reparation = 0
+
+
+## La voiture du joueur au départ d'une spéciale : la tôle qu'elle avait en finissant la précédente.
+func poseTole(car: Voiture) -> void:
+	if car.degats.is_empty() or enfoncement.size() != Voiture.ENFONCE_zones: return
+	car.enfoncement = enfoncement.duplicate()
+	var m := 0.0
+	for z in car.enfoncement: m = maxf(m, z)
+	car.damage = clampf(m / Voiture.ENFONCE_max, 0.0, 1.0)
+
+
 func depart() -> void:
+	if etape > 0: _assistance()
 	App.reglages.speciale = rallye.speciales[etape].id
 	App.reglages.mode = "rally"
 	App.sauve()
@@ -30,14 +97,19 @@ func arrivee(course: Course) -> void:
 			ligne.abandon = p.abandon or p.lapTimes.is_empty()
 			ligne.temps = 0.0 if ligne.abandon else p.lapTimes[-1]
 			if ligne.abandon: termine = true
+			enfoncement = p.enfoncement.duplicate() if not p.degats.is_empty() else PackedFloat32Array()
 		else:
 			ligne.temps = _chrono(course.track, Catalogue.modele(ligne.voiture), ligne.allure)
 		ligne.total += ligne.temps
-	classe.sort_custom(func(a, b):
-		if a.abandon != b.abandon: return not a.abandon
-		return a.total < b.total)
+	classe.sort_custom(_avant)
+	reparation = 0
 	etape += 1
 	termine = termine or etape >= rallye.speciales.size()
+
+static func _avant(a: Dictionary, b: Dictionary) -> bool:
+	if a.abandon != b.abandon: return not a.abandon
+	return a.total < b.total
+
 
 func _chrono(t: Piste, m: Voiture.Modele, allure: float) -> float:
 	var n := maxi(1, ceili((t.arrivee - t.depart) / 12.0))

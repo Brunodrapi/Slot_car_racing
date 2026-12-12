@@ -1,6 +1,7 @@
 ## Les menus de SLOTLESS RALLY en photos : le titre (titre.png), l'accueil (accueil.png), le garage
 ## (garage.png), les rallyes (rallyes.png), les spéciales d'un rallye (speciales.png), et le classement d'un
-## rallye complet après deux spéciales (classement.png) puis à l'arrivée (classement-fin.png).
+## rallye complet après deux spéciales, l'assistance d'une voiture cabossée à 35 % (classement.png), puis à
+## l'arrivée (classement-fin.png).
 ## GRIP_ECRANS="speciales-nuit,rallyes-nuit,…" : d'autres écrans (de nuit), ou moins, dans cet ordre.
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/menus_rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/menus_rallye_photo.tscn -- <dossier>
@@ -48,6 +49,9 @@ func _ready() -> void:
 					for i in e.classe.size(): e.classe[i].total += t[i]; e.classe[i].temps = t[i]
 					e.etape += 1
 				e.classe.sort_custom(func(a, b): return a.total < b.total)
+				# la voiture cabossée (35 % de dégâts) : l'assistance, la réparation partielle choisie
+				e.enfoncement = PackedFloat32Array([0.05, 0.1, 0.105, 0.03, 0.0, 0.0, 0.02, 0.01])
+				e.reparation = 1
 				App.epreuveRallye = e
 				App.aller("classementRallye")
 				await get_tree().create_timer(1.0).timeout

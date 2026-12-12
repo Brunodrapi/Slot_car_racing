@@ -221,6 +221,8 @@ func _depart() -> void:
 		modeleDe = func(id, i): return Catalogue.modele(id) if id != "" else Catalogue.modele(Catalogue.voituresDe(cat)[i % Catalogue.voituresDe(cat).size()].id),
 	}, h)
 	if enLigne == null and not programme.is_empty(): Championnat.grille(course, programme)
+	# le rallye complet : la voiture repart avec la tôle de la spéciale d'avant (moins ce que l'assistance a réparé)
+	if enLigne == null and App.epreuveRallye != null and rallye(): App.epreuveRallye.poseTole(course.player)
 	prec.clear()
 	if nuit:
 		nuit.queue_free()
