@@ -28,15 +28,29 @@ static func charge() -> void:
 		v.merge({cat = "rally", df = 0.0007, slide = 0.6, laneK = 6, rearBias = 1, zoom = 1.15, livrees = [{}]})
 		rallyes[v.id] = v
 		_modeles[v.id] = Voiture.Modele.depuis(v)
+		# Proportions illustrées et centres des ailes, indépendants du châssis physique.
+		var largeur := float(v.length) / float(v.dessin.ratio)
+		var avant := []
+		var arriere := []
 		var feux := {avant = [], arriere = [], freinSeul = false}
 		for cote in [-1, 1]:
-			var y := float(v.width) * 0.34 * float(cote)
+			var y := largeur * 0.34 * float(cote)
+			avant.append(_roueRallye(v.length, largeur, v.dessin.avant, cote))
+			arriere.append(_roueRallye(v.length, largeur, v.dessin.arriere, cote))
 			feux.avant.append({x = v.length * 0.43, y = y, angle = 0.4 * cote, verre = []})
 			feux.arriere.append({x = -v.length * 0.46, y = y})
 		_dessins.dessins[v.id + "/0"] = {
-			w = v.length, h = v.width, dessus = false, avant = [], arriere = [],
+			w = v.length, h = largeur, dessus = false, avant = avant, arriere = arriere,
 			feux = feux, vignette = v.id + "-0.png"
 		}
+
+
+# La bande extérieure dépasse de 2 % de la largeur à roues droites.
+static func _roueRallye(longueur: float, largeur: float, centre: float, cote: int) -> Dictionary:
+	return {
+		x = (centre - 0.5) * longueur, y = cote * largeur * 0.46,
+		longueur = longueur * 0.145, largeur = largeur * 0.12
+	}
 
 
 static func rallyeChoisi(reglages: Dictionary) -> String:
