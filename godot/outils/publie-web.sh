@@ -92,6 +92,13 @@ python3 - "$SORTIE/index.service.worker.js" "$CANAL" "$ESSAI_DECORS" <<'PY'
 import sys
 p, canal, essai = sys.argv[1], sys.argv[2], sys.argv[3]
 s = open(p).read()
+# le nom du cache vient du nom du projet (« GRIP », « SLOTLESS RALLY »…) : il reste GRIP-sw-cache-
+# (GRIP-essai-sw-cache- pour un essai), pour que chaque version remplace bien le cache de la précédente
+import re
+m = re.search(r"const CACHE_PREFIX = '[^']*';", s)
+if not m:
+    sys.exit("service worker : CACHE_PREFIX introuvable, le modèle de Godot a changé")
+s = s.replace(m.group(0), "const CACHE_PREFIX = '%s';" % ("GRIP-essai-sw-cache-" if essai else "GRIP-sw-cache-"), 1)
 remplace = [
     ("cache.addAll(CACHED_FILES)", "cache.addAll(CACHED_FILES.map((f) => new Request(f, { cache: 'reload' }))).then(() => garderAccord(cache))"),
     ("response = await self.fetch(event.request);", "response = await self.fetch(event.request, { cache: 'reload' });"),
@@ -155,8 +162,6 @@ async function decor(req) {
     # ouverte par l'adresse du dossier (…/essais/godot/) ou avec ?v=, la page en cache sert quand même
     ("let cached = await cache.match(event.request);", "let cached = await cache.match(event.request, { ignoreSearch: true }) || (isNavigate ? await cache.match(CACHED_FILES[0]) : undefined);"),
 ]
-if essai:
-    remplace.append(("const CACHE_PREFIX = 'GRIP-sw-cache-';", "const CACHE_PREFIX = 'GRIP-essai-sw-cache-';"))
 if canal == "prod":
     # en prod, le jeu web vivait à la même adresse : son cache hors ligne (« slotless-pwa:… », et
     # « grip-0.… » pour les plus anciens) s'efface comme ceux des anciennes versions
