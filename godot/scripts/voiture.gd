@@ -80,6 +80,10 @@ const ARRET_LIBRE := 0.55
 ## La tôle seule : un choc franc cabosse la voiture et lui coûte de la pointe et de la reprise,
 ## jusqu'à 35 % au maximum des dommages ; jamais d'adhérence. `abandon` : en solo seulement.
 const DEGATS := { chocSeuil = 3.5, chocParVitesse = 0.018, vmax = 0.35 }
+## Le rallye : la même tôle, mais la voiture abîmée perd plus de pointe et de reprise (Bruno : « plus
+## pénalisants, ça doit impacter plus la vitesse ») — sur le croquis (tests/pointe.gd, GRIP_ABIME), à 45/100
+## la spéciale coûte 11,5 s au lieu de 5, à 20/100 22 s au lieu de 9
+const DEGATS_RALLYE := { vmax = 0.6 }
 const FLANC_SEUIL := 6.0                 # m/s de rapprochement latéral avant qu'un coup de flanc ne casse
 const ABANDON_VITESSE := 100.0 / 3.6     # m/s qui RENTRENT dans une protection : le moteur est détruit
 const ABANDON_PNEUS := 0.8               # ce qu'un mur de pneus laisse passer, pour l'abandon (js/car.js)

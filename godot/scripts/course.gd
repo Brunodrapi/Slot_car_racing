@@ -130,6 +130,10 @@ func _init(piste: Piste, opts: Dictionary, h: Hasard) -> void:
 		if degatsVisu and degats.is_empty():
 			degats = Voiture.DEGATS.duplicate()
 			degats.abandon = true
+	# le rallye : les dégâts coûtent plus de vitesse (Bruno : « moins déformants, mais plus pénalisants ; ça
+	# doit impacter plus la vitesse ») — Voiture.DEGATS_RALLYE
+	if rallye and not degats.is_empty():
+		degats.vmax = Voiture.DEGATS_RALLYE.vmax
 	# les stands, et pas sur un circuit sans voie : la coche n'y mènerait nulle part (ni sur une spéciale)
 	stands = not degats.is_empty() and not track.pit.is_empty() and not rallye
 	profilRacing = Course.speedProfile(track, cls, "racing", 0.98)

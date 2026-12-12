@@ -7,10 +7,12 @@
 ## que la sienne) ; le Réalisateur (AUTO) passe de l'une à l'autre toutes les DUREE_PLAN secondes, et quitte
 ## de lui-même une voiture arrivée ou abandonnée. ‹ ›, les flèches, ou toucher un nom : on choisit.
 ##
-## Le panneau, en haut à gauche (en haut, debout) : la voiture suivie, son chrono et où elle en est ; la
-## carte de la spéciale avec un repère par pilote (couché) ; L'AVANCÉE, une ligne par pilote — sa barre du
-## départ à l'arrivée, les intermédiaires, son temps — dans l'ordre : arrivés au temps, puis ceux qui
-## roulent, le plus avancé d'abord, puis les abandons.
+## Le panneau, en haut à gauche (en haut, debout) : la voiture suivie, son chrono et où elle en est ;
+## L'AVANCÉE, une ligne par pilote — sa barre du départ à l'arrivée, les intermédiaires, son temps — dans
+## l'ordre : arrivés au temps, puis ceux qui roulent, le plus avancé d'abord, puis les abandons. Plus de
+## carte (Bruno : « je ne veux plus de carte […] pour le mode multi je veux aussi le mode spectateur ») : sous
+## le chrono de la voiture suivie, la même ligne en sections que le pilote (Hud.ligneSections) — elle en
+## noir, le meilleur temps de la spéciale (le plus rapide déjà arrivé) qui avance en rouge.
 ##
 ## Il sert au spectateur de la table, et au pilote arrivé (ou abandonné) qui regarde les autres finir
 ## (`pilote` : sa voiture ; il garde sa pause, MENU, au lieu de QUITTER).
@@ -187,14 +189,8 @@ func _mise() -> void:
 	M.quitter = Rect2(x + iw - qw, y, qw, 30)
 	M.quitterTexte = qt
 	y += 38
-	M.suivie = Rect2(x, y, iw, 46)
-	y += 52
-	if paysage:
-		var mh := minf(iw * 180 / 320, 150.0 if Hl <= 520 else 190.0)
-		var mw := mh * 320 / 180
-		M.carte = Rect2(x + (iw - mw) / 2, y, mw, mh)
-		zones.append([M.carte, func(p: Vector2): _choisitSur(p, func(c: Voiture): return _surCarte(c), 18)])
-		y += mh + 8
+	M.suivie = Rect2(x, y, iw, 64)
+	y += 70
 	M.entete = Vector2(x, y + 12)
 	y += 20
 	var rh := 30.0 if paysage else 27.0
@@ -269,7 +265,6 @@ func _draw() -> void:
 	_case(M.quitter, CASE_CLAIRE, 5)
 	Style.texte(self, M.quitterTexte, M.quitter.position + Vector2(0, 21), 15, Style.CREME, HORIZONTAL_ALIGNMENT_CENTER, M.quitter.size.x)
 	_suivieDessin()
-	if M.has("carte"): _carteSpeciale()
 	Style.texte(self, Textes.t("rallyProgress"), M.entete, 12, OR)
 	if _texte.perdu: Style.texte(self, Textes.t("specLinkLost"), M.entete, 12, ABANDON, HORIZONTAL_ALIGNMENT_RIGHT, M.panneau.size.x - 16)
 	elif _texte.fin != "": Style.texte(self, _texte.fin, M.entete, 12, FLECHE, HORIZONTAL_ALIGNMENT_RIGHT, M.panneau.size.x - 16)
@@ -297,35 +292,20 @@ func _suivieDessin() -> void:
 	Style.texte(self, _texte.nom, r.position + Vector2(26, 21), 17, Style.CREME, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40 - wc)
 	var bas := "%s · %s" % [_texte.etat, _texte.ou]
 	Style.texte(self, bas, r.position + Vector2(10, 39), 13, PALE, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20)
-
-
-## La carte de la spéciale : le tracé, le départ (vert) et l'arrivée (rouge), un repère par pilote.
-func _carteSpeciale() -> void:
-	var r: Rect2 = M.carte
-	var k := r.size.x / 320
-	_case(r, Color("#141c24"), 5)
-	var pts := PackedVector2Array()
-	for p in _trace: pts.append(r.position + p * k)
-	draw_polyline(pts, Color("#6e7d87"), maxf(2.5, 6 * k), true)
-	draw_polyline(pts, Color("#d6dfe2"), 1, true)
+	# la ligne d'avancée en sections : elle en noir, le meilleur temps arrivé en rouge
 	var T := course.track
-	for m in [[T.depart, Color("#3cc84b")], [T.arrivee, Color("#e0342c")]]:
-		var q: Vector2 = r.position + (_miniOrigine + T.pos(m[0], 0) * _miniEchelle) * k
-		draw_circle(q, 5, Color(0, 0, 0, 0.6))
-		draw_circle(q, 3.8, m[1])
-	var o := ordre()
-	var rayon := maxf(3.5, 5 * k * 1.2)
-	for j in range(o.size() - 1, -1, -1):
-		var c := o[j]
-		var i := course.cars.find(c)
-		if i == index: continue
-		var q := _surCarte(c)
-		draw_circle(q, rayon, Color(couleurs[i], 0.55 if c.abandon else 1.0))
-		draw_arc(q, rayon, 0, TAU, 16, Color.WHITE, 1, true)
-	var q2 := _surCarte(suivie())
-	draw_circle(q2, rayon + 1, couleurs[index])
-	draw_arc(q2, rayon + 1, 0, TAU, 16, Color.WHITE, 1, true)
-	draw_arc(q2, rayon + 4, 0, TAU, 20, ANNEAU, 1.5, true)
+	var n := T.intermediaires.size() + 1
+	var m := meilleurArrive()
+	Hud.ligneSections(self, Rect2(r.position.x + 12, r.position.y + 46, r.size.x - 24, 12), n, Hud.sectionDe(c, T), Hud.sectionAuTemps(chrono(c), m[1], m[0], n))
+
+
+## Le meilleur temps de la spéciale : le plus rapide des pilotes arrivés ([son temps, ses intermédiaires]), ou
+## [-1, []] tant que personne n'est arrivé.
+func meilleurArrive() -> Array:
+	var m: Voiture = null
+	for c in course.cars:
+		if c.finished and not c.abandon and c.lapTimes.size() and (m == null or c.lapTimes[-1] < m.lapTimes[-1]): m = c
+	return [-1.0, []] if m == null else [float(m.lapTimes[-1]), Array(m.inters)]
 
 
 ## L'AVANCÉE : une ligne par pilote — son rang, sa couleur, son nom, son temps, et sa barre de la spéciale.

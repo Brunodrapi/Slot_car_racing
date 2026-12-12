@@ -17,6 +17,7 @@ var nuit := false
 var stops: Array[Sprite2D] = []
 # La tôle froissée (DegatsVue) : une voiture intacte n'a pas de maillage et se dessine comme avant.
 var tole: DegatsVue.Carrosserie = null
+var douce := false                 # le rallye : la tôle se déforme moins (DegatsVue.RALLYE_DOUCEUR)
 var maille: Polygon2D = null        # la caisse tendue sur l'anneau, avec ses plis
 var ombreMaille: Polygon2D = null
 var peau: SubViewport = null        # la copie du dessin où se peignent les plis
@@ -199,9 +200,7 @@ func teinte(px: float, py: float, nx: float, ny: float) -> Color:
 ## Un choc qui cabosse : la tôle s'enfonce, et un creux, des plis et une éraflure se peignent sur
 ## la copie du dessin de la voiture.
 func cabosse(px: float, py: float, nx: float, ny: float, force: float, epave: bool, pitsDone: int) -> void:
-	if tole == null:
-		tole = DegatsVue.Carrosserie.new(float(cotes.w), float(cotes.h))
-		tole.pitsVu = pitsDone
+	if tole == null: _toleNeuve(pitsDone)
 	tole.choc(px, py, nx, ny, force, epave)
 	_peau().marque(px, py, nx, ny, force, epave)
 	peau.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -214,10 +213,17 @@ func ecrase(enf: PackedFloat32Array, pitsDone: int) -> void:
 		for e in enf:
 			if e > 0: rien = false
 		if rien: return
-		tole = DegatsVue.Carrosserie.new(float(cotes.w), float(cotes.h))
-		tole.pitsVu = pitsDone
+		_toleNeuve(pitsDone)
 		_peau()
 	tole.ecrase(enf)
+
+
+func _toleNeuve(pitsDone: int) -> void:
+	tole = DegatsVue.Carrosserie.new(float(cotes.w), float(cotes.h))
+	tole.pitsVu = pitsDone
+	if douce:
+		tole.douceur = DegatsVue.RALLYE_DOUCEUR
+		tole.courbe = DegatsVue.RALLYE_COURBE
 
 
 ## L'image du dessin propre, lue une fois (teinte des débris, place du scotch).

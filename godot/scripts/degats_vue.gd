@@ -27,6 +27,11 @@ const ECRASE := [0.36, 0.5, 0.7, 0.5, 0.32, 0.5, 0.7, 0.5]
 const ECRASE_ANNEAU := 0.5               # l'anneau du milieu suit à moitié : le pli reste lisse
 const ECRASE_COURBE := 0.8               # < 1 : un enfoncement moyen se voit déjà bien
 const BOSSES := 0.6                      # la part des bosses locales, par-dessus les zones
+## LE RALLYE, MOINS DÉFORMANT (Bruno : « moins déformants, mais plus pénalisants ; 45/100 avec cette apparence
+## ce n'est pas possible ») : les zones rentrent de RALLYE_DOUCEUR fois moins, et plus tard (RALLYE_COURBE > 1 :
+## un enfoncement moyen reste léger) ; les bosses des chocs aussi. L'épave d'un abandon reste une épave.
+const RALLYE_DOUCEUR := 0.55
+const RALLYE_COURBE := 1.2
 const FROISSE := 0.45                    # l'irrégularité du bord enfoncé : de la tôle froissée, pas une voiture plus petite
 const EPAVE_CREUX := 1.1
 const EPAVE_RAYON := 1.5
@@ -247,6 +252,8 @@ class Carrosserie:
 	var calme := true
 	var version := 0
 	var pitsVu := 0
+	var douceur := 1.0                  # le rallye : RALLYE_DOUCEUR (VoitureVue.douce)
+	var courbe := ECRASE_COURBE
 	var fx := 0.0                       # le foyer des chocs : d'où sort la fumée
 	var fy := 0.0
 	var fw := 0.0
@@ -284,10 +291,10 @@ class Carrosserie:
 	func choc(px: float, py: float, nx: float, ny: float, force: float, epave := false) -> void:
 		var r := EPAVE_RAYON if epave else RAYON * (1 + minf(0.6, force / 15))
 		var durete: float = Voiture.ENFONCE_durete[Voiture.zoneEnfonce(nx, ny)]
-		var prof: float = EPAVE_CREUX if epave else CREUX * force * durete
+		var prof: float = EPAVE_CREUX if epave else CREUX * force * durete * douceur
 		var mx: Array = EPAVE_MAX if epave else CREUX_MAX
 		for k in N * R:
-			var lim: float = mx[k / N]
+			var lim: float = mx[k / N] * (1.0 if epave else douceur)
 			if lim == 0: continue
 			var dist := Vector2(rx[k] - px, ry[k] - py).length()
 			if dist >= r: continue
@@ -313,7 +320,7 @@ class Carrosserie:
 		var hh := h / 2
 		var niveaux := []
 		for z in 8:
-			niveaux.append(float(ECRASE[z]) * pow(clampf(enf[z] / Voiture.ENFONCE_max, 0, 1), ECRASE_COURBE))
+			niveaux.append(float(ECRASE[z]) * douceur * pow(clampf(enf[z] / Voiture.ENFONCE_max, 0, 1), courbe))
 		for i in N:
 			var qx := rx[i] / hw
 			var qy := ry[i] / hh

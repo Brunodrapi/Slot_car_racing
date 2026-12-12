@@ -730,6 +730,15 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   recule en braquant (`RECUL`, `RECUL_CAP`) et repart de biais, l'obstacle à côté. Mesuré : à une allure
   raisonnable (jusqu'à 2 fois l'adhérence), aucun objet touché ; à 2,2 à 2,8 fois, 2 à 6 chocs par tour et
   28 à 90 % de dégâts ; à 3 fois, un arbre pris à plus de 100 km/h : l'abandon.
+- **Les dégâts du rallye, moins déformants mais plus pénalisants** (Bruno : « 45/100 avec cette apparence ce
+  n'est pas possible ; ça doit impacter plus la vitesse » ; « enlève l'identification des dégâts : on devrait
+  le voir et le sentir sur la voiture ») : plus de jauge à l'écran. La tôle rentre moins
+  (`DegatsVue.RALLYE_DOUCEUR` 0,55 et `RALLYE_COURBE` 1,2 : un enfoncement moyen reste léger, l'épave d'un
+  abandon reste une épave) ; la voiture abîmée perd plus de pointe et de reprise (`Voiture.DEGATS_RALLYE`,
+  0,6 au lieu de 0,35). Sur le croquis (`tests/pointe.gd`, `GRIP_ABIME`), la spéciale de 94 s coûte à
+  80/100 3 s (2 avant), à 45/100 11,5 s (5 avant), à 20/100 22 s (9 avant). Les circuits ne changent pas.
+  `tests/rallye_photo.tscn` (`GRIP_TOLE=0.55`, et `GRIP_DOUCE=0` pour la tôle d'avant) photographie une
+  voiture abîmée d'un côté.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
   au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
   spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les
@@ -741,7 +750,8 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   (`Piste.ouverte`) : pas de tour — le chrono part sur la ligne de départ, chaque intermédiaire s'annonce avec
   l'écart à son record (vert en avance, rouge en retard), il s'arrête sur l'arrivée ; la voiture lève le pied
   et s'arrête, puis les résultats. Le tableau de bord dit SPÉCIALE et INTER 1/3 au lieu du tour, le record de
-  la spéciale dessous ; la minicarte montre le départ en vert et l'arrivée en rouge. Pas de décor du jeu web :
+  la spéciale dessous (aujourd'hui : la ligne d'avancée en sections, plus bas) ; la minicarte montrait le
+  départ en vert et l'arrivée en rouge (une spéciale n'a plus de carte). Pas de décor du jeu web :
   Godot dessine le sol (`scripts/foret_vue.gd`) — une prairie, et de chaque côté la forêt d'automne de Stand
   de frites, de sa lisière (7 à 15 m du bord, plus loin dans quelques clairières) jusqu'au terrain d'un autre
   bout de la route ; la lisière est une rangée d'arbres serrés qu'on percute (2500 de plus, 3294 objets en
@@ -780,25 +790,32 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     (`Course.PENALITE_PISTE`). Pas avant le départ d'une spéciale ni après l'arrivée. Le commissaire qui
     remet gratuitement une voiture coincée gaz ouverts depuis 4 s reste. `tests/rallye_photo.tscn`
     (GRIP_REMISE=1) l'essaie au doigt et à la souris.
-  - *Le tableau de bord* : plus de « TT » en rallye ; à sa place, en haut à gauche, les dégâts — la
-    carrosserie, une barre verte, orange puis rouge, et ce qu'il reste en pourcentage (`Hud._toleHaut`) ; le
-    cadran de tôle du bas ne s'affiche plus en rallye. Les autres modes gardent « TT » et leur cadran.
+  - *Le tableau de bord* : plus de « TT » en rallye, ni de jauge des dégâts (ils se voient et se sentent sur
+    la voiture), ni de minicarte (Bruno : « je ne veux plus de carte »), ni de « MEILLEUR ». Sous le chrono
+    de la spéciale, comme dans Rally Origins (« l'avancement sur une ligne juste en dessous du temps, avec le
+    meilleur temps qui avance (point) en rouge et nous en noir ; divisée en un nombre de segments égal aux
+    sections ») : un segment par section, tous de la même longueur (`Hud.ligneSections`) ; le point noir,
+    c'est nous (`Hud.sectionDe`) ; le point rouge, le record de la spéciale avec cette voiture, mené par ses
+    intermédiaires (`intersRallye`, à vitesse égale dans chaque section ; un vieux record sans eux : au
+    prorata de son temps, `Hud.sectionAuTemps`). Les autres modes gardent « TT », leur cadran et leur carte.
 - **L'ancienne conduite** reste au menu, la petite carte ANCIEN RALLYE à côté de « Comment jouer », pour
   comparer, sur Stand de frites : la physique de la terre ci-dessus, avec ses propres records (ceux de la
   pointe sont à part).
 - **Pas de levier** (« on est que en contre-la-montre ») : la voiture reste sur la trajectoire idéale ;
   ni levier à l'écran, ni flèches du clavier, ni stick.
-- **Les notes du copilote** (« il faut les flèches pour savoir les virages qui arrivent ») : sous les
-  chronos, le prochain virage — une flèche qui tourne d'autant plus qu'il est serré, sa note de 1
-  (épingle) à 6 (rapide) — et, plus petit, celui d'après (plus de distance jusqu'à son entrée : « Pas besoin
-  d'avoir la distance à l'obstacle en haut »). Les virages
-  sont repérés sur la trajectoire idéale (`Rallye.virages` : là où la courbure limite une voiture sur
-  la terre), la note vient de leur vitesse de passage (`Rallye.NOTES_KMH`). Et, comme sur les circuits
-  (« c'est mieux sur le chemin directement ; avec en plus l'affichage en haut, les deux »), les mêmes
-  notes sont peintes sur la terre (`TerreVue.Marquages`) : la flèche au milieu de la route, à 100 m de
-  l'entrée du virage s'il y a la place, sinon à 50, sinon juste avant lui sans chiffre. La flèche est
-  celle des circuits (`Rallye.dessineFleche`, d'après `Renderer.paceArrow` du jeu web), en haut comme
-  au sol ; sous 35 km/h, celle de l'épingle.
+- **Les notes du copilote** (« il faut les flèches pour savoir les virages qui arrivent ») : peintes sur la
+  route seulement — plus de panneau en haut (Bruno : « enlève la grosse fenêtre avec les flèches ; rajoute
+  plus de flèches sur la route, notamment 100, 50 et juste au moment du virage, et que les flèches
+  disparaissent dès que je suis passé dessus »). Les virages sont repérés sur la trajectoire idéale
+  (`Rallye.virages` : là où la courbure limite une voiture sur la terre), la note vient de leur vitesse de
+  passage (`Rallye.NOTES_KMH`). Pour chacun (`TerreVue.Marquages`) : la flèche au milieu de la route à 100 m
+  de son entrée s'il y a la place depuis le virage d'avant, à 50 aussi, avec le chiffre, et 6 m avant lui
+  sans chiffre. Une flèche passée s'efface sur les 4 m où l'on roule dessus (`Marquages.passe`, la voiture
+  que suit la caméra) ; en reculant, elle revient. La flèche est celle des circuits (`Rallye.dessineFleche`,
+  d'après `Renderer.paceArrow` du jeu web) ; sous 35 km/h, celle de l'épingle. Sous la ligne d'avancée
+  restent les deux bandes qui préviennent : ATTENTION GLACE (ou NEIGE) et ATTENTION SAUT.
+  `tests/rallye_photo.tscn` (`GRIP_NOTES=1`) photographie les trois flèches d'un virage en s'en approchant,
+  et celle de 100 qui s'efface ; `GRIP_RECORD=80` pose un record, pour voir son point rouge.
 - **L'image** (`scripts/terre_vue.gd`) : par-dessus la route du décor, la terre (texture de bruit calée
   sur le monde), des bas-côtés de gravier, deux ornières le long de la trajectoire, un départ à damier sur
   l'ancien rallye (une spéciale a sa signalisation de rallye, plus bas) ; les dégagements du circuit
@@ -847,8 +864,7 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   Les panneaux se lisent toujours à l'endroit ; aucun arbre ni rocher n'est posé dessus.
 - **Les traits des intermédiaires** (« Sur le circuit il faut voir les trait sur les différentes
   sections ») : sur la route, un trait blanc en tirets en travers à chaque intermédiaire, avec ses panneaux
-  bleus numérotés ; sur la minicarte, un trait en travers du tracé à chaque intermédiaire, et la glace en
-  bleu.
+  bleus numérotés ; au tableau de bord, la ligne d'avancée a un segment par section.
 - **Moins de dessins** : les panneaux et les notes peintes étaient deux calques couvrant toute la spéciale,
   redessinés en entier à chaque image ; chacun est maintenant un petit morceau (`TerreVue.Morceau`), dessiné
   seulement à l'écran. Dessins par image (`tests/banc_fluidite.tscn`, GRIP_RALLYE=rally GRIP_SPECIALE=…,
@@ -1004,8 +1020,9 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     regarde ceux qui roulent encore. Une voiture à la fois à l'écran ; AUTO (le Réalisateur) passe à la
     suivante toutes les 10 s et quitte de lui-même une voiture arrivée ; ‹ ›, les flèches (LB/RB), ou
     toucher un nom pour choisir, Entrée (A) pour revenir à AUTO. Le panneau EN DIRECT : la voiture suivie
-    (son chrono, sa vitesse, ses kilomètres), la carte de la spéciale avec un repère par pilote (à
-    l'ordinateur), et L'AVANCÉE — une ligne par pilote, sa barre du départ à l'arrivée avec les
+    (son chrono, sa vitesse, ses kilomètres) et, sous son chrono, la même ligne en sections que le pilote
+    — elle en noir, le meilleur temps de la spéciale (le plus rapide déjà arrivé) en rouge ; plus de carte —,
+    et L'AVANCÉE — une ligne par pilote, sa barre du départ à l'arrivée avec les
     intermédiaires, son temps (jaune à l'arrivée, ABANDON en rouge), les arrivés d'abord, puis ceux qui
     roulent, le plus avancé en tête ; « Fin dans … s » après le premier arrivé. Le pilote garde sa pause
     (MENU), le spectateur QUITTER. La voiture regardée arrive en détail (`NetDrive`, « watch » : l'hôte la

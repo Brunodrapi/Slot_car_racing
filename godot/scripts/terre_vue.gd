@@ -56,6 +56,7 @@ const RIVE := 0.32                     # la rive, à tant du bord de la route (m
 const RIVE_L := 0.14                   # … de tant de large
 const TIRET := [3.0, 10.0]             # la ligne du milieu : tant de trait, tant de vide (m)
 var piste: Piste
+var notes: Marquages                   # les notes peintes (passe : celles qu'on a passées s'effacent)
 
 
 func _init(laPiste: Piste) -> void:
@@ -229,7 +230,7 @@ func _init(laPiste: Piste) -> void:
 		add_child(pan)
 	else: _damier()
 	# les notes peintes sur la route, comme les marquages des circuits (js/render.js, _drawBoards)
-	var notes := Marquages.new()
+	notes = Marquages.new()
 	notes.light_mask = light_mask
 	notes.prepare(piste)
 	add_child(notes)
@@ -426,44 +427,60 @@ class Panneaux extends Node2D:
 class Morceau extends Node2D:
 	var dessin: Callable
 
-	static func ajoute(parent: Node2D, pos: Vector2, rot: float, d: Callable) -> void:
+	static func ajoute(parent: Node2D, pos: Vector2, rot: float, d: Callable) -> Morceau:
 		var m := Morceau.new()
 		m.position = pos
 		m.rotation = rot
 		m.dessin = d
 		m.light_mask = parent.light_mask
 		parent.add_child(m)
+		return m
 
 	func _draw() -> void:
 		dessin.call(self)
 
 
 ## LES NOTES PEINTES SUR LA TERRE (Bruno : « pour les indications de virage, c'est mieux sur le chemin
-## directement, comme avant dans les circuits ; avec en plus l'affichage en haut ») : pour chaque virage de
-## Rallye.virages — les mêmes que les notes du haut —, la flèche de sa note au milieu de la route, et la
-## distance qui reste jusqu'à son entrée : à 100 m s'il y a la place depuis le virage d'avant, sinon à 50,
-## sinon juste avant lui, sans chiffre (comme sur les circuits quand deux virages s'enchaînent). La même
-## grammaire que js/render.js : de la peinture claire, usée (82 %), étirée dans le sens de la marche, à
-## la mesure de la largeur de la piste.
+## directement, comme avant dans les circuits » ; puis, le panneau du haut enlevé : « rajoute plus de flèches
+## sur la route, notamment 100, 50 et juste au moment du virage, et que les flèches disparaissent dès que je
+## suis passé dessus ») : pour chaque virage de Rallye.virages, la flèche de sa note au milieu de la route —
+## à 100 m de son entrée s'il y a la place depuis le virage d'avant, à 50 aussi, avec le chiffre, et
+## AU_VIRAGE mètres avant lui, sans chiffre. La même grammaire que js/render.js : de la peinture claire, usée
+## (82 %), étirée dans le sens de la marche, à la mesure de la largeur de la piste. Une note passée s'efface
+## (passe : la voiture suivie), sur les EFFACE mètres où on roule dessus ; en reculant, elle revient.
 class Marquages extends Node2D:
 	const PEINTURE := Color(0.94, 0.925, 0.894, 0.82)
 	const FILET := Color(0.05, 0.04, 0.07, 0.55)
+	const AU_VIRAGE := 6.0
+	const EFFACE := 4.0
+	var _ss := PackedFloat64Array()     # où est chaque note (m), dans l'ordre de la route
+	var _mm: Array[Node2D] = []         # … et son Morceau
+	var _passees := 0                   # les notes [0, _passees) sont derrière la voiture
 
 	## (chaque note : son Morceau, dessiné seulement à l'écran)
 	func prepare(piste: Piste) -> void:
 		var v: Array = Rallye.virages(piste)
+		var notes := []
 		for k in v.size():
 			var prec: Dictionary = v[(k - 1 + v.size()) % v.size()]
 			var place := piste.diff(prec.fin, v[k].debut)
 			# le premier virage d'une spéciale : la place depuis le début de la route
 			if piste.ouverte and k == 0: place = float(v[k].debut)
-			var recul := 100.0 if place >= 115 else (50.0 if place >= 62 else minf(20.0, maxf(0, place - 8)))
-			var s := piste.wrap_(float(v[k].debut) - recul)
-			var i := piste.idx(s)
-			var hw := (piste.hwL[i] + piste.hwR[i]) / 2
-			var w := hw * 1.25
-			var m := { w = w, l = w * 1.7, glyphe = Rallye.glyphe(v[k]), sens = int(v[k].sens), chiffre = int(recul) if recul >= 50 else 0 }
-			Morceau.ajoute(self, piste.pos(s, 0.0), piste.headingAt(s) + PI / 2, _note.bind(m))
+			var reculs := []
+			if place >= 115: reculs.append(100.0)
+			if place >= 62: reculs.append(50.0)
+			reculs.append(minf(AU_VIRAGE, maxf(0, place - 8)))
+			for recul in reculs:
+				var s := piste.wrap_(float(v[k].debut) - recul)
+				var i := piste.idx(s)
+				var hw := (piste.hwL[i] + piste.hwR[i]) / 2
+				var w := hw * 1.25
+				var m := { w = w, l = w * 1.7, glyphe = Rallye.glyphe(v[k]), sens = int(v[k].sens), chiffre = int(recul) if recul >= 50 else 0 }
+				notes.append([s, Morceau.ajoute(self, piste.pos(s, 0.0), piste.headingAt(s) + PI / 2, _note.bind(m))])
+		notes.sort_custom(func(a, b): return a[0] < b[0])
+		for n in notes:
+			_ss.append(n[0])
+			_mm.append(n[1])
 		# LES TREMPLINS (Piste.tremplins) : vue d'en haut, la rampe éclairée puis, passé la lèvre, la descente à
 		# l'ombre — d'autant plus marquées que la pente (sur celle de la route autour) est forte ; pas de trait
 		# blanc, qui se lirait comme une ligne de chrono
@@ -487,6 +504,22 @@ class Marquages extends Node2D:
 
 	static func _tremplin(ci: CanvasItem, bandes: Array) -> void:
 		for b in bandes: ci.draw_colored_polygon(b[0], b[1])
+
+	## La voiture suivie est à `s` (m) : les notes qu'elle a passées s'effacent, celles où elle roule
+	## pâlissent ; quand elle recule (ou repart pour un tour), celles de devant reviennent.
+	func passe(s: float) -> void:
+		var n := _ss.size()
+		while _passees > 0 and _ss[_passees - 1] + EFFACE > s:
+			_passees -= 1
+			_mm[_passees].visible = true
+		while _passees < n and _ss[_passees] + EFFACE <= s:
+			_mm[_passees].visible = false
+			_passees += 1
+		var k := _passees
+		while k < n and _ss[k] < s:
+			_mm[k].modulate.a = clampf((_ss[k] + EFFACE - s) / EFFACE, 0, 1)
+			k += 1
+		if k < n: _mm[k].modulate.a = 1.0
 
 	static func _note(ci: CanvasItem, m: Dictionary) -> void:
 		var l: float = m.l

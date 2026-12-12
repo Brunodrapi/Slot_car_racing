@@ -40,7 +40,7 @@ func _ready() -> void:
 		degats = true, modeleDe = func(id, _i): return Catalogue.modele(id) }, h)
 	e.poseTole(course.player)
 	ok = _verifie(ok, "la tôle au départ", absf(course.player.damage - 0.175) < 1e-4 and absf(course.player.enfoncement[1] - 0.05) < 1e-6 \
-		and absf(course.player.damageFactor() - (1.0 - 0.35 * 0.175)) < 1e-4)
+		and absf(course.player.damageFactor() - (1.0 - float(Voiture.DEGATS_RALLYE.vmax) * 0.175)) < 1e-4)
 	# sans dégâts (le réglage coupé) : la tôle ne passe pas
 	var sans := Course.new(piste, { modele = Catalogue.modele("lancia-delta-s4-1986"), difficulte = Catalogue.difficulte("medium"), mode = "timetrial",
 		laps = 1, difficultes = Catalogue.donnees.difficultes, nCars = 1, roster = Catalogue.roster(2, 0, "rally", h), rallye = true, pointe = true,

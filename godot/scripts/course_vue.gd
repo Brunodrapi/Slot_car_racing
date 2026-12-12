@@ -8,6 +8,7 @@ extends Node2D
 var piste: Piste
 var course: Course
 var decor: Decor
+var terre: TerreVue = null      # GRIP RALLYE : la route de terre, et ses notes peintes
 var vues: Array[VoitureVue] = []
 var camera: Camera2D
 var effets: Effets
@@ -155,7 +156,8 @@ func _ready() -> void:
 	add_child(decor)
 	# GRIP RALLYE : la route de terre par-dessus celle du décor, sous les voitures
 	if rallye():
-		add_child(TerreVue.new(piste))
+		terre = TerreVue.new(piste)
+		add_child(terre)
 		# les arbres, rochers, troncs du bord de la route (leurs cimes passent par-dessus tout)
 		add_child(ObjetsVue.new(piste))
 	Nuit.eclaireGalerie(piste, decor)
@@ -253,6 +255,8 @@ func _depart() -> void:
 	for car in course.cars:
 		var vue := VoitureVue.new(Catalogue.dessin(car.cls.id, car.livree))
 		vue.nuit = _nuit()
+		# le rallye : la tôle se déforme moins, la voiture abîmée perd plus (DegatsVue.RALLYE_DOUCEUR)
+		vue.douce = rallye()
 		if car.fantome or (traversees and car != course.player):
 			# Le fantôme se voit à travers (FANTOME_ALPHA), son ombre aussi.
 			var a := 0.42 if car.fantome else 0.55
@@ -690,6 +694,8 @@ func _process(dt: float) -> void:
 	var py := 0.0
 	var poses := []
 	var suivie := _suivie()
+	# les notes peintes que la voiture suivie a passées s'effacent (TerreVue.Marquages)
+	if terre != null and suivie != null: terre.notes.passe(suivie.s)
 	for i in course.cars.size():
 		var c := course.cars[i]
 		var q := prec[i]

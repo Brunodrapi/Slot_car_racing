@@ -9,6 +9,10 @@
 ## GRIP_NUIT=1 : de nuit (App.reglages.nuitRallye).
 ## GRIP_SPECIALE=montecarlo : une autre spéciale (Rallye.SPECIALES) ; GRIP_POINTS="s1,s2,…" : une photo en passant
 ## chacun de ces points (m), point-<s>.png, puis on s'arrête.
+## GRIP_RECORD=80 : un record (son point rouge sur la ligne d'avancée).
+## GRIP_TOLE=0.55 : la voiture abîmée d'un côté à ce point (tole.png) ; GRIP_DOUCE=0 : la tôle d'un circuit.
+## GRIP_NOTES=1 : les notes peintes d'un virage (100, 50, au virage) en s'en approchant, et celle de 100 qui
+## s'efface quand on passe dessus (point-*.png).
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -26,6 +30,7 @@ var images := 0
 var filmT := 0.0
 var etapes := 0
 var points := []
+var R_pose := false
 
 
 func _ready() -> void:
@@ -106,7 +111,41 @@ func _process(dt: float) -> void:
 			print("  arrêtée à s %.0f (arrivée %.0f, fin de la route %.0f), %.0f km/h" % [p.s, c.track.arrivee, c.track.length, p.v * 3.6])
 			_photo("arrivee-3")
 		return
+	# GRIP_RECORD=80 : un record de 80 s (intermédiaires au prorata) pour la spéciale : son point rouge
+	if OS.get_environment("GRIP_RECORD") != "" and not R_pose:
+		R_pose = true
+		var fin := float(OS.get_environment("GRIP_RECORD"))
+		var nI := c.track.intermediaires.size()
+		App.reglages.recordsRallye = { jeu._cleRallye(): fin }
+		App.reglages.intersRallye = { jeu._cleRallye(): range(1, nI + 1).map(func(k): return fin * k / (nI + 1)) }
 	if c.state != "racing": return
+	# GRIP_TOLE=0.55 : la voiture prend ces dégâts d'un côté (le nez et le flanc gauche) à 300 m, puis une
+	# photo (tole.png) ; GRIP_DOUCE=0 : la tôle d'un circuit, pour comparer
+	if OS.get_environment("GRIP_TOLE") != "":
+		if etapes == 0 and p.s > 300:
+			etapes = 1; derniere = t
+			var k := float(OS.get_environment("GRIP_TOLE")) * Voiture.ENFONCE_max
+			var vue: VoitureVue = jeu.vues[c.cars.find(p)]
+			if OS.get_environment("GRIP_DOUCE") == "0": vue.douce = false
+			p.enfoncement = PackedFloat32Array([k * 0.6, k, k * 0.7, 0.0, 0.0, 0.0, k * 0.2, k * 0.4])
+			p.damage = float(OS.get_environment("GRIP_TOLE"))
+		elif etapes == 1 and t - derniere > 1.2:
+			etapes = 2
+			print("  tôle : vie %d/100, %.0f km/h" % [roundi(100 * (1 - p.damage)), p.v * 3.6])
+			await _photo("tole")
+			get_tree().quit()
+		return
+	# GRIP_NOTES=1 : les notes peintes d'un virage qui a la place (100, 50, au virage), en s'en approchant,
+	# puis en passant sur celle de 100 (elle s'efface)
+	if OS.get_environment("GRIP_NOTES") == "1" and etapes == 0:
+		etapes = 1
+		var v: Array = Rallye.virages(c.track)
+		for k in range(1, v.size()):
+			if c.track.diff(v[k - 1].fin, v[k].debut) >= 115 and float(v[k].debut) > p.s + 200:
+				var d := float(v[k].debut)
+				points = [d - 135, d - 101, d - 98, d - 70, d - 25]
+				print("  virage %d : entrée à %.0f m, photos à %s" % [k, d, str(points)])
+				break
 	if not points.is_empty():
 		if p.s >= points[0]:
 			var ici: float = points.pop_front()

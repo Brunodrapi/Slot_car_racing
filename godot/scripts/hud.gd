@@ -8,6 +8,7 @@ var jeu
 var course: Course
 var mm := {}                      # la minicarte : points, échelle, origine, taille
 var _mmTrace := PackedVector2Array()  # le tracé de la minicarte, gardé tant que sa place ne change pas
+var _mmGlace: Array = []            # les morceaux de glace du tracé, sur la minicarte
 var _mmCle := Vector3(-1, 0, 0)
 var go := -1.0                    # le « GO ! » qui s'efface
 var flash := ""
@@ -27,11 +28,9 @@ const VIF := [Color8(94, 196, 255), Color8(82, 230, 168), Color8(255, 214, 74), 
 const C_JAUNE := Color8(255, 212, 0)
 const C_BLEU := Color8(80, 200, 255)
 const C_IDEALE := Color8(245, 246, 250)
-# GRIP RALLYE : pas de levier (on reste sur la trajectoire idéale), et les notes du copilote — le
-# prochain virage, sa direction, sa note (1 : épingle … 6 : rapide), la distance qui reste, puis celui
-# d'après (Rallye.virages)
+# GRIP RALLYE : pas de levier (on reste sur la trajectoire idéale) ; les notes sont peintes sur la route
+# (TerreVue.Marquages), l'avancée est une ligne en sections sous le chrono (ligneSections)
 var rallye := false
-var virages: Array = []
 
 
 func _ready() -> void:
@@ -55,7 +54,6 @@ func _cadre() -> void:
 func nouvelleCourse(c: Course) -> void:
 	course = c
 	rallye = c.rallye
-	virages = Rallye.virages(c.track) if rallye else []
 	homePouce.call_deferred()
 	go = -1.0
 	flash = ""
@@ -299,26 +297,6 @@ func _jaugeTole(p: Voiture) -> void:
 		Style.texte(self, txt, Vector2(c.x - lw / 2, yb + taille * 0.85), taille, Color("#242b25"), HORIZONTAL_ALIGNMENT_CENTER, lw)
 
 
-## LES DÉGÂTS DU RALLYE, en haut à gauche (à la place de « TT ») : la carrosserie vue de dessus, ce qu'il
-## reste de voiture en barre (verte, orange puis rouge, comme le cadran de tôle) et en pourcentage.
-func _toleHaut(p: Voiture, r: Rect2, mobile: bool) -> void:
-	Style.biseau(self, r, Style.PAPIER)
-	var f := clampf(1 - p.damage, 0, 1)
-	var col := Color("#39864c") if f > 0.5 else (Color("#a36b08") if f > 0.22 else Color("#bd2d22"))
-	var k := r.size.y / 30.0
-	var o := Vector2(r.position.x + 12 + 3.6 * k, r.position.y + r.size.y / 2)
-	draw_rect(Rect2(o + Vector2(-3.6, -5.2) * k, Vector2(7.2, 10.4) * k), Color("#364333"))
-	draw_rect(Rect2(o + Vector2(-2.3, -2.6) * k, Vector2(4.6, 3.2) * k), Color(20 / 255.0, 24 / 255.0, 34 / 255.0, 0.85))
-	var fT := 17 if mobile else 22
-	var lt := Style.largeur("100", fT)
-	var xb := o.x + 3.6 * k + 8
-	var xf := r.end.x - 14 - lt - 7
-	var hb := r.size.y * 0.28
-	draw_rect(Rect2(xb, o.y - hb / 2, xf - xb, hb), Color("#cec4ad"))
-	if f > 0.001: draw_rect(Rect2(xb, o.y - hb / 2, (xf - xb) * f, hb), col)
-	Style.texte(self, str(roundi(f * 100)), Vector2(xf + 7, o.y + fT * 0.36), fT, Color("#242b25"), HORIZONTAL_ALIGNMENT_RIGHT, lt)
-
-
 func _mmPoint(x: float, y: float, taille: float) -> Vector2:
 	var sc: float = (taille - 20) / maxf(mm.w, mm.h)
 	var ox: float = 10 + ((taille - 20) - mm.w * sc) / 2
@@ -345,10 +323,9 @@ func _draw() -> void:
 	var headH := 36.0 if mobile else 44.0
 	var pb := _pause()
 	if rallye:
-		# le rallye n'a pas de « TT » : à sa place, les dégâts (Bruno : « Les dégâts doivent être plutôt en
-		# haut », « Le TT tu peux le virer ») ; sans dégâts, rien
-		wPos = (0.0 if course.degats.is_empty() else (112.0 if mobile else 150.0))
-		if wPos > 0: _toleHaut(p, Rect2(xs, y0, wPos, headH), mobile)
+		# le rallye n'a ni « TT » (Bruno : « Le TT tu peux le virer »), ni jauge des dégâts (« enlève
+		# l'identification des dégâts : on devrait le voir et le sentir sur la voiture ») : rien en haut à gauche
+		wPos = 0.0
 	else:
 		# La position
 		Style.biseau(self, Rect2(xs, y0, wPos, headH), Style.PAPIER)
@@ -374,7 +351,18 @@ func _draw() -> void:
 		enTour = p.lapTimes[-1] if p.finished and p.lapTimes.size() else (course.time - p.lapStart + p.penaliteDepart if p.started else p.penaliteDepart)
 		meilleur = float(App.reglages.get("recordsRallye", {}).get(jeu._cleRallye(), -1.0))
 	_chrono(px, y0, pw, ph, Textes.t(course.phase) if course.dureeSession > 0 else (Textes.t("stage") if speciale else (Textes.t("lapVoid") if nul else Textes.t("lap"))), Style.temps(maxf(0, course.dureeSession - course.time)) if course.dureeSession > 0 else Style.temps(enTour), true, drapeaux, nul, mobile)
-	_chrono(px, y0 + ph + 4, pw, ph, Textes.t("best"), Style.temps(meilleur), false, [], false, mobile)
+	# (ce qui vient sous les chronos : le damier de la fin, les alertes du copilote)
+	var sousChronos := y0 + 2 * ph + 12
+	if speciale:
+		# la spéciale : plus de « MEILLEUR » (Bruno : « enlève le truc meilleur temps ») ; à sa place, la ligne
+		# d'avancée en sections, le record qui avance en rouge
+		var T := course.track
+		var nSec := T.intermediaires.size() + 1
+		var inters: Array = App.reglages.get("intersRallye", {}).get(jeu._cleRallye(), [])
+		var rL := Rect2(px + 6, y0 + ph + 5, pw - 12, 14)
+		Hud.ligneSections(self, rL, nSec, Hud.sectionDe(p, T), Hud.sectionAuTemps(enTour, inters, meilleur, nSec))
+		sousChronos = rL.end.y + 8
+	else: _chrono(px, y0 + ph + 4, pw, ph, Textes.t("best"), Style.temps(meilleur), false, [], false, mobile)
 	# Le bouton de pause
 	draw_rect(pb, Style.NUIT)
 	var bh := roundf(pb.size.y * 0.46)
@@ -411,8 +399,9 @@ func _draw() -> void:
 	# dernières), sous les chronos, ou sous la boîte du tour quand elle y est descendue
 	var reste := course.resteArrivee()
 	if reste >= 0:
-		var yD := lapY + lapH + 8 if px + pw > xe - lapW - 4 else y0 + 2 * ph + 12
+		var yD := lapY + lapH + 8 if px + pw > xe - lapW - 4 else sousChronos
 		_damierArrivee(reste, Rect2(px, yD, pw, 44.0 if mobile else 52.0), mobile)
+		sousChronos = yD + (44.0 if mobile else 52.0) + 6
 	# La carte, sous la position : son origine sert aussi au classement du téléphone (render.js, mmY, mmBas)
 	var taille := 76.0 if _paysageCourt() else minf(180, maxf(110, W * 0.18))
 	var mo := Vector2(P + 2, P + (46 if mobile else 56))
@@ -454,59 +443,12 @@ func _draw() -> void:
 				ecart = "%s%.1f s" % [signe, dist / course.track.length * allure] if allure > 0 else "%s%d m" % [signe, roundi(dist)]
 			var lE := 60.0 if mobile else 80.0
 			Style.texte(self, ecart, Vector2(bx + bwid - 14 - lE, bas), fCl, ink, HORIZONTAL_ALIGNMENT_RIGHT, lE)
-	# La minicarte
-	# le tracé ne bouge pas : ses 600 points se recalculaient à chaque image (1 ms de GDScript)
-	if _mmCle != Vector3(taille, mo.x, mo.y):
-		_mmCle = Vector3(taille, mo.x, mo.y)
-		_mmTrace = PackedVector2Array()
-		var T := course.track
-		for i in range(0, T.n, 6): _mmTrace.append(mo + _mmPoint(T.xs[i], T.ys[i], taille))
-		# une spéciale ne se referme pas : son dernier point, pas le premier
-		if T.ouverte: _mmTrace.append(mo + _mmPoint(T.xs[T.n - 1], T.ys[T.n - 1], taille))
-		else: _mmTrace.append(_mmTrace[0])
-		# la glace d'une spéciale, en bleu : ses morceaux de tracé
-		_mmGlace = []
-		if not T.sol.is_empty():
-			var bout := PackedVector2Array()
-			for i in range(0, T.n, 6):
-				if int(T.sol[i]) == Rallye.GLACE: bout.append(mo + _mmPoint(T.xs[i], T.ys[i], taille))
-				elif bout.size():
-					if bout.size() > 1: _mmGlace.append(bout)
-					bout = PackedVector2Array()
-			if bout.size() > 1: _mmGlace.append(bout)
-	var pts := _mmTrace
-	draw_polyline(pts, Color(0, 0, 0, 0.55), 7, true)
-	draw_polyline(pts, Color("#fff8e6"), 3.5, true)
-	for bout in _mmGlace: draw_polyline(bout, Color("#7cc8ff"), 3.5, true)
-	# la spéciale : le départ en vert, l'arrivée en rouge (les couleurs du croquis), et les intermédiaires,
-	# des traits en travers du tracé (Bruno : « il faut voir les trait sur les différentes sections »)
-	if course.track.ouverte:
-		var T := course.track
-		for si in T.intermediaires:
-			var q := T.pos(si, 0.0)
-			var c := mo + _mmPoint(q.x, q.y, taille)
-			var nrm := Vector2(-sin(T.headingAt(si)), cos(T.headingAt(si))) * 7.0
-			draw_line(c - nrm, c + nrm, Color(0, 0, 0, 0.6), 5)
-			draw_line(c - nrm, c + nrm, Color("#c9ccd1"), 2.5)
-		for m in [[T.depart, Color("#3cc84b")], [T.arrivee, Color("#e0342c")]]:
-			var q := T.pos(m[0], 0.0)
-			draw_circle(mo + _mmPoint(q.x, q.y, taille), 6, Color(0, 0, 0, 0.6))
-			draw_circle(mo + _mmPoint(q.x, q.y, taille), 4.5, m[1])
-		# les sauts : un losange orange
-		for j in T.tremplins:
-			var q := T.pos(j, 0.0)
-			_losange(mo + _mmPoint(q.x, q.y, taille), 6.5, Color(0, 0, 0, 0.6))
-			_losange(mo + _mmPoint(q.x, q.y, taille), 4.5, SAUT)
-	for c in course.cars:
-		var q := mo + _mmPoint(c.x, c.y, taille)
-		if c == p or jeu.seulSurLaRoute(): continue
-		# La nuit, la carte ne montre que les voitures qu'on voit (NightLighting.canSee).
-		if jeu.nuit and not jeu.nuit.voit(Vector2(c.x, c.y), Vector2(p.x, p.y)): continue
-		draw_circle(q, 6, Color("#fff8e6bf") if c.fantome else Color(Catalogue.donnees.livreries[c.livery].body))
-	draw_circle(mo + _mmPoint(p.x, p.y, taille), 9, Color("#7fd4ff"))
+	# La minicarte ; une spéciale, elle, n'a plus de carte (Bruno : « je ne veux plus de carte ») : la ligne
+	# d'avancée, sous le chrono
+	if not speciale: _minicarte(p, taille, mo)
 	# Le levier (pas en rallye : les notes du copilote), la vitesse
 	# (sous les chronos, ou sous la boîte du tour quand elle y est descendue, comme le damier de l'arrivée)
-	if rallye: _notes(p, px, lapY + lapH + 8 if px + pw > xe - lapW - 4 else y0 + 2 * ph + 12, pw, mobile)
+	if rallye: _notes(p, px, maxf(lapY + lapH + 8, sousChronos) if px + pw > xe - lapW - 4 else sousChronos, pw, mobile)
 	else: _levierDessin(p)
 	# la jauge de tôle, quand les dégâts coûtent (render.js, toleSeule)
 	if not course.degats.is_empty() and not rallye: _jaugeTole(p)
@@ -578,6 +520,115 @@ func _draw() -> void:
 		_radar()
 	# par-dessus tout le reste, comme le WASTED de GTA
 	if p.abandon and course.state != "finished": _ecranAbandon(p)
+
+
+## La minicarte (render.js, _drawMinimap) : le tracé, la glace, le départ et l'arrivée, les voitures.
+func _minicarte(p: Voiture, taille: float, mo: Vector2) -> void:
+	# le tracé ne bouge pas : ses 600 points se recalculaient à chaque image (1 ms de GDScript)
+	if _mmCle != Vector3(taille, mo.x, mo.y):
+		_mmCle = Vector3(taille, mo.x, mo.y)
+		_mmTrace = PackedVector2Array()
+		var T := course.track
+		for i in range(0, T.n, 6): _mmTrace.append(mo + _mmPoint(T.xs[i], T.ys[i], taille))
+		# une spéciale ne se referme pas : son dernier point, pas le premier
+		if T.ouverte: _mmTrace.append(mo + _mmPoint(T.xs[T.n - 1], T.ys[T.n - 1], taille))
+		else: _mmTrace.append(_mmTrace[0])
+		# la glace d'une spéciale, en bleu : ses morceaux de tracé
+		_mmGlace = []
+		if not T.sol.is_empty():
+			var bout := PackedVector2Array()
+			for i in range(0, T.n, 6):
+				if int(T.sol[i]) == Rallye.GLACE: bout.append(mo + _mmPoint(T.xs[i], T.ys[i], taille))
+				elif bout.size():
+					if bout.size() > 1: _mmGlace.append(bout)
+					bout = PackedVector2Array()
+			if bout.size() > 1: _mmGlace.append(bout)
+	var pts := _mmTrace
+	draw_polyline(pts, Color(0, 0, 0, 0.55), 7, true)
+	draw_polyline(pts, Color("#fff8e6"), 3.5, true)
+	for bout in _mmGlace: draw_polyline(bout, Color("#7cc8ff"), 3.5, true)
+	# la spéciale : le départ en vert, l'arrivée en rouge (les couleurs du croquis), et les intermédiaires,
+	# des traits en travers du tracé (Bruno : « il faut voir les trait sur les différentes sections »)
+	if course.track.ouverte:
+		var T := course.track
+		for si in T.intermediaires:
+			var q := T.pos(si, 0.0)
+			var c := mo + _mmPoint(q.x, q.y, taille)
+			var nrm := Vector2(-sin(T.headingAt(si)), cos(T.headingAt(si))) * 7.0
+			draw_line(c - nrm, c + nrm, Color(0, 0, 0, 0.6), 5)
+			draw_line(c - nrm, c + nrm, Color("#c9ccd1"), 2.5)
+		for m in [[T.depart, Color("#3cc84b")], [T.arrivee, Color("#e0342c")]]:
+			var q := T.pos(m[0], 0.0)
+			draw_circle(mo + _mmPoint(q.x, q.y, taille), 6, Color(0, 0, 0, 0.6))
+			draw_circle(mo + _mmPoint(q.x, q.y, taille), 4.5, m[1])
+		# les sauts : un losange orange
+		for j in T.tremplins:
+			var q := T.pos(j, 0.0)
+			_losange(mo + _mmPoint(q.x, q.y, taille), 6.5, Color(0, 0, 0, 0.6))
+			_losange(mo + _mmPoint(q.x, q.y, taille), 4.5, SAUT)
+	for c in course.cars:
+		var q := mo + _mmPoint(c.x, c.y, taille)
+		if c == p or jeu.seulSurLaRoute(): continue
+		# La nuit, la carte ne montre que les voitures qu'on voit (NightLighting.canSee).
+		if jeu.nuit and not jeu.nuit.voit(Vector2(c.x, c.y), Vector2(p.x, p.y)): continue
+		draw_circle(q, 6, Color("#fff8e6bf") if c.fantome else Color(Catalogue.donnees.livreries[c.livery].body))
+	draw_circle(mo + _mmPoint(p.x, p.y, taille), 9, Color("#7fd4ff"))
+
+
+## LA LIGNE D'AVANCÉE D'UNE SPÉCIALE, comme dans Rally Origins (Bruno : « l'avancement de la course sur une
+## ligne juste en dessous du temps, avec le meilleur temps qui avance (point) en rouge et nous en noir ; cette
+## ligne est divisée en un nombre de segments égal aux sections ») : un segment par section (du départ au
+## premier intermédiaire, d'un intermédiaire au suivant, du dernier à l'arrivée), tous de la même longueur,
+## qu'on parcourt à la mesure de la section. `nous`, `meilleur` : où on en est, en sections (sectionDe,
+## sectionAuTemps ; < 0 : pas de point).
+const ROUGE_RECORD := Color("#e8322a")
+static func ligneSections(ci: CanvasItem, r: Rect2, n: int, nous: float, meilleur := -1.0, couleurNous := Color("#111315")) -> void:
+	n = maxi(1, n)
+	var ecart := 5.0
+	var lw := (r.size.x - ecart * (n - 1)) / n
+	var y := r.get_center().y
+	var xDe := func(f: float) -> float:
+		var g := clampf(f, 0, n)
+		var i := mini(int(g), n - 1)
+		return r.position.x + i * (lw + ecart) + (g - i) * lw
+	for i in n:
+		var a := r.position.x + i * (lw + ecart)
+		ci.draw_line(Vector2(a - 1, y), Vector2(a + lw + 1, y), Color(0, 0, 0, 0.5), 7)
+		ci.draw_line(Vector2(a, y), Vector2(a + lw, y), Color("#fff0d4"), 4)
+	if meilleur >= 0:
+		var q := Vector2(xDe.call(meilleur), y)
+		ci.draw_circle(q, 7, Color(0, 0, 0, 0.45))
+		ci.draw_circle(q, 5.5, ROUGE_RECORD)
+	var c := Vector2(xDe.call(nous), y)
+	ci.draw_circle(c, 7.5, Color("#fff0d4"))
+	ci.draw_circle(c, 5.5, couleurNous)
+
+
+## Où en est une voiture sur la spéciale, en sections : 1,5 = la moitié de la deuxième.
+static func sectionDe(v: Voiture, T: Piste) -> float:
+	var bornes := PackedFloat64Array([T.depart])
+	bornes.append_array(T.intermediaires)
+	bornes.append(T.arrivee)
+	var n := bornes.size() - 1
+	if v.finished and not v.abandon: return float(n)
+	for i in n:
+		if v.s < bornes[i + 1]: return i + clampf((v.s - bornes[i]) / maxf(1.0, bornes[i + 1] - bornes[i]), 0, 1)
+	return float(n)
+
+
+## Où en serait le meilleur temps au chrono `t`, en sections : d'après ses intermédiaires (`inters`, `fin` son
+## temps), à vitesse égale dans chaque section ; sans ses intermédiaires, au prorata de son temps. -1 : pas de
+## meilleur temps.
+static func sectionAuTemps(t: float, inters: Array, fin: float, n: int) -> float:
+	if fin <= 0: return -1.0
+	if t >= fin: return float(n)
+	if inters.size() != n - 1: return n * maxf(0, t) / fin
+	var avant := 0.0
+	for i in n:
+		var apres: float = float(inters[i]) if i < n - 1 else fin
+		if t < apres: return i + clampf((t - avant) / maxf(0.001, apres - avant), 0, 1)
+		avant = apres
+	return float(n)
 
 
 ## Distance au bord visible en mètres ; position du repère dans les coordonnées du HUD.
@@ -782,73 +833,20 @@ func _drapeau(type: String, p: Vector2, s: float) -> void:
 	draw_rect(Rect2(p, Vector2(s, s)), Color(1, 1, 1, .85), false, 1)
 
 
-## LES NOTES DU COPILOTE (le rallye), sous les chronos (Bruno : « l'affichage des prochains virage n'est pas
-## suffisamment éclairant ») : le prochain virage comme on le lit en rallye — sa flèche et sa note en mots,
-## « GAUCHE 3 », « ÉPINGLE DROITE », de la couleur de la note (rouge : lent … vert : rapide) —, ce qui la
-## précise (LONG, SE FERME, S'OUVRE), puis celui d'après : « ET » quand il s'enchaîne (moins de ENCHAINE
-## mètres entre les deux), « PUIS » sinon. Et quand la route change pour plus glissant dans moins de
-## ALERTE_SOL mètres (la glace, la neige), une bande « ATTENTION GLACE ».
-const ENCHAINE := 40.0
+## LES ALERTES DU COPILOTE (le rallye), sous les chronos : plus de panneau des notes (Bruno : « enlève la
+## grosse fenêtre avec les flèches ») — les virages se lisent sur la route (TerreVue.Marquages : à 100, à 50 et
+## au virage). Restent les deux bandes qui préviennent : la route qui devient plus glissante dans moins de
+## ALERTE_SOL mètres (« ATTENTION GLACE », la neige) et un saut qui arrive (« ATTENTION SAUT »).
 const ALERTE_SOL := 250.0
-var _notesBas := 0.0
-var _mmGlace: Array = []            # les morceaux de glace du tracé, sur la minicarte                # le bas du panneau des notes (l'annonce passe dessous)
+var _notesBas := 0.0               # le bas des alertes (l'annonce passe dessous)
 
 func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	_notesBas = y
-	if virages.is_empty(): return
-	var T := course.track
-	var k := -1
-	for i in virages.size():
-		if T.diff(p.s, virages[i].fin) > 0 and (k < 0 or T.diff(p.s, virages[i].fin) < T.diff(p.s, virages[k].fin)): k = i
-	if k < 0: return
-	var v: Dictionary = virages[k]
-	# (au dernier virage d'une spéciale, il n'y en a pas d'autre)
-	var suivant: Dictionary = {} if T.ouverte and k + 1 >= virages.size() else virages[(k + 1) % virages.size()]
-	var hHaut := 64.0 if mobile else 80.0
-	var hBas := 0.0 if suivant.is_empty() else (24.0 if mobile else 30.0)
-	Style.biseau(self, Rect2(x, y, w, hHaut + hBas), Style.NUIT)
-	var couleur := Rallye.couleurNote(v)
-	# la flèche, à gauche
-	var f := hHaut * 0.74
-	var cx := x + 10 + f * 0.36
-	_fleche(Vector2(cx, y + hHaut * 0.5), f, v, couleur)
-	# la note en mots, et ce qui la précise
-	var dit := Rallye.annonce(v)
-	var x1 := cx + f * 0.36 + 10
-	var place := x + w - 10 - x1
-	var fT := 25 if mobile else 32
-	while fT > 12 and Style.largeur(dit[0], fT) > place: fT -= 1
-	var plus: Array = dit[1]
-	var yT := y + (hHaut * 0.5 + fT * 0.36 if plus.is_empty() else hHaut * 0.44)
-	Style.texte(self, dit[0], Vector2(x1, yT), fT, couleur)
-	if not plus.is_empty():
-		var txt := " · ".join(plus)
-		var fP := 14 if mobile else 18
-		while fP > 9 and Style.largeur(txt, fP) > place: fP -= 1
-		Style.texte(self, txt, Vector2(x1, yT + fP + 4), fP, Color("#fff0d4"))
-	# celui d'après, en bas : ET s'il s'enchaîne, PUIS sinon
-	if not suivant.is_empty():
-		var yB := y + hHaut
-		var enchaine := T.diff(v.fin, suivant.debut) < ENCHAINE
-		draw_line(Vector2(x + 8, yB), Vector2(x + w - 8, yB), Color(1, 1, 1, 0.14), 1)
-		var fS := 14 if mobile else 18
-		var mot := Textes.t("noteInto" if enchaine else "noteThen")
-		var cMot := Style.LIGNE_JAUNE if enchaine else Color(1, 1, 1, 0.55)
-		var xs := x + 12
-		var base := yB + hBas * 0.5 + fS * 0.36
-		Style.texte(self, mot, Vector2(xs, base), fS, cMot)
-		xs += Style.largeur(mot, fS) + 8
-		var f2 := hBas * 0.78
-		_fleche(Vector2(xs + f2 * 0.3, yB + hBas * 0.5), f2, suivant, Rallye.couleurNote(suivant) if enchaine else Color(1, 1, 1, 0.55))
-		xs += f2 * 0.6 + 6
-		var dit2 := Rallye.annonce(suivant)
-		Style.texte(self, dit2[0], Vector2(xs, base), fS, Rallye.couleurNote(suivant) if enchaine else Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_LEFT, x + w - 8 - xs)
-	_notesBas = y + hHaut + hBas
 	# la route qui devient plus glissante : ATTENTION GLACE
 	var sol := _alerteSol(p)
 	if sol >= 0:
 		var hA := 24.0 if mobile else 28.0
-		var r := Rect2(x, _notesBas + 4, w, hA)
+		var r := Rect2(x, _notesBas + (4 if _notesBas > y else 0), w, hA)
 		var clignote := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
 		Style.biseau(self, r, Color(Color("#bfe3ff") if sol == Rallye.GLACE else Color("#f2f6fa"), clignote))
 		var nom := Textes.t("solGlace" if sol == Rallye.GLACE else "solNeige")
@@ -858,7 +856,7 @@ func _notes(p: Voiture, x: float, y: float, w: float, mobile: bool) -> void:
 	# un saut qui arrive : ATTENTION SAUT
 	if _alerteSaut(p):
 		var hA := 24.0 if mobile else 28.0
-		var r := Rect2(x, _notesBas + 4, w, hA)
+		var r := Rect2(x, _notesBas + (4 if _notesBas > y else 0), w, hA)
 		var clignote := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 160.0)
 		Style.biseau(self, r, Color(SAUT, clignote))
 		var fA := 15 if mobile else 18
