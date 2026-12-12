@@ -102,6 +102,8 @@ func _ready() -> void:
 	# une borne fauchée (le rallye) : un « poc » de plastique creux, plus bas et plus doux qu'un choc
 	brefs.borne = _bref(_garde("borne", func(): return Son._synthClacStand(700)))
 	brefs.borne.volume_db = linear_to_db(0.3)
+	# une congère : un « fouf » de neige étouffé
+	brefs.neige = _bref(_garde("neige", Son._synthNeige))
 	for k in brefs: brefs[k].max_polyphony = 3
 
 
@@ -521,6 +523,27 @@ static func _bruitFiltre(f: float, q: float, passeBas := false) -> AudioStreamWA
 	if pic > 0.99:
 		for i in TAUX: out[i] *= 0.99 / pic
 	return _wav(out, true)
+
+
+## Une congère (le rallye) : un « fouf » — du bruit étouffé qui s'écrase et retombe, un coup sourd dessous.
+static func _synthNeige() -> AudioStreamWAV:
+	var n := int(TAUX * 0.7)
+	var a := PackedFloat32Array(); a.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	var pic := 1e-6
+	for i in n:
+		var t := float(i) / TAUX
+		lp += (randf() * 2 - 1 - lp) * 0.09
+		lp2 += (lp - lp2) * 0.3
+		var g := t / 0.012 if t < 0.012 else exp(-(t - 0.012) / 0.17)
+		phase += 75.0 * pow(0.55, minf(1, t / 0.25)) / TAUX
+		var tri := 4 * absf(phase - floor(phase + 0.5)) - 1
+		a[i] = lp2 * g + tri * 0.05 * exp(-t / 0.1)
+		pic = maxf(pic, absf(a[i]))
+	for i in n: a[i] *= 0.75 / pic
+	return _wav(a)
 
 
 static func _synthThud() -> AudioStreamWAV:

@@ -15,6 +15,8 @@
 ## s'efface quand on passe dessus (point-*.png).
 ## GRIP_BORNE=1 (une spéciale à bornes : GRIP_SPECIALE=montecarlo-1) : la voiture posée sur la rangée de bornes,
 ## 10 m avant l'une d'elles ; une photo en la fauchant (borne-1), puis la borne couchée derrière (borne-2).
+## GRIP_CONGERE=1 (GRIP_SPECIALE=neige) : la voiture lancée de biais dans la rangée de congères ; le splash
+## (congere-1, à l'entrée), puis 0,4 s (congere-2) et 1 s après (congere-3).
 ## GRIP_FILM="s0,s1" : au premier tour, une image tous les dixièmes de seconde entre s0 et s1 mètres (film-NNN.png).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/rallye_photo.tscn -- <dossier>
@@ -135,6 +137,42 @@ func _process(dt: float) -> void:
 			etapes = 2
 			print("  tôle : vie %d/100, %.0f km/h" % [roundi(100 * (1 - p.damage)), p.v * 3.6])
 			await _photo("tole")
+			get_tree().quit()
+		return
+	# GRIP_CONGERE=1 : plonger dans une congère, et voir la neige plein l'écran
+	if OS.get_environment("GRIP_CONGERE") == "1":
+		var O := c.track.objets
+		var T := c.track
+		if etapes == 0 and p.s > T.depart + 150:
+			for k in O.x.size():
+				if O.sorte[k] != ObjetsRallye.CONGERE or O.s[k] < p.s + 80: continue
+				var droit := true
+				for d in range(-30, 30, 4):
+					if absf(T.lineCurv(O.s[k] + d, 0)) > 0.004: droit = false
+				if not droit: continue
+				var pr := T.project(O.x[k], O.y[k], O.s[k], 30)
+				var cote := signf(pr[2])
+				var lat0: float = cote * (absf(pr[2]) - O.r[k] - p.cls.width / 2 - 2.0)
+				var s0: float = pr[0] - 2.0 / tan(deg_to_rad(25.0))
+				p.place(s0, lat0, 25.0)
+				p.posePointe()
+				p.th = T.headingAt(s0) - cote * deg_to_rad(25.0)
+				p.v = 25.0; p.vl = 0; p.w = 0
+				p.decroche = 1e-3
+				etapes = 1; derniere = t
+				print("  congère %d à %.0f m" % [k, pr[0]])
+				break
+		elif etapes == 1 and p.congeres > 0:
+			etapes = 2; derniere = t
+			await get_tree().create_timer(0.06).timeout
+			await _photo("congere-1")
+		elif etapes == 2 and t - derniere > 0.4:
+			etapes = 3
+			await _photo("congere-2")
+		elif etapes == 3 and t - derniere > 1.0:
+			etapes = 4
+			print("  après la congère : %.0f km/h, tôle %.0f %%, moteur %s" % [p.v * 3.6, p.damage * 100, "calé" if p.engineStopped else "tourne"])
+			await _photo("congere-3")
 			get_tree().quit()
 		return
 	# GRIP_BORNE=1 : faucher une borne, et la voir couchée

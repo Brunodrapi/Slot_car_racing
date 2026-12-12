@@ -24,6 +24,7 @@ var hud: Hud
 var pause: Pause
 var surcouche: Control = null   # les réglages ou « Comment jouer », ouverts depuis la pause, par-dessus la course
 var couche: CanvasLayer
+var neigeEcran: NeigeEcran
 var spectateur: Spectateur       # le panneau et les vues du spectateur d'une table (SpectateurRallye au rallye)
 # le rallye en ligne : arrivé (ou abandonné), le pilote regarde ceux qui roulent encore (SpectateurRallye)
 var regarde := false
@@ -191,6 +192,9 @@ func _ready() -> void:
 	camera.make_current()
 	couche = CanvasLayer.new()
 	add_child(couche)
+	# la neige d'une congère jetée sur l'écran (sous le tableau de bord)
+	neigeEcran = NeigeEcran.new()
+	couche.add_child(neigeEcran)
 	hud = Hud.new()
 	hud.jeu = self
 	couche.add_child(hud)
@@ -599,6 +603,9 @@ func _sons(evts: Array) -> void:
 			if not e.get("doux", false): son.joue("thud"); secousse = 1.0
 		elif e.type == "borne" and e.car == course.player:
 			son.joue("borne"); secousse = maxf(secousse, 0.25)
+		elif e.type == "neige" and e.car == course.player:
+			son.joue("neige"); secousse = maxf(secousse, 0.3 + 0.4 * float(e.force))
+			neigeEcran.jette(float(e.force))
 		elif e.type == "lap" and e.car == course.player:
 			var p := course.player
 			if not course.spectator:

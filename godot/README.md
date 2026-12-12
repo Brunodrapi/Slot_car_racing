@@ -764,6 +764,32 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   (`ObjetsRallye.releve`). `tests/borne.gd` (headless) la fauche à 90 km/h et compare avec un rocher (−25 %,
   18 % de tôle, moteur calé, pointe décrochée) ; `tests/rallye_photo.tscn` (`GRIP_BORNE=1`,
   `GRIP_SPECIALE=montecarlo-1`) la photographie.
+- **Les congères** (Bruno : « les gros blocs de glace qui font des dégâts de fou, ça ne va pas : il faut
+  qu'il ralentisse beaucoup, que ça fasse un gros splash de neige qui remplisse l'écran, mais pas de
+  dégât ») : les congères des routes de neige (`ObjetsRallye.CONGERE`) ne cabossent plus, ne calent plus le
+  moteur, ne décrochent plus la pointe et ne font plus abandonner. La voiture y entre comme dans de la poudre
+  (`Voiture._congere`). Elle est repoussée sur le côté sans rebond. En y plongeant, elle perd jusqu'à la
+  moitié de sa vitesse : `CONGERE_PLONGEE`, 15 % en la frôlant, 50 % de face. Tant qu'elle s'y frotte, sa
+  vitesse fond encore (`CONGERE_FREIN`). Après 0,25 s sans la toucher, la congère suivante refait un splash
+  (`CONGERE_NOUVELLE`). À l'écran, une gerbe de neige jaillit autour de la voiture (`Effets`), puis la neige
+  couvre tout l'écran (`NeigeEcran`, sous le tableau de bord, le chrono reste lisible). L'écran blanchit
+  d'un coup, et des paquets collés glissent et fondent en 1,4 s. Plus on y entre fort, plus il y en a. Avec
+  le « fouf » de la neige (`Son`, « neige ») et une secousse. Mesuré (`tests/congere.gd`, headless, la
+  Subaru, plein gaz) : à 94 km/h de biais (25°), 46 km/h 0,6 s plus tard (−52 %) ; en frottant le long,
+  59 km/h (−37 %) ; pied levé, −88 % et −80 %. Toujours 0 % de tôle et le moteur qui tourne.
+  `tests/rallye_photo.tscn` (`GRIP_CONGERE=1`, `GRIP_SPECIALE=neige`) photographie le splash.
+- **Les onze voitures de rallye revues** (Bruno : « regarde aussi les paramètres des voitures que m'a fait
+  ChatGPT et corrige-les au besoin ») : les réglages de jeu se tiennent. L'adhérence, les freins, la pointe,
+  la poussée, le retard du turbo (`dcLow` : la Sport quattro et la F40 creuses en bas, la S4 et sa double
+  suralimentation presque pas) et la part de l'avant sur les 4×4 sont cohérents entre eux et avec les
+  voitures. Trois dimensions étaient fausses. La 959 mesurait 4,50 m au lieu de 4,26 et n'avait pas
+  d'empattement : le jeu lui en donnait 2,70 m (60 % de la longueur) au lieu de 2,27. L'Alpine non plus :
+  2,31 m au lieu de 2,10. La M1 avait 2,60 m au lieu de 2,56. Corrigées dans `donnees/rallye-voitures.json`,
+  avec les sources dans `docs/voitures-rallye-sources.md`. Mesuré (`tests/pointe.gd`, `GRIP_VOITURE`) sur
+  les trois spéciales, à l'allure prudente (1,2) : aucune sortie, aucun choc, et le même ordre partout. Sur
+  la terre du croquis, Delta S4 97,1 s, 205 T16 97,2, Subaru 98,8, Sport quattro 100,0, 959 101,9, F40 102,5,
+  M1 103,6, M3 105,6, Stratos 105,7, Alpine 111,6, Mini 119,0. À l'attaque (1,7), les propulsions à moteur
+  central (F40, M1, Stratos) sortent le plus : c'est voulu, elles décrochent plus sec (`cliff`).
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
   au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
   spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les
@@ -867,7 +893,7 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     fauche sans s'arrêter : plus bas, « Les bornes »).
   - *La neige* (`outils/speciales/neige.json`) : la forêt du Nord, toute la route en neige (2494 m, une
     chicane, une épingle), des sapins chargés, des congères allongées le long des deux bords, avec des
-    trouées ; on s'y appuie (molles, comme des pneus).
+    trouées ; on y plonge sans casse (plus bas, « Les congères »).
   - *Le choix des spéciales* (`ChoixSpeciale`) : une carte par spéciale — son tracé coloré par surface, le
     départ en vert, les intermédiaires, l'arrivée en rouge —, son nom, son décor, sa longueur, ses surfaces,
     ton record avec ta voiture. Au doigt, à la souris, aux flèches et Entrée.
@@ -974,7 +1000,7 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     agaves ; le Chili, les plantations de pins sur la terre brune ; l'Europe centrale et la Croatie, les prés et
     les chênes ; le Japon, la forêt serrée de cèdres ; Sumatra, la jungle, les palmiers, la latérite. Là où il
     n'y a pas de forêt (la savane, le maquis, la Grèce, le Mexique, la Corse), des touffes semées sur le sol, et
-    les objets s'écartent plus loin de la route. Les buissons sont mous (on s'y appuie comme sur une congère).
+    les objets s'écartent plus loin de la route. Les buissons sont mous (on s'y appuie, comme sur des pneus).
   - *Les flèches et les notes* (Bruno : « tu reverras les flèches parce que là c'est vraiment pas génial au
     niveau de leur pertinence par rapport aux virages ») : `Rallye.virages`, qui fait les notes du haut et les
     flèches peintes, lisait la courbure de la trajectoire point par point et fondait deux morceaux à moins de

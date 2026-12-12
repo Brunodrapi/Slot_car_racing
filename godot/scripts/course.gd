@@ -419,10 +419,14 @@ func _simulate(gaz: float) -> void:
 		var intersAvant := car.inters.size()
 		var retombeesAvant := car.atterrissages
 		var bornesAvant := car.bornesFauchees
+		var congeresAvant := car.congeres
 		car.update(dt, thr, time)
 		# une borne fauchée : un petit bruit, une petite secousse (pas le « tac » d'un choc)
 		if car.bornesFauchees != bornesAvant:
 			evenements.append({ type = "borne", car = car })
+		# une congère : le « fouf » de la neige, et la neige plein l'écran
+		if car.congeres != congeresAvant:
+			evenements.append({ type = "neige", car = car, force = car.congereForce })
 		# un saut (Voiture._vol) : la retombée, et sa force, pour le son et la secousse
 		if car.atterrissages != retombeesAvant:
 			evenements.append({ type = "atterrit", car = car, force = car.atterrissage })

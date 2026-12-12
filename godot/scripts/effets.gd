@@ -4,7 +4,7 @@ class_name Effets
 extends Node2D
 
 const RUBBER := [0.13, 0.26, 0.42]       # l'opacité des trois bandes de gomme
-const MAX_FUMEE := 320
+const MAX_FUMEE := 420
 var gomme := {}                          # "x,y,bande" -> { noeud, segments }
 var fumee: Array = []                    # { x, y, vx, vy, r, grow, life, life0, col }
 # GRIP RALLYE (Rallye) : sur la terre, les roues laissent des traces brunes dès qu'elles roulent, et
@@ -45,6 +45,7 @@ func ajoute(course: Course, dt: float, seule: Voiture = null) -> void:
 	for car in course.cars:
 		if seule != null and car != seule:
 			_retombees[car] = car.atterrissages      # (pas de gerbe en retard quand on la suivra)
+			_congeresVues[car] = car.congeres
 			continue
 		var h := car.th
 		var c := car.cls
@@ -59,6 +60,10 @@ func ajoute(course: Course, dt: float, seule: Voiture = null) -> void:
 		if car.atterrissages != int(_retombees.get(car, 0)):
 			_retombees[car] = car.atterrissages
 			if terre: _retombee(car, course.track.solAt(car.s))
+		# une congère (Voiture._congere) : la neige explose autour de la voiture
+		if car.congeres != int(_congeresVues.get(car, 0)):
+			_congeresVues[car] = car.congeres
+			_splash(car)
 		var spin: float = clampf(car.patineFx, 0, 1) if surRoute else 0.0
 		var slip: float = 1 - (1 - clampf(car.slide, 0, 1)) * (1 - spin * 0.85) if surRoute else 0.0
 		var v := absf(car.v)
@@ -117,6 +122,33 @@ func _retombee(car: Voiture, sol: int) -> void:
 		_bouffee(car.x + cs * r * cos(a) - sn * r * sin(a), car.y + sn * r * cos(a) + cs * r * sin(a),
 			cos(a) * (3 + 4 * force) + cs * car.v * 0.2, sin(a) * (3 + 4 * force) + sn * car.v * 0.2,
 			(0.8 + randf() * 0.7) * (0.8 + 0.5 * force), 0.9 + randf() * 0.6, col, 0.65)
+
+
+## UNE CONGÈRE : une grosse gerbe de neige là où la voiture y est entrée, projetée devant elle et de côté,
+## qui la recouvre presque, d'autant plus grosse qu'elle y est entrée fort (Voiture.congereForce).
+var _congeresVues := {}
+const NEIGE_SPLASH := [Color8(250, 252, 255), Color8(236, 243, 250), Color8(214, 226, 240)]
+
+
+func _splash(car: Voiture) -> void:
+	var f := car.congereForce
+	var cs := cos(car.th)
+	var sn := sin(car.th)
+	var vx := car.v * cs + car.vl * sn
+	var vy := car.v * sn - car.vl * cs
+	# vers où la neige part : de la congère vers la voiture et devant elle
+	var ox := car.x - car.congereX
+	var oy := car.y - car.congereY
+	var on := maxf(1e-3, Piste.hypot(ox, oy))
+	ox /= on; oy /= on
+	for i in int(26 + 40 * f):
+		var a := randf() * TAU
+		var r := randf() * 1.6
+		var jet := (2.0 + randf() * 9.0) * (0.6 + f)
+		var dx := cos(a) * 0.55 + ox * 0.6 + cs * 0.5
+		var dy := sin(a) * 0.55 + oy * 0.6 + sn * 0.5
+		_bouffee(car.congereX + cos(a) * r, car.congereY + sin(a) * r, dx * jet + vx * 0.35, dy * jet + vy * 0.35,
+			(0.7 + randf() * 1.1) * (0.8 + 0.7 * f), 1.0 + randf() * 0.9, NEIGE_SPLASH[i % 3], 0.85)
 
 
 func _bouffee(x: float, y: float, vx: float, vy: float, r: float, vie: float, col: Color, opacite := 0.42) -> void:

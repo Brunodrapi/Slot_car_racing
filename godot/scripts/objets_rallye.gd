@@ -56,6 +56,11 @@ const BORNE_PAS := 50.0
 const BORNE_ELAN := 0.05          # la part de la vitesse qu'elle prend
 const BORNE_TOLE := 0.06          # ce qu'elle enfonce : tant de fois la vitesse (m/s), sans seuil (Voiture._enfonce)
 const CONGERES := [1.8, 2.8]      # d'une congère à la suivante, le long du bord (m)
+# une congère ne casse rien (Bruno : « il faut qu'il ralentisse beaucoup, que ça fasse un gros splash de neige qui
+# remplisse l'écran, mais pas de dégât ») : on y plonge (Voiture._congere), sans rebond, sans tôle, sans caler
+const CONGERE_PLONGEE := 0.5      # la part de la vitesse qu'elle prend en y entrant de face (0,15 en la frôlant)
+const CONGERE_FREIN := 2.5        # puis tant qu'on s'y frotte : la vitesse fond en exp(-CONGERE_FREIN·t)
+const CONGERE_NOUVELLE := 0.25    # sans la toucher depuis tant (s), on y replonge (un nouveau splash)
 const CONGERES_TROU := [0.05, 18.0, 45.0]   # par mètre, la chance d'une trouée, et sa longueur (m)
 
 var sorte := PackedInt32Array()
@@ -333,6 +338,7 @@ func matiere(id: int) -> String:
 	return "bois"
 
 
-## Une congère, un buisson sont mous : on les percute comme une pile de pneus (Voiture._choc).
+## Un buisson est mou : on le percute comme une pile de pneus (Voiture._choc). (Une congère aussi, mais la
+## voiture n'y va plus : elle y plonge, Voiture._congere.)
 func mou(id: int) -> bool:
 	return sorte[id] == CONGERE or sorte[id] == BUISSON

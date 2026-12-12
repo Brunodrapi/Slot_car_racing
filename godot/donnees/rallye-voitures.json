@@ -84,6 +84,7 @@
     "dcTo": 22,
     "dcLow": 1,
     "dcHigh": 1,
+    "wheelbase": 2.1,
     "dessin": {
       "ratio": 1.88,
       "arriere": 0.24,
@@ -198,7 +199,7 @@
     "dcTo": 22,
     "dcLow": 1,
     "dcHigh": 1,
-    "wheelbase": 2.6,
+    "wheelbase": 2.56,
     "dessin": {
       "ratio": 1.84,
       "arriere": 0.2,
@@ -238,12 +239,13 @@
     "grip": 14.3,
     "slipPeak": 0.16,
     "cliff": 0.15,
-    "length": 4.5,
+    "length": 4.26,
     "width": 1.84,
     "dcFrom": 4,
     "dcTo": 22,
     "dcLow": 0.85,
     "dcHigh": 1,
+    "wheelbase": 2.27,
     "dessin": {
       "ratio": 1.81,
       "arriere": 0.22,
