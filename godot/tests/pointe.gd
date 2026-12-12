@@ -154,12 +154,19 @@ static func pilote(p: Voiture, vise: float) -> bool:
 	var a0 := piste.adherenceAt(p.s)
 	var frein := p.cls.brake * Rallye.GRIP * 0.85 * a0
 	var permis := INF
+	# un tremplin devant : en l'air on ne freine pas (jusqu'à une seconde de vol), il faut donc avoir levé
+	# le pied avant pour le virage qui suit l'atterrissage, comme un pilote qui lit « saut, puis droite 3 »
+	var tremplin := INF
+	for t in piste.tremplins:
+		if t >= p.s - 1 and t < tremplin: tremplin = t
+	var vol := vp * 1.0
 	var d := 0.0
-	while d < vp * vp / (2 * frein) + 30:
+	while d < vp * vp / (2 * frein) + vol + 30:
 		var kk := absf(piste.lineCurv(p.s + d, 0))
 		var ad := piste.adherenceAt(p.s + d)
 		if kk > 1e-4:
 			var vc := sqrt(vise * p.gripAt(vp) * ad / kk)
-			permis = minf(permis, sqrt(vc * vc + 2 * frein * minf(1.0, ad / a0) * d))
+			var dFrein := d - clampf(p.s + d - tremplin, 0.0, vol)
+			permis = minf(permis, sqrt(vc * vc + 2 * frein * minf(1.0, ad / a0) * maxf(0.0, dFrein)))
 		d += 2
 	return vp < permis - 0.3

@@ -46,7 +46,10 @@ TRAIT_OSM = 35.0      # le trait de la carte coûte autant qu'une route à tant 
 CARTE_COUT = 1 + (TRAIT_OSM / GUIDE) ** 2
 PONT = 25.0           # on passe du trait à une route (et retour) à moins de tant de mètres
 MEME_ENDROIT = 60.0   # … qui tombe à moins de tant de mètres de là, le long du trait
-RACCOURCI = 60.0      # ce que coûte en plus un tronçon de route qui coupe une boucle du trait
+RACCOURCI = 60.0      # ce que coûte en plus un tronçon de route qui coupe une boucle du trait…
+SAUT_COUT = 3.0       # … et au moins tant par mètre de trait sauté (plus qu'une route qui le suit, moins que
+                      # le trait seul : on coupe un gribouillis du dessin, pas des lacets qu'OSM connaît)
+PLI_MAX = 30.0        # un aller-retour dessiné : ses deux brins à moins de tant de mètres (la même route)
 COURT = 13.0          # les spéciales retenues : pas plus longues que cela (km)…
 LONG = 17.0           # … ou que cela, s'il en reste moins de quatre
 KML = '{http://www.opengis.net/kml/2.2}'
@@ -224,7 +227,9 @@ def route_une(rallye, fiche, sp, trait):
     plis = {}
     def replie(ra, rb):
         """Le trait entre ses points ra et rb est-il un aller-retour (replié en deux : l'aller et le retour à
-        moins du tiers de la profondeur l'un de l'autre), et non une boucle ?"""
+        moins du tiers de la profondeur l'un de l'autre, et à moins de PLI_MAX m : la même route deux fois), et
+        non une boucle ? (Deux routes à 100 ou 200 m l'une de l'autre qui se rejoignent par une épingle, c'est
+        une boucle de lacets que la spéciale fait vraiment : en Croatie, en Corse.)"""
         i, j = min(ra, rb), max(ra, rb)
         if (i, j) not in plis:
             seg = D[i:j + 1]
@@ -232,7 +237,7 @@ def route_une(rallye, fiche, sp, trait):
             t = np.arange(n // 2)
             pli = float(np.median(np.hypot(*(seg[t] - seg[n - 1 - t]).T))) if len(t) else 0.0
             fond = float(np.max(np.hypot(*(seg - (seg[0] + seg[-1]) / 2).T)))
-            plis[(i, j)] = pli < 0.35 * fond
+            plis[(i, j)] = pli < min(0.35 * fond, PLI_MAX)
         return plis[(i, j)]
     las = [p[0] for p in trait]; los = [p[1] for p in trait]
     marge = 0.006
@@ -257,8 +262,10 @@ def route_une(rallye, fiche, sp, trait):
             # (un tronçon qui saute bien plus loin le long du trait que sa propre longueur coupe une boucle
             # du trait — le goulot d'un tour, le pied d'une série de lacets : on n'y passe pas)
             # (sauf si ce bout de trait est replié sur lui-même : un aller-retour dessiné sur la carte, qu'une
-            # spéciale ne fait pas)
-            if ra >= 0 and rb >= 0 and abs(rb - ra) * 5.0 > 2 * l + MEME_ENDROIT and not replie(ra, rb): cout *= RACCOURCI
+            # spéciale ne fait pas) ; un tronçon court qui saute loin coûte selon ce qu'il saute (là où les deux
+            # bras d'une épingle passent à 20 m l'un de l'autre, une simple bretelle couperait deux kilomètres)
+            saut = abs(rb - ra) * 5.0
+            if ra >= 0 and rb >= 0 and saut > 2 * l + MEME_ENDROIT and not replie(ra, rb): cout = max(cout * RACCOURCI, l + SAUT_COUT * saut)
             relie(a, b, cout, sol)
     # là où OpenStreetMap n'a pas la route (les pistes d'un ranch au Kenya, une piste forestière au Portugal),
     # le trait de la carte lui-même, adouci (il est dessiné à la main, en segments) : un mètre de trait coûte

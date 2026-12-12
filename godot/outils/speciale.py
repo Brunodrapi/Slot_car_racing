@@ -44,8 +44,9 @@
 # le décor, la surface, la largeur, les sauts…). La route y est la vraie : on ne fait que l'adoucir là où une
 # épingle est plus serrée que K_MAX, la prolonger tout droit avant le départ (AVANT) et après l'arrivée.
 # L'altitude est celle du terrain (lissée), les intermédiaires partagent la spéciale en parts égales, les
-# sauts (sauts_km par km) vont sur les lignes droites, de préférence sur une crête ; à Monte-Carlo, le
-# verglas (verglas : au-dessus de tant de mètres, des plaques de glace et de neige). Écrit en COMPACT
+# sauts (sauts_km par km) vont sur les lignes droites (droites sur tout le vol), de préférence sur une
+# crête ; à Monte-Carlo, le verglas (verglas : au-dessus de tant de mètres, des plaques de glace et de
+# neige). Écrit en COMPACT
 # (donnees/circuits/<id>.json et .binz) : un point tous les PAS_COMPACT mètres, en flottants 32 bits
 # compressés, sans ce que Piste.charge recalcule (le cap, la courbure, les normales, la pente).
 import json, math, os, sys, zlib
@@ -60,6 +61,9 @@ K_MAX = 1 / 13.0     # la courbure la plus forte (1/m) : une épingle de 13 m de
 K_MAX_REEL = 1 / 5.5 # … sur une vraie route, celle de ses épingles (5,5 m de rayon au centre au plus serré) :
                      # quelques lissages locaux seulement, sinon l'épingle se rétracte et disparaît
 K_DUR_REEL = 1 / 4.6 # … et jamais plus serré que cela (un angle de carrefour d'OpenStreetMap, adouci de près)
+K_POINTE = 1 / 3.5   # ce qui reste plus serré que cela après les lissages : deux branches qui se rejoignent
+                     # en pointe (un demi-tour en V à un carrefour, le Mexique), pris plus tôt…
+DEMI_TOUR = 6.5      # … d'une courbe de ce rayon (m)
 DEMI = 4.1           # la demi-largeur moyenne de la route (m) : une route forestière de 8 m
 DEMI_VAR = 0.35      # … qui varie d'autant
 MARGE = 1.7          # la trajectoire idéale reste à tant du bord (comme js/track.js)
@@ -70,6 +74,13 @@ FORET_MAX = 110.0    # et s'étend au plus jusqu'à tant du centre de la route
 COUTURE = 1.5        # chaque pan de forêt déborde d'autant sur son voisin : pas de fente d'herbe entre eux
 ALT_LISSE = 15.0     # le profil, lissé sur tant de mètres (écart type) : pas de cassure entre deux pentes
 TREMPLIN = (1.2, 16.0, 14.0)  # un tremplin par défaut : sa hauteur, sa montée, sa descente (m)
+VOL_MAX = 100        # un tremplin d'où l'on volerait plus loin que cela (m) n'est pas posé…
+ECART_VOL = 1.5      # … ni là où les lignes s'écartent de plus que cela de leur direction pendant le vol (m)
+V_MAX = 76.0         # la vitesse estimée le long de la ligne (m/s) : au plus celle-là (275 km/h)…
+V_TRAVERS = 22.0     # … ce qu'un virage permet (m/s² en travers), en accélérant de 6 m/s², en freinant de 12
+                     # (calé sur le pilote automatique : à 10 % près de ses vitesses aux tremplins)
+VOL_REEL = 0.8       # le vol mesuré : au plus 0,8 fois le calcul (la lèvre arrondie, la hauteur tirée au sort)
+GRAVITE = 9.81       # (Rallye.GRAVITE)
 AVANT = 90.0         # une vraie route : la ligne droite avant le départ (m)
 ALT_LISSE_REEL = 60.0  # … son altitude : le terrain sous la route, lissé sur tant de mètres (le modèle de
                        # terrain mêle le talus à la route : des pentes de 60 % sur une route qui en fait 8)…
@@ -323,15 +334,55 @@ def profil(brut, pente_max):
     return a
 
 
-def sauts(N, k, alt, i0, i1, nombre, graine):
-    """Où poser `nombre` tremplins : sur une ligne droite (pas de virage à 60 m de part et d'autre), de
-    préférence sur une crête du terrain, à 350 m au moins l'un de l'autre."""
+def vitesses(k):
+    """La vitesse qu'on peut tenir le long d'une ligne de courbure k (m/s, un point par mètre) : bornée par
+    V_MAX, par les virages (V_TRAVERS en travers), par l'accélération et le freinage."""
+    v = np.minimum(V_MAX, np.sqrt(V_TRAVERS / np.maximum(np.abs(k), 1e-6)))
+    for i in range(1, len(v)): v[i] = min(v[i], math.sqrt(v[i - 1] ** 2 + 2 * 6.0))
+    for i in range(len(v) - 2, -1, -1): v[i] = min(v[i], math.sqrt(v[i + 1] ** 2 + 2 * 12.0))
+    return v
+
+
+def vol(alt, i, v):
+    """Jusqu'où l'on vole d'un tremplin (le plus haut) posé en i, à v m/s : la lèvre ajoute sa pente à celle
+    de la route, puis la route redescend (la bosse, puis le terrain : après une crête, on vole loin)."""
+    h, montee, descente = 1.35, TREMPLIN[1], TREMPLIN[2]
+    x = np.arange(0, 300)
+    if i < 6 or i + len(x) >= len(alt): return 999.0
+    pente = (alt[i] - alt[i - 5]) / 5 + h / (0.85 * montee)
+    route = alt[i:i + len(x)] - alt[i] + h * np.clip(1 - x / (0.85 * descente), 0, 1)
+    voiture = h + pente * x - GRAVITE * x * x / (2 * v * v)
+    sous = np.nonzero((x > 2) & (voiture <= route))[0]
+    return VOL_REEL * float(x[sous[0]]) if len(sous) else 999.0
+
+
+def sauts(N, k, alt, i0, i1, nombre, graine, voies, kLigne):
+    """Où poser `nombre` tremplins : sur une ligne droite (pas de virage à 60 m de part et d'autre), d'où
+    l'on ne vole pas plus de VOL_MAX m à la vitesse qu'on peut y avoir (`vitesses`, le long de la ligne de
+    courbure `kLigne` ; `vol` : sur une crête suivie d'une descente, à 270 km/h, on volerait 130 m), et où
+    les voies (`voies` : les lignes de la piste, x et y) filent droit pendant tout le vol (à moins de
+    ECART_VOL m de leur direction au tremplin : en l'air la voiture file tout droit, et retomber à côté de
+    sa ligne, c'est décrocher — même sur une route droite, une ligne qui passe d'un bord à l'autre) ; de
+    préférence sur une crête, à 350 m au moins l'un de l'autre."""
     if nombre <= 0: return []
     ak = np.abs(k)
     droit = np.array([ak[max(0, i - 60):i + 60].max() for i in range(N)])
+    v = vitesses(kLigne)
+    ecart = np.full(N, 99.0)
+    for i in range(max(1, i0), min(i1, N - VOL_MAX - 12)):
+        if droit[i] >= 1 / 90.0: continue
+        L = vol(alt, i, v[i])
+        if L > VOL_MAX: continue
+        L = int(L) + 10
+        e = 0.0
+        for px, py in voies:
+            tx, ty = px[i + 1] - px[i - 1], py[i + 1] - py[i - 1]
+            n = math.hypot(tx, ty)
+            e = max(e, float(np.abs((px[i + 1:i + 1 + L] - px[i]) * ty - (py[i + 1:i + 1 + L] - py[i]) * tx).max()) / n)
+        ecart[i] = e
     crete = -np.gradient(np.gradient(gauss(alt, 25.0)))
     h = np.random.default_rng(graine)
-    note = np.where(droit < 1 / 90.0, 1.0, -1e9) + crete * 4000 + h.uniform(0, 0.4, N)
+    note = np.where((droit < 1 / 90.0) & (ecart < ECART_VOL), 1.0, -1e9) + crete * 4000 + h.uniform(0, 0.4, N)
     note[:i0 + 200] = -1e9; note[i1 - 150:] = -1e9
     pris = []
     for i in np.argsort(-note):
@@ -433,7 +484,26 @@ def main():
         if not trop.any(): break
         poids = np.clip(gauss(trop.astype(float), 3) * 3, 0, 1)[:, None]
         p = p * (1 - poids) + gauss(p, 2.5) * poids
-    # le départ, l'arrivée et les intermédiaires : le point du trait le plus proche de chaque marque
+    # (une vraie route : un demi-tour en V à un carrefour, ses deux branches qui se rejoignent en pointe — le
+    # Mexique —, où aucun lissage ne loge une épingle : on le prend plus tôt, là où les deux branches sont à
+    # 2 × DEMI_TOUR m l'une de l'autre, d'une courbe qui part et arrive dans leur axe)
+    for _ in range(4 if reel else 0):
+        p, _ = reechantillonne(p, 1.0)
+        th, k = cap_courbure(p)
+        c = int(np.argmax(np.abs(k)))
+        if abs(k[c]) <= K_POINTE: break
+        i = j = c
+        for dd in range(3, 300):
+            i, j = max(1, c - dd), min(len(p) - 2, c + dd)
+            if math.hypot(*(p[j] - p[i])) >= 2 * DEMI_TOUR: break
+        D = math.hypot(*(p[j] - p[i]))
+        t = np.linspace(0, 1, 400)[:, None]
+        m0 = np.array([math.cos(th[i]), math.sin(th[i])]) * 1.6 * D
+        m1 = np.array([math.cos(th[j]), math.sin(th[j])]) * 1.6 * D
+        courbe = ((2 * t ** 3 - 3 * t ** 2 + 1) * p[i] + (t ** 3 - 2 * t ** 2 + t) * m0
+                  + (-2 * t ** 3 + 3 * t ** 2) * p[j] + (t ** 3 - t ** 2) * m1)
+        p = np.concatenate([p[:i], courbe, p[j + 1:]])
+        print(f'  demi-tour en V à {c} m : pris {j - i} m plus tôt, d\'une courbe de {D:.0f} m de large')
     proche = lambda m: int(np.argmin(np.hypot(p[:, 0] - m[0] * e, p[:, 1] - m[1] * e)))
     iDep, iArr = proche(d['depart']), proche(d['arrivee'])
     inters = sorted(proche(m) for m in d['intermediaires'])
@@ -490,10 +560,23 @@ def main():
         marques = sorted((ou(m), float(a)) for m, a in d['altitudes'])
         alt = gauss(np.interp(np.arange(N), [q[0] for q in marques], [q[1] for q in marques]), float(d.get('alt_lisse', ALT_LISSE)))
     if d.get('verglas'): sol = verglas(sol, alt, float(d['verglas']), graine)
+    # la route : un peu plus large par endroits
+    hw = DEMI + DEMI_VAR * bruit(N, 120, 3)
+    hwL = hw + 0.15 * bruit(N, 60, 4)
+    hwR = hw - 0.15 * bruit(N, 60, 4)
+    # les lignes (avant les sauts : un tremplin va où elles filent droit)
+    lo = -np.maximum(0.2, hwR - MARGE)
+    hi = np.maximum(0.2, hwL - MARGE)
+    racing = bride(min_courbure(xs, ys, nx, ny, lo, hi), 0.3)
+    jaune = bride(racing + 0.5 * (hi - racing), 0.3)
+    bleu = bride(racing - 0.5 * (racing - lo), 0.3)
+    lignes = {'racing': racing, 'jaune': jaune, 'bleu': bleu}
+    lineK = {n: courbure_ligne(xs, ys, nx, ny, a) for n, a in lignes.items()}
     if d.get('sauts_km'):
         nb = int(round(float(d['sauts_km']) * (iArr - iDep) / 1000))
         h = np.random.default_rng(graine + 1)
-        d['tremplins'] = list(d.get('tremplins', [])) + [[i, round(float(h.uniform(0.8, 1.35)), 2)] for i in sauts(N, k, alt, iDep, iArr, nb, graine)]
+        voies = [(xs + nx * a, ys + ny * a) for a in lignes.values()]
+        d['tremplins'] = list(d.get('tremplins', [])) + [[i, round(float(h.uniform(0.8, 1.35)), 2)] for i in sauts(N, k, alt, iDep, iArr, nb, graine, voies, lineK['racing'])]
         ou_t = lambda m: int(m)
     else: ou_t = ou
     tremplins = []
@@ -503,18 +586,6 @@ def main():
         alt = alt + bosse(N, i0, float(h), float(montee), float(descente))
         tremplins.append(float(i0))
     pente = np.gradient(alt)
-    # la route : un peu plus large par endroits
-    hw = DEMI + DEMI_VAR * bruit(N, 120, 3)
-    hwL = hw + 0.15 * bruit(N, 60, 4)
-    hwR = hw - 0.15 * bruit(N, 60, 4)
-    # les lignes
-    lo = -np.maximum(0.2, hwR - MARGE)
-    hi = np.maximum(0.2, hwL - MARGE)
-    racing = bride(min_courbure(xs, ys, nx, ny, lo, hi), 0.3)
-    jaune = bride(racing + 0.5 * (hi - racing), 0.3)
-    bleu = bride(racing - 0.5 * (racing - lo), 0.3)
-    lignes = {'racing': racing, 'jaune': jaune, 'bleu': bleu}
-    lineK = {n: courbure_ligne(xs, ys, nx, ny, a) for n, a in lignes.items()}
     # la forêt : sa lisière, à une distance du bord qui varie, plus loin dans quelques clairières
     G = lisiere_vite(xs, ys, nx, ny) if reel else lisiere(xs, ys, nx, ny, None)
     foret = {}
