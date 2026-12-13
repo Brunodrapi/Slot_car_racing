@@ -44,7 +44,8 @@ func _opts() -> Dictionary:
 
 ## La voiture lancée droit sur le premier objet de cette sorte, après le départ, au bord d'une portion
 ## droite de la route (le `saute`-ième après celui-là) ; ce qu'il en reste 1,5 s plus tard. `malPlace` : la
-## voiture a touché autre chose avant d'y arriver (un muret au bord de la route, là) : l'essai ne dit rien.
+## voiture a touché autre chose avant d'y arriver (un muret au bord de la route, là), ou, pour une borne, un
+## autre objet (l'arbre juste derrière) : l'essai ne dit rien.
 func _essai(piste: Piste, sorte: int, v0: float, saute := 0) -> Dictionary:
 	var course := Course.new(piste, _opts(), Hasard.new(3))
 	var p := course.player
@@ -84,6 +85,8 @@ func _essai(piste: Piste, sorte: int, v0: float, saute := 0) -> Dictionary:
 		course.step(1.0)
 		for e in course.evenements: if e.type == "borne": son = true
 		if p.barrierHits != h0 and p.s < pr[0] - 3.5: malPlace = true
+		# (une borne : rien d'autre ne doit être touché, pas même l'arbre juste derrière)
+		if sorte == ObjetsRallye.BORNE and p.objetsTouches != avant.objets: malPlace = true
 		if vApres < 0 and (p.bornesFauchees != b0 or p.barrierHits != h0): vAvant = v0_; vApres = p.v
 		if trace: print("  %2d s %+.1f lat %+.2f v %.1f chocs %d objets %d bornes %d décroche %.2f" % [k, p.s - pr[0], p.lat, p.v * 3.6, p.barrierHits, p.objetsTouches, p.bornesFauchees, p.decroche])
 		if p.s > pr[0] + 4 or p.engineStopped: break

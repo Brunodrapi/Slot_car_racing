@@ -761,7 +761,7 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   (`ObjetsVue` redessine son paquet), on la traverse ensuite ; la voiture y laisse 5 % de sa vitesse
   (`BORNE_ELAN`) et une éraflure (`BORNE_TOLE` : 1 % de tôle à 50 km/h, 3,5 % à 90, 5 % à 130), un « poc »
   de plastique (`Son`, « borne ») et une petite secousse. Une nouvelle course les relève
-  (`ObjetsRallye.releve`). `tests/borne.gd` (headless ; la première borne d'une ligne droite où la voiture ne touche rien d'autre avant, un muret) la fauche à 90 km/h et compare avec un rocher (−25 %,
+  (`ObjetsRallye.releve`). `tests/borne.gd` (headless ; la première borne d'une ligne droite où la voiture ne touche rien d'autre, ni un muret avant, ni un arbre juste derrière) la fauche à 90 km/h et compare avec un rocher (−25 %,
   18 % de tôle, moteur calé, pointe décrochée) ; `tests/rallye_photo.tscn` (`GRIP_BORNE=1`,
   `GRIP_SPECIALE=montecarlo-1`) la photographie.
 - **Les congères** (Bruno : « les gros blocs de glace qui font des dégâts de fou, ça ne va pas : il faut
@@ -978,7 +978,8 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   Monte-Carlo 101,21 s (100,67).
 - **Les vrais rallyes** (Bruno : « tu peux me refaire les rally avec les différentes spéciales. ça te donne
   aussi l'ambiance visuel des spéciales », avec les cartes Google My Maps de fans qui posent chaque spéciale
-  sur ses vraies routes) : 17 rallyes, 87 spéciales, 741 km de route. Les noms sont les nôtres,
+  sur ses vraies routes) : 17 rallyes, 87 spéciales de 2,5 à 3,5 km (261 km de route, pris sur 741 : voir
+  *L'extrait*). Les noms sont les nôtres,
   ceux des lieux (MONTE-CARLO, KENYA, EUROPE CENTRALE… ; LA BOLLÈNE-VÉSUBIE - COL DE TURINI), sans marque ni logo.
   - *La route* (`outils/rallyes.py`) : chaque rallye a sa fiche (`outils/rallyes/<rallye>.json` : son nom en
     français et en anglais, son pays, sa phrase, son décor, sa surface, la largeur de la route, les sauts au
@@ -1003,35 +1004,53 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     330 m de route après l'arrivée (480 sur la neige et le verglas) : une vraie spéciale peut finir dans une
     ligne droite à 250 km/h, et le Kenya tapait le tronc du bout. Écrite dans un format compact
     (`<id>.json` et `<id>.binz` : un point tous les 4 m, en float32 compressé, que `Piste._chargeCompact`
-    rééchantillonne) : 7,4 Mo pour les 87 spéciales.
+    rééchantillonne) : 2,9 Mo pour les 87 spéciales (7,4 avec les routes entières).
+  - *L'extrait* (Bruno : « les spéciales sont trop longues, ça reste du slot racing, il faut des virages et de
+    la tension », avec en exemple le Rallyman Dirt, le jeu de société — « trop extrême » — et une spéciale du
+    Kenya de Rush Rally Origins, 3,3 km) : la spéciale n'est plus toute la route de la carte (4 à 16 km)
+    mais son morceau le plus tortueux, de 2,5 à 3,5 km (la longueur tirée d'après le nom de la spéciale) :
+    celui où la voiture type (voir *Les virages renforcés*) perd le plus de vitesse au freinage, qui part et
+    finit dans une ligne droite (`extrait`). À Monte-Carlo, le morceau doit monter au verglas : de quoi y
+    poser 600 m de plaques au moins (ou 70 % du plus que la route en offre) ; Monte-Carlo 1 finit ainsi au
+    col de Turini, dans les lacets verglacés. L'altitude, la surface, le décor sont ceux de ce morceau-là ; le
+    nom de la spéciale reste celui de la vraie. `"extrait": false` dans la fiche d'un rallye garde toute la
+    route. Les trois spéciales des premières (le croquis, Monte-Carlo, la neige : 2,5 à 3,2 km) ne
+    changent pas. Les records des vraies spéciales d'avant ne se comparent plus.
   - *Les virages renforcés* (Bruno : « pas mal de spéciales ne demandent que peu de freinage car les virages
     ne sont pas très importants (ex : Fordol) ; ce serait bien qu'il n'y ait pas trop de virages légers les
-    uns après les autres, et en renforcer certains ») : avant de poser les marques, `speciale.py` (`renforce`)
-    roule la route avec une voiture type, la Subaru au pilote prudent (1,2 fois l'adhérence, celle du sol du
-    rallye). Là où l'on roulerait plus de 450 m sans un vrai freinage (40 km/h perdus au moins), un des
-    virages légers (moins de 75°) devient un vrai virage. C'est le plus proche du milieu de la portion, à
-    140 m au moins du virage d'avant : 90 à 120° (plus, jusqu'à 150°, s'il le faut pour qu'on y freine
-    vraiment), 13 à 20 m de rayon au plus serré, tirés d'après le nom de la spéciale et la place du virage
-    (le même à chaque génération). Les autres virages légers de la portion (260 à 420 m autour de lui)
-    s'effacent en une courbe douce qui rend le cap de la route, ou, si elle devait être trop serrée, en un
-    second vrai virage 70 m plus loin au moins ; la suite de la route est décalée d'autant, à la même
-    longueur. Un renforcement n'est gardé que s'il ajoute un vrai freinage, sans effacer de petit freinage
-    ni rendre la spéciale plus rapide, et sans approcher la route à moins de 30 m d'un autre bout
-    d'elle-même. Les vrais virages, les épingles, les spéciales déjà sinueuses et le verglas de Monte-Carlo
-    (jusqu'à 40 m sous son altitude : la glace y fait déjà la difficulté) ne sont jamais touchés. La
-    route n'est donc plus tout à fait celle d'OpenStreetMap, par endroits ; `"renforce": false` dans la fiche
-    d'un rallye la garde telle quelle. 221 virages renforcés sur 69 des 87 spéciales.
+    uns après les autres, et en renforcer certains » ; puis « il faut des virages et de la tension ») : sur
+    l'extrait, avant de poser les marques, `speciale.py` (`renforce`) roule la route avec une voiture type, la
+    Subaru au pilote prudent (1,2 fois l'adhérence, celle du sol du rallye). Là où deux vrais freinages (40
+    km/h perdus au moins) sont à plus de 180 m l'un de l'autre (de leur point le plus lent), un des virages
+    légers (moins de 75°) devient un vrai virage ; sans virage léger, comme dans une ligne droite, la route
+    elle-même, en son milieu ou plus tôt. C'est le plus proche du milieu de la portion, à 90 m au moins du
+    virage d'avant : 90 à 120° (plus, jusqu'à 150°, s'il le faut pour qu'on y freine vraiment ; 70° s'il n'y
+    a pas la place pour plus), 13 à 20 m de rayon au plus serré, tirés d'après le nom de la spéciale et la
+    place du virage (le même à chaque génération). Les autres virages légers de la portion (200 à 340 m
+    autour de lui) s'effacent en une courbe douce qui rend le cap de la route, ou, si elle devait être trop
+    serrée, en un second vrai virage 40 m plus loin (ou plus tôt) au moins ; la suite de la route est décalée
+    d'autant, à la même longueur. Un renforcement n'est gardé que s'il ajoute un vrai freinage, sans effacer
+    de petit freinage ni rendre la spéciale plus rapide, sans toucher (à 30 m près) un virage déjà renforcé,
+    et sans approcher la route à moins de 30 m d'un autre bout d'elle-même. Les vrais virages, les épingles,
+    les spéciales déjà sinueuses et le verglas de Monte-Carlo (jusqu'à 40 m sous son altitude : la glace y
+    fait déjà la difficulté) ne sont jamais touchés. La route n'est donc plus tout à fait celle
+    d'OpenStreetMap, par endroits ; `"renforce": false` dans la fiche d'un rallye la garde telle quelle. 329
+    virages renforcés sur 79 des 87 spéciales.
     Mesuré dans le jeu par `tests/freinages_speciales.gd` (headless, la Subaru au pilote prudent, toutes les
     vraies spéciales ; `GRIP_SPECIALES`, `GRIP_VISE`, `GRIP_VOITURE`, `GRIP_CSV`, `GRIP_DETAIL=1` pour chaque
     freinage) : les freinages de 20, 40 et 60 km/h au moins par km, la vitesse perdue au freinage par km, la
-    plus longue portion sans freiner. Fordol (Norvège 2) : de 0,95 à 2,37 gros freinages (60 km/h et plus)
-    par km, de 234 à 331 km/h perdus par km, 288 m au plus sans freiner au lieu de 506 ; Norvège 3 : de 0,36
-    à 1,43 gros freinages par km. Les dix spéciales les plus roulantes : de 251 à 294 km/h perdus par km. La
-    Sardaigne, le Portugal, le Mexique, Monte-Carlo 6 : inchangés. Toutes les spéciales ensemble : +1,7 % de
-    temps. Au pilote automatique (`tests/pointe.gd`, la Subaru), Fordol demande 65 s de pied levé au lieu de
-    52 (53 au lieu de 36 à l'attaque), sans un choc ; de même la Norvège 3, la Finlande 1, le Kenya 1, la
-    Suède 1, la Corse 5, le Japon 2 et Monte-Carlo 1 et 4 au pilote prudent. À l'attaque, Monte-Carlo reste
-    à la limite : la voiture y sort, avant comme après, dans les épingles verglacées.
+    plus longue portion sans freiner. En moyenne sur les 87 spéciales, des routes entières d'avant (et de
+    leurs premiers renforcements) aux extraits renforcés : 3,0 km au lieu de 8,5, 1 min 57 au lieu de 4 min
+    57 ; 4,85 freinages de 40 km/h et plus par km au lieu de 3,66 (3,83) ; 425 km/h perdus par km au lieu de
+    354 (367) ; 203 m au plus sans freiner au lieu de 424 (406). Fordol (Norvège 2) : 2,94 km au lieu de 6,33,
+    de 234 (331) à 433 km/h perdus par km, 4,76 gros freinages par km au lieu de 2,37 (3,32), 238 m au plus
+    sans freiner au lieu de 506 (288) ; le Kenya 1 : de 250 (287) à 375 km/h perdus par km, 204 m au lieu de
+    548 (528). La Sardaigne 5, la plus sinueuse des routes entières, garde ses 555 km/h perdus par km sans
+    renforcement ; le Japon 1 monte à 617. Au pilote automatique (`tests/pointe.gd`, la Subaru), Fordol
+    demande 13 s de pied levé par km au lieu de 8 (11 au lieu de 6 à l'attaque), sans un choc ; aucun choc
+    non plus sur la Norvège 3, la Finlande 1, le Kenya 1, la Suède 1, la Corse 5, le Japon 1 et 2, la Lettonie
+    2, l'Europe centrale 1, la Sardaigne 5, le Mexique 1 et Monte-Carlo 1 et 4, au pilote prudent comme à l'attaque, sauf
+    Monte-Carlo 4 à l'attaque : 3 sorties dans les épingles verglacées (4 avec la route entière).
   - *Les sauts sur les vraies routes* : une bosse ne devient tremplin que si l'on retombe sur sa ligne. La
     vitesse qu'on y aura est estimée le long de la trajectoire (22 m/s² en travers, 6 pour accélérer, 12 pour
     freiner, 275 km/h au plus ; à 10 % près de celles du pilote automatique), le vol calculé (la lèvre, la

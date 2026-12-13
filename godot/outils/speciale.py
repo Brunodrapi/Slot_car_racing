@@ -43,14 +43,20 @@
 # points d'OpenStreetMap tous les 10 m, leur altitude) et la fiche du rallye (outils/rallyes/<rallye>.json :
 # le décor, la surface, la largeur, les sauts…). La route y est la vraie : on ne fait que l'adoucir là où une
 # épingle est plus serrée que K_MAX, la prolonger tout droit avant le départ (AVANT) et après l'arrivée.
-# Seule exception, LES VIRAGES RENFORCÉS (Bruno : « pas mal de spéciales ne demandent que peu de freinage car
-# les virages ne sont pas très importants (ex : Fordol) ; ce serait bien qu'il n'y ait pas trop de virages
-# légers les uns après les autres, et en renforcer certains ») : là où la voiture type (VT_*, la Subaru au
-# pilote prudent) roulerait plus de SUITE_MAX mètres sans un vrai freinage (FREIN_VRAI), un de ses virages
-# légers devient un vrai virage (de 90 à 150°, serré), et les autres virages légers de la portion
-# s'effacent en une courbe douce (ou un second vrai virage) qui rend le cap de la route ; la suite est
-# décalée d'autant, sans jamais s'approcher d'un autre bout de la route, ni sur le verglas (renforce).
-# « renforce » : false dans la fiche du rallye garde la route telle quelle.
+# Deux exceptions. L'EXTRAIT (Bruno : « les spéciales sont trop longues, ça reste du slot racing, il faut
+# des virages et de la tension », d'après le Rallyman Dirt — « trop extrême » — et une spéciale du Kenya de
+# Rush Rally Origins, 3,3 km) : la spéciale n'est qu'un morceau de la vraie, de EXTRAIT[0] à EXTRAIT[1]
+# mètres (tiré d'après son nom), celui où la voiture type perd le plus de vitesse au freinage, qui part
+# et finit dans une ligne droite ; à Monte-Carlo, un morceau qui monte au verglas (extrait).
+# « extrait » : false dans la fiche du rallye garde toute la route. Et LES VIRAGES RENFORCÉS (Bruno : « pas
+# mal de spéciales ne demandent que peu de freinage car les virages ne sont pas très importants (ex :
+# Fordol) ; ce serait bien qu'il n'y ait pas trop de virages légers les uns après les autres, et en
+# renforcer certains ») : là où la voiture type (VT_*, la Subaru au pilote prudent) roulerait plus de
+# SUITE_MAX mètres sans un vrai freinage (FREIN_VRAI), un de ses virages légers (ou, dans une ligne
+# droite, la route elle-même) devient un vrai virage (de 70 à 150°, serré), et les autres virages légers
+# de la portion s'effacent en une courbe douce (ou un second vrai virage) qui rend le cap de la route ; la
+# suite est décalée d'autant, sans jamais s'approcher d'un autre bout de la route, ni sur le verglas
+# (renforce). « renforce » : false dans la fiche du rallye garde la route telle quelle.
 # L'altitude est celle du terrain (lissée), les intermédiaires partagent la spéciale en parts égales, les
 # sauts (sauts_km par km) vont sur les lignes droites (droites sur tout le vol), de préférence sur une
 # crête ; à Monte-Carlo, le verglas (verglas : au-dessus de tant de mètres, des plaques de glace et de
@@ -101,17 +107,21 @@ BOMBE_MAX = 0.003      # … et des bosses assez rondes (la courbure du profil, 
 VT_VMAX, VT_ACCEL, VT_TRAVERS, VT_FREIN = 56.94, 10.8, 1.2 * 15.2 * 0.70, 19.0 * 0.70 * 0.85
 FREIN_VRAI = 40 / 3.6  # un vrai freinage : on y perd au moins tant (m/s)…
 FREIN_PETIT = 20 / 3.6 # (un petit : tant)
-SUITE_MAX = 450      # … et il en faut un au moins tous les tant de mètres (de la sortie d'un virage au suivant)
+SUITE_MAX = 180      # … et il en faut un au moins tous les tant de mètres (du plus lent d'un virage au suivant)
 VIRAGE_LEGER = math.radians(75)  # on ne renforce qu'un virage plus léger que cela (jamais n'en adoucir un vrai)…
 VIRAGE_ANGLE = (90, 120)         # … en un virage de tant de degrés (tiré entre les deux ; plus, jusqu'à 150°, s'il
-VIRAGE_RAYON = (13.0, 20.0)      # le faut pour qu'on y freine vraiment), de tant de rayon au plus serré (m)
-VIRAGE_ELAN = 140    # … assez loin du virage d'avant (m) pour qu'on y arrive lancé
-FENETRES = (260, 340, 420)  # la portion retouchée autour de lui (m) : les virages légers y deviennent…
+VIRAGE_RAYON = (13.0, 20.0)      # le faut pour qu'on y freine vraiment), de tant de rayon au plus serré (m) ;
+VIRAGE_COURT = 70                # de tant, s'il n'y a pas la place pour plus (serré, on y freine aussi)
+VIRAGE_ELAN = 90    # … assez loin du virage d'avant (m) pour qu'on y arrive lancé
+FENETRES = (200, 260, 340)  # la portion retouchée autour de lui (m) : les virages légers y deviennent…
 RAYON_DOUX = 160.0   # … une courbe douce d'au moins tant de rayon (m), ou un second vrai virage…
-ECART_VIRAGES = 70   # … à tant de mètres au moins du premier
+ECART_VIRAGES = 40   # … à tant de mètres au moins du premier
 VERGLAS_MARGE = 40.0 # ni à moins de tant de mètres (d'altitude) sous le verglas (Monte-Carlo)
 ECART_ROUTE = 30.0   # la route retouchée ne passe jamais plus près que cela d'un autre bout d'elle-même (à plus
 LOIN_ROUTE = 250     # de tant de mètres le long de la route), si elle n'en était pas déjà plus près
+# l'extrait (extrait) : une spéciale de tant à tant de mètres…
+EXTRAIT = (2500, 3500)
+EXTRAIT_GLACE = 600  # … qui, à Monte-Carlo, a tant de mètres de plaques de verglas au moins (s'il y en a)
 PAS_COMPACT = 4      # le format compact : un point tous les tant de mètres
 REEL = os.path.join(ICI, 'rallyes')
 
@@ -148,32 +158,41 @@ def lit_reel():
     P = np.array([[q[0], q[1]] for q in r['points']])
     la0, lo0 = P[0]
     xy = np.stack([(P[:, 1] - lo0) * 111320.0 * math.cos(math.radians(la0)), -(P[:, 0] - la0) * 110540.0], 1)
-    t0 = xy[min(3, len(xy) - 1)] - xy[0]
-    t0 /= np.hypot(*t0)
-    avant = np.array([xy[0] - t0 * (AVANT - j) for j in range(int(AVANT))])
-    pts = np.concatenate([avant, xy])
-    # les virages renforcés : sur la route au mètre, déjà lissée (main ne la relisse pas) ; les marques sont
-    # posées ensuite, sur la route retouchée
     lisse = float(f.get('lisse', 2.0))
-    renforcee = False
+    demi = float(f.get('demi', DEMI))
+    ad = ADHERENCES[f.get('surface', 'terre')]
+    graine = zlib.crc32(ID.encode())
+    A = [q for q in r['altitudes'] if q[1] is not None]
+    hA = lambda s: np.interp(s, [q[0] for q in A], [q[1] for q in A])
+    # la route au mètre, déjà lissée (main ne la relisse pas : d['lisse'] = 0)
+    p, _ = reechantillonne(xy, 1.0)
+    p, _ = reechantillonne(gauss(p, lisse), 1.0)
+    rap = r['longueur'] / len(p)     # (un mètre de la route lissée : tant de la vraie, où l'on lit l'altitude)
+    # l'extrait : son morceau le plus tortueux (voir l'en-tête)
+    i0, i1 = 0, len(p)
+    if f.get('extrait', True):
+        i0, i1 = extrait(p, demi, ad, graine, hA(np.arange(len(p)) * rap) if f.get('verglas') else None, f.get('verglas'))
+    sa, sb = i0 * rap, i1 * rap
+    q = p[i0:i1]
+    t0 = q[min(3, len(q) - 1)] - q[0]
+    t0 /= np.hypot(*t0)
+    avant = np.array([q[0] - t0 * (AVANT - j) for j in range(int(AVANT))])
+    pts = np.concatenate([avant, q])
+    # les virages renforcés, sur l'extrait ; les marques sont posées ensuite, sur la route retouchée
     if f.get('renforce', True):
-        p, _ = reechantillonne(pts, 1.0)
-        p, _ = reechantillonne(gauss(p, lisse), 1.0)
         # (jamais là où il y aura du verglas : la glace y fait déjà la difficulté — Monte-Carlo)
         interdit = None
         if f.get('verglas'):
-            A0 = [q for q in r['altitudes'] if q[1] is not None]
-            sr = (np.arange(len(p)) - AVANT) * r['longueur'] / max(1.0, len(p) - AVANT)
-            interdit = np.interp(sr, [q[0] for q in A0], [q[1] for q in A0]) > float(f['verglas']) - VERGLAS_MARGE
-        p, n = renforce(p, float(f.get('demi', DEMI)), zlib.crc32(ID.encode()), ADHERENCES[f.get('surface', 'terre')], interdit)
-        if n: pts, renforcee = p, True
+            sr = sa + (np.arange(len(pts)) - AVANT) * (sb - sa) / max(1.0, len(pts) - AVANT)
+            interdit = hA(np.maximum(sr, sa)) > float(f['verglas']) - VERGLAS_MARGE
+        pts, _ = renforce(pts, demi, graine, ad, interdit)
     cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts, axis=0).T))])
     au = lambda m: [float(np.interp(m, cum, pts[:, 0])), float(np.interp(m, cum, pts[:, 1]))]
     L = cum[-1]
     d = {k: v for k, v in f.items() if k not in ('speciales', 'id', 'nom', 'carte')}
     d['nom'] = next((s['nom'] for s in f['speciales'] if s['n'] == r['n']), r['nom'])
     d['rallye'] = r['rallye']
-    if renforcee: d['lisse'] = 0.0
+    d['lisse'] = 0.0
     d['lieu'] = f['nom'] + ' · ' + f.get('pays', '')
     d['source'] = r['source']
     d['depart_m'] = AVANT; d['arrivee_m'] = L
@@ -186,8 +205,9 @@ def lit_reel():
     # faut alors 165 m sur la terre, le Kenya tapait le tronc du bout) ; sur la neige, le verglas, on freine
     # moins (le STOP lui-même reste à Rallye.stop : on le dépasse un peu, lancé)
     if 'apres' not in d: d['apres'] = 480 if f.get('surface') in ('neige', 'glace') or 'verglas' in f else 330
-    A = [q for q in r['altitudes'] if q[1] is not None]
-    d['altitudes'] = [[0.0, A[0][1]]] + [[AVANT + s * (L - AVANT) / r['longueur'], h] for s, h in A]
+    # (l'altitude de l'extrait, de sa vraie route)
+    d['altitudes'] = ([[0.0, float(hA(sa))], [AVANT, float(hA(sa))]] + [[AVANT + (s - sa) * (L - AVANT) / (sb - sa), h] for s, h in A if sa < s < sb]
+                      + [[L, float(hA(sb))]])
     d['_au'] = au
     d['_brut'] = (pts, cum)
     d['_reel'] = True
@@ -463,7 +483,8 @@ def retouche(p, th, a, b, c, phi, rayon):
     """De a à b, la route ne tourne plus qu'en un virage de phi (rad, de ce rayon au plus serré, en cloche)
     centré en c ; le reste du cap qu'elle prenait de a à b, en une courbe douce (RAYON_DOUX), ou, si elle
     devait être plus serrée, en un second virage (ECART_VIRAGES plus loin au moins) ; la suite, décalée
-    d'autant. None s'il n'y a pas la place. (Les points restent à un mètre : la longueur ne change pas.)"""
+    d'autant ; et où sont ses vrais virages ([(début, fin)], en mètres). None s'il n'y a pas la place. (Les
+    points restent à un mètre : la longueur ne change pas.)"""
     def bosse(kn, debut, phi):
         L = int(round(2 * abs(phi) * rayon))
         s = np.arange(L)
@@ -474,6 +495,7 @@ def retouche(p, th, a, b, c, phi, rayon):
     if c0 < a + 20 or c0 + L > b - 20: return None
     r = (th[b] - th[a]) - phi
     kn = np.zeros(W)
+    virages = [(c0, c0 + L)]
     if abs(r) <= (W - L) / RAYON_DOUX:
         kn[:] = r / (W - L)
         kn[c0 - a:c0 - a + L] = 0
@@ -481,13 +503,14 @@ def retouche(p, th, a, b, c, phi, rayon):
         if abs(r) > math.radians(150): return None
         L2 = int(round(2 * abs(r) * rayon))
         avant, apres = c0 - a, b - (c0 + L)
-        if apres >= avant:
-            d2 = c0 + L - a + max(ECART_VIRAGES, (apres - L2) // 2)
-            if d2 + L2 > W - 20: return None
-        else:
-            d2 = c0 - a - L2 - max(ECART_VIRAGES, (avant - L2) // 2)
-            if d2 < 20: return None
+        # (du côté où il y a le plus de place, sinon de l'autre)
+        apres_ = c0 + L - a + max(ECART_VIRAGES, (apres - L2) // 2)
+        avant_ = c0 - a - L2 - max(ECART_VIRAGES, (avant - L2) // 2)
+        cotes = [d for d in ((apres_, avant_) if apres >= avant else (avant_, apres_)) if 20 <= d and d + L2 <= W - 20]
+        if not cotes: return None
+        d2 = cotes[0]
         bosse(kn, d2, r)
+        virages.append((a + d2, a + d2 + L2))
     bosse(kn, c0 - a, phi)
     thn = th[a] + np.concatenate([[0], np.cumsum(kn)[:-1]])
     nouv = p[a] + np.concatenate([[[0, 0]], np.cumsum(np.stack([np.cos(thn), np.sin(thn)], 1), 0)[:-1]])
@@ -495,18 +518,51 @@ def retouche(p, th, a, b, c, phi, rayon):
     q = p.copy()
     q[a:b] = nouv
     q[b:] = p[b:] + (fin - p[b])
-    return q
+    return q, virages
 
 
-def renforce(p, demi, graine, ad=1.0, interdit=None, tours=30):
+def extrait(p, demi, ad, graine, alt=None, verglas=None):
+    """L'extrait d'une vraie route (au mètre) : (son début, sa fin). Sa longueur, entre EXTRAIT[0] et
+    EXTRAIT[1] mètres, tirée d'après la graine (la route entière si elle n'est pas plus longue) ; le morceau
+    où la voiture type perd le plus de vitesse au freinage, qui part et finit dans une ligne droite s'il y en
+    a un. Avec `alt` (l'altitude de chaque point) et `verglas` (Monte-Carlo) : un morceau qui monte au
+    verglas, s'il y en a (de quoi y poser EXTRAIT_GLACE mètres de plaques, ou 70 % du plus qu'on puisse)."""
+    L = len(p)
+    W = int(EXTRAIT[0] + (EXTRAIT[1] - EXTRAIT[0]) * (graine & 0xff) / 255)
+    if L <= W + 200: return 0, L
+    th, k, vl = vitesses_route(p, demi, ad)
+    v = vl[0]
+    perte = np.zeros(L)
+    for (a, b) in freinages_vrais(vl, FREIN_PETIT): perte[b] += v[a] - v[b]
+    cp = np.concatenate([[0], np.cumsum(perte)])
+    ks = np.abs(gauss(k, 3))
+    glace = None
+    if alt is not None:
+        # (ce qui y glissera, en mètres : la part de plaques que pose verglas, d'après l'altitude)
+        g = np.where(alt > float(verglas), np.minimum(0.6, 0.25 + 0.35 * (alt - float(verglas)) / 300.0), 0.0)
+        glace = np.concatenate([[0], np.cumsum(g)])
+        voulu = min(EXTRAIT_GLACE, 0.7 * (glace[W:] - glace[:-W]).max())
+    for droit in (True, False):
+        meilleur = None
+        for a in range(0, L - W, 10):
+            b = a + W
+            if droit and (ks[a:a + 60].max() > 1 / 150 or ks[b - 60:b].max() > 1 / 150): continue
+            if glace is not None and glace[b] - glace[a] < voulu: continue
+            if meilleur is None or cp[b] - cp[a] > meilleur[0]: meilleur = (cp[b] - cp[a], a, b)
+        if meilleur: return meilleur[1], meilleur[2]
+    return 0, W
+
+
+def renforce(p, demi, graine, ad=1.0, interdit=None, tours=60):
     """Les virages renforcés (voir l'en-tête) d'une route au mètre : la route retouchée, et combien de virages
     l'ont été. Chaque portion trop longue sans vrai freinage, la plus longue d'abord : son virage léger le plus
-    au milieu qui, renforcé, y fait vraiment freiner (sans effacer un autre freinage, sans s'approcher d'un
+    au milieu (ou, s'il n'y en a pas, la route en son milieu ou plus tôt) qui, renforcé, y fait vraiment freiner (sans effacer un autre freinage, sans s'approcher d'un
     autre bout de la route) ; l'angle et le rayon, tirés d'après la graine et sa place (le même à chaque
     génération). `interdit` : les points (au mètre) où l'on ne touche à rien."""
     prox0 = proximite(p)
     faits = []
     essayes = set()
+    n = 0
     for _ in range(tours):
         th, k, v = vitesses_route(p, demi, ad)
         f = freinages_vrais(v)
@@ -519,21 +575,28 @@ def renforce(p, demi, graine, ad=1.0, interdit=None, tours=30):
             a0 = s0 + 40 if s0 > 0 else 150
             cands = [(c, ang) for (c, ang) in virages_legers(k, a0, s1 - 10) if abs(ang) < VIRAGE_LEGER and c - s0 >= VIRAGE_ELAN]
             cands.sort(key=lambda x: abs(x[0] - (s0 + s1) / 2))
+            # (sinon, comme sur une ligne droite : un vrai virage en son milieu, ou plus tôt, que rend un second)
+            for m in ((s0 + s1) // 2, s0 + VIRAGE_ELAN + 30):
+                if m - s0 >= VIRAGE_ELAN and m < s1 - 100:
+                    cands.append((m, math.copysign(1e-3, (zlib.crc32(f'{graine}:{m}'.encode()) & 1) - 0.5)))
             for (c, ang) in cands:
                 h = zlib.crc32(f'{graine}:{c}'.encode())
                 deg0 = VIRAGE_ANGLE[0] + (VIRAGE_ANGLE[1] - VIRAGE_ANGLE[0]) * (h & 0xff) / 255
                 rayon = VIRAGE_RAYON[0] + (VIRAGE_RAYON[1] - VIRAGE_RAYON[0]) * ((h >> 8) & 0xff) / 255
                 for W in FENETRES:
-                    a = max(c - W // 2, s0 + 10)
-                    b = min(a + W, s1 - 10, len(p) - 200)
-                    if b - a < 200 or any(not (b < f0 - 30 or a > f1 + 30) for (f0, f1) in faits): continue
+                    # (sans toucher aux vrais virages déjà faits : à 30 m au moins de chacun)
+                    a = max([c - W // 2, s0 + 10] + [f1 + 31 for (f0, f1) in faits if f1 < c])
+                    b = min([a + W, s1 - 10, len(p) - 200] + [f0 - 31 for (f0, f1) in faits if f0 > c])
+                    if b - a < FENETRES[0] - 40 or any(not (b < f0 - 30 or a > f1 + 30) for (f0, f1) in faits): continue
                     if interdit is not None and interdit[a:b].any(): continue
-                    # (dans le sens du virage léger d'abord, puis dans l'autre ; de plus en plus fort)
+                    # (dans le sens du virage léger d'abord, puis dans l'autre ; de plus en plus fort, puis, faute
+                    # de place, VIRAGE_COURT)
                     for sens in (1, -1):
-                        for deg in (deg0, deg0 + 25, min(150, deg0 + 50)):
+                        for deg in (deg0, deg0 + 25, min(150, deg0 + 50), VIRAGE_COURT):
                             phi = math.copysign(math.radians(deg), ang) * sens
                             q = retouche(p, th, a, b, c, phi, rayon)
                             if q is None: continue
+                            q, virages = q
                             L = int(round(2 * abs(phi) * rayon))
                             vq = vitesses_route(q, demi, ad)[2]
                             fq = freinages_vrais(vq)
@@ -545,7 +608,8 @@ def renforce(p, demi, graine, ad=1.0, interdit=None, tours=30):
                             if np.any(proximite(q) < np.minimum(prox0, ECART_ROUTE) - 1): continue
                             print(f'  virage léger de {math.degrees(ang):+.0f}° à {c} m renforcé : {math.degrees(phi):+.0f}° de {rayon:.0f} m de rayon (portion de {a} à {b} m ; {lg} m sans freiner)')
                             p = q
-                            faits.append((a, b))
+                            faits.extend(virages)
+                            n += 1
                             fait = True
                             break
                         if fait: break
@@ -554,7 +618,7 @@ def renforce(p, demi, graine, ad=1.0, interdit=None, tours=30):
             if fait: break
             essayes.add((s0 // 25, s1 // 25))
         if not fait: break
-    return p, len(faits)
+    return p, n
 
 
 def vol(alt, i, v):
