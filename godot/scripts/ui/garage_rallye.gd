@@ -2,10 +2,14 @@
 ## comme avant »). Les deux écrans de Bruno, dessinés comme le choix des rallyes (ChoixSpeciale) : la barre
 ## du titre et son retour, le papier crème, les cartes au cadre rouge, à l'échelle d'un téléphone de 390
 ## points debout ou d'un écran de 720 de haut.
-## LE GARAGE (App.aller("garageRallye")) : la voiture choisie en grand — son dessin, son nom, sa transmission,
-## son empattement, et quatre barres (vitesse, accélération, freinage, adhérence) qui la comparent aux autres
-## voitures de rallye —, puis toutes les voitures en cartes. Toucher une carte la choisit ; la retoucher, ou le
-## bouton rouge (Entrée), mène aux rallyes (rallye complet) ou aux spéciales (contre-la-montre).
+## LE GARAGE (App.aller("garageRallye")) : la voiture choisie en grand — sa catégorie, son dessin, son nom, sa
+## transmission, son empattement, et quatre barres (vitesse, accélération, freinage, adhérence) qui la
+## comparent aux autres voitures de rallye —, puis toutes les voitures en cartes, rangées par catégorie (Bruno :
+## « tu peux me faire des catégories pour les voitures ? » ; Catalogue.CATEGORIES_RALLYE : les historiques, le
+## groupe B, le groupe A et les World Rally Cars, les hors-série), chacune sous son bandeau. Toucher une carte la
+## choisit ; la retoucher, ou le bouton rouge (Entrée), mène aux rallyes (rallye complet) ou aux spéciales
+## (contre-la-montre). Au clavier, les flèches vont de carte en carte (haut et bas : la plus proche de la
+## rangée voisine, d'une catégorie à l'autre).
 ## LE CLASSEMENT (App.aller("classementRallye"), après chaque spéciale d'un rallye complet,
 ## App.epreuveRallye) : le rallye, après quelle spéciale ; à l'arrivée, le vainqueur et sa voiture ; puis
 ## le tableau — la place, le pilote (toi en rouge), sa voiture, son temps de la dernière spéciale, son total,
@@ -33,6 +37,7 @@ var _elan := 0.0
 var voitures: Array = []
 var choix := 0
 var cartes: Array[Rect2] = []
+var entetes: Array = []           # les bandeaux des catégories : [catégorie, Rect2]
 var bouton := Rect2()            # CHOISIR LE RALLYE / LA SPÉCIALE
 var _voirChoix := false          # au clavier : la page défile jusqu'à la carte choisie
 var _bornes := {}                # pour chaque mesure : [le plus petit, le plus grand] des voitures de rallye
@@ -126,21 +131,36 @@ func _dessin(id: String, r: Rect2, ombre := true) -> void:
 func _garage() -> void:
 	var v: Dictionary = voitures[choix]
 	var marge := 14.0 if tel else 24.0
+	var groupes := _groupes()
 	cartes.clear()
+	entetes.clear()
+	cartes.resize(voitures.size())
 	if tel:
-		# debout : la voiture choisie, puis les cartes sur deux colonnes (la page défile) ; le bouton reste en bas
+		# debout : la voiture choisie, puis chaque catégorie (son bandeau, ses voitures sur deux colonnes ; la
+		# page défile) ; le bouton reste en bas
 		var hBas := 84.0
-		var fiche := Rect2(marge, hb + marge, W - 2 * marge, 386)
+		var fiche := Rect2(marge, hb + marge, W - 2 * marge, 400)
 		var cols := 2
 		var ecart := 10.0
 		var wc := (W - 2 * marge - ecart) / cols
 		var hc := 112.0
-		for i in voitures.size():
-			cartes.append(Rect2(marge + (i % cols) * (wc + ecart), fiche.end.y + 14 + (i / cols) * (hc + ecart), wc, hc))
-		defileMax = maxf(0.0, cartes[-1].end.y + marge - (H - hBas))
+		var hE := 26.0
+		var y := fiche.end.y + 18
+		for g in groupes:
+			entetes.append([g[0], Rect2(marge, y, W - 2 * marge, hE)])
+			y += hE + 8
+			for j in g[1].size():
+				cartes[g[1][j]] = Rect2(marge + (j % cols) * (wc + ecart), y + (j / cols) * (hc + ecart), wc, hc)
+			y += ceili(g[1].size() / float(cols)) * (hc + ecart) + 10
+		defileMax = maxf(0.0, y - 20 + marge - (H - hBas))
 		_montreChoix(hBas)
 		defile = clampf(defile, 0.0, defileMax)
 		_fiche(v, Rect2(fiche.position - Vector2(0, defile), fiche.size))
+		for e in entetes:
+			var r: Rect2 = e[1]
+			r.position.y -= defile
+			if r.end.y < hb or r.position.y > H - hBas: continue
+			_entete(e[0], r)
 		for i in voitures.size():
 			var r := Rect2(cartes[i].position - Vector2(0, defile), cartes[i].size)
 			if r.end.y < hb or r.position.y > H - hBas: continue
@@ -155,7 +175,8 @@ func _garage() -> void:
 			var hp := maxf(30.0, hv * hv / (hv + defileMax))
 			draw_rect(Rect2(W - 5, hb + (hv - hp) * defile / defileMax, 3, hp), Color(Paddock.PC_ENCRE, 0.25))
 		return
-	# à l'ordinateur : la fiche à gauche (son bouton dessous), les cartes à droite
+	# à l'ordinateur : la fiche à gauche (son bouton dessous), les catégories à droite (chacune son bandeau et
+	# ses cartes ; une colonne de plus si les cartes deviennent trop basses)
 	defile = 0.0
 	defileMax = 0.0
 	var haut := hb + marge
@@ -166,15 +187,58 @@ func _garage() -> void:
 	_bouton(bouton, Textes.t("garageToRally" if App.rallyeEntier else "garageToStage"), true)
 	var x0 := fiche.end.x + 18
 	var place := W - marge - x0
-	var cols := clampi(int(place / 190.0), 2, 4)
-	var lignes := ceili(voitures.size() / float(cols))
 	var ecart := 10.0
+	var hE := 24.0
+	var apresE := 6.0
+	var entreG := 12.0
+	var cols := clampi(int(place / 190.0), 2, 4)
+	var hc := 0.0
+	while true:
+		var lignes := 0
+		for g in groupes: lignes += ceili(g[1].size() / float(cols))
+		hc = minf(170.0, (H - haut - marge - groupes.size() * (hE + apresE) - (groupes.size() - 1) * entreG
+			- (lignes - groupes.size()) * ecart) / lignes)
+		if hc >= 100.0 or cols >= 5: break
+		cols += 1
 	var wc := (place - (cols - 1) * ecart) / cols
-	var hc := (H - haut - marge - (lignes - 1) * ecart) / lignes
+	var y := haut
+	for g in groupes:
+		entetes.append([g[0], Rect2(x0, y, place, hE)])
+		_entete(g[0], entetes[-1][1])
+		y += hE + apresE
+		for j in g[1].size():
+			var r := Rect2(x0 + (j % cols) * (wc + ecart), y + (j / cols) * (hc + ecart), wc, hc)
+			cartes[g[1][j]] = r
+			_carteVoiture(g[1][j], r)
+		y += ceili(g[1].size() / float(cols)) * (hc + ecart) - ecart + entreG
+
+
+## Les voitures par catégorie (Catalogue.CATEGORIES_RALLYE ; `voitures` y est déjà rangée) : [[catégorie,
+## [indices]]…], sans les catégories vides.
+func _groupes() -> Array:
+	var res := []
 	for i in voitures.size():
-		var r := Rect2(x0 + (i % cols) * (wc + ecart), haut + (i / cols) * (hc + ecart), wc, hc)
-		cartes.append(r)
-		_carteVoiture(i, r)
+		var c := String(voitures[i].get("categorie", "horsSerie"))
+		if res.is_empty() or res[-1][0] != c: res.append([c, []])
+		res[-1][1].append(i)
+	return res
+
+
+## Le bandeau d'une catégorie : son nom dans une pastille rouge, l'époque (ou ce qu'elle rassemble), un trait.
+func _entete(cat: String, r: Rect2) -> void:
+	var f := 13 if tel else 15
+	var nom := Textes.t("rallyCat_" + cat)
+	var wp := Style.largeur(nom, f) + 18
+	var cy := r.get_center().y
+	Style.biseau(self, Rect2(r.position.x, r.position.y, wp, r.size.y), Paddock.PC_ROUGE)
+	Style.texte(self, nom, Vector2(r.position.x + 9, cy + f * 0.36), f, Paddock.PC_CREME)
+	var fs := 11 if tel else 13
+	var sous := Textes.t("rallyCat_" + cat + "_sous")
+	var x := r.position.x + wp + 10
+	if x + Style.largeur(sous, fs) <= r.end.x:
+		Style.texte(self, sous, Vector2(x, cy + fs * 0.36), fs, Paddock.PC_MUET)
+		x += Style.largeur(sous, fs) + 10
+	if x < r.end.x - 10: draw_line(Vector2(x, cy), Vector2(r.end.x, cy), Paddock.PC_BORD, 1.5)
 
 
 ## La page défile juste assez pour montrer la carte choisie (au téléphone), une fois après un changement.
@@ -199,6 +263,12 @@ func _fiche(v: Dictionary, r: Rect2) -> void:
 	var x := r.position.x + m
 	var place := r.size.x - 2 * m
 	var y := studio.end.y + 8
+	# sa catégorie, au-dessus du nom
+	var fK := 12 if tel else 15
+	var kicker := Textes.t("rallyCat_" + String(v.get("categorie", "horsSerie"))) + " · " + Textes.t("rallyCat_" + String(v.get("categorie", "horsSerie")) + "_sous")
+	while fK > 10 and Style.largeur(kicker, fK) > place: fK -= 1
+	y += fK + 2
+	Style.texte(self, kicker, Vector2(x, y), fK, Paddock.PC_ROUGE)
 	var fN := 24 if tel else 34
 	var nom := String(v.nom).to_upper()
 	while fN > 14 and Style.largeur(nom, fN) > place: fN -= 1
@@ -654,6 +724,26 @@ func _gui_input(e: InputEvent) -> void:
 		_defile(-e.relative.y / k)
 
 
+## La carte de la rangée d'en dessous (`sens` 1) ou d'au-dessus (-1) la plus proche de la carte choisie en
+## largeur (les catégories n'ont pas toutes autant de voitures) ; la choisie s'il n'y en a pas.
+func _voisine(sens: int) -> int:
+	if choix >= cartes.size(): return choix
+	var c := cartes[choix].get_center()
+	var ligne := INF
+	for r in cartes:
+		var dy := (r.get_center().y - c.y) * sens
+		if dy > 1.0: ligne = minf(ligne, dy)
+	if ligne == INF: return choix
+	var res := choix
+	var dx := INF
+	for i in cartes.size():
+		var r := cartes[i]
+		if absf((r.get_center().y - c.y) * sens - ligne) < 1.0 and absf(r.get_center().x - c.x) < dx:
+			dx = absf(r.get_center().x - c.x)
+			res = i
+	return res
+
+
 func _defile(d: float) -> void:
 	var avant := defile
 	defile = clampf(defile + d, 0.0, defileMax)
@@ -686,10 +776,6 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_repare(App.epreuveRallye.reparation + 1)
 		return
-	var cols := 0
-	for r in cartes:
-		if r.position.y == cartes[0].position.y: cols += 1
-	cols = maxi(1, cols)
 	if e.is_action_pressed("ui_cancel"):
 		_recule()
 	elif e.is_action_pressed("ui_accept"):
@@ -697,9 +783,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		_continue()
 		return
 	elif e.is_action_pressed("ui_down"):
-		if choix + cols < voitures.size(): choix += cols
+		choix = _voisine(1)
 	elif e.is_action_pressed("ui_up"):
-		if choix - cols >= 0: choix -= cols
+		choix = _voisine(-1)
 	elif e.is_action_pressed("ui_right"):
 		choix = (choix + 1) % voitures.size()
 	elif e.is_action_pressed("ui_left"):

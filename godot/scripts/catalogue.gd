@@ -72,9 +72,22 @@ static func voiture(id: String) -> Dictionary:
 	return {}
 
 
+## Les catégories des voitures de rallye (leur `categorie` dans rallye-voitures.json), dans l'ordre où le garage
+## les montre : les historiques (groupes 2 et 4, 1960–1981), le groupe B (1982–1986), le groupe A et les World
+## Rally Cars (1987–2016), les hors-série (le raid, les prototypes, les inédites). Leurs noms : Textes,
+## « rallyCat_<id> » et « rallyCat_<id>_sous ».
+const CATEGORIES_RALLYE := ["historique", "groupeB", "groupeA", "horsSerie"]
+
+
 static func voituresDe(cat: String) -> Array:
 	charge()
-	if cat == "rally": return rallyes.values()
+	if cat == "rally":
+		# (rangées par catégorie, puis par année — leur `annee` —, puis dans l'ordre du fichier)
+		var v: Array = rallyes.values()
+		var rang := {}
+		for i in v.size(): rang[v[i].id] = CATEGORIES_RALLYE.find(String(v[i].get("categorie", "horsSerie"))) * 10000000 + int(v[i].get("annee", 0)) * 1000 + i
+		v.sort_custom(func(a, b): return rang[a.id] < rang[b.id])
+		return v
 	return donnees.voitures.filter(func(v): return v.cat == cat)
 
 

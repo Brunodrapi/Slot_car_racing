@@ -645,8 +645,8 @@ NODE_PATH=$(npm root -g) node godot/outils/essai-croise.js <recette> natif:godot
 Un contre-la-montre sur la terre (Bruno : « en contre-la-montre ; il faut que le terrain glisse pour
 faire du drift comme en rally ; sur une piste seulement pour le moment »), devenu SLOTLESS RALLY : l'accueil
 de Bruno propose RALLYE (un rallye complet contre l'IA, `scripts/rallye_complet.gd`), CONTRE-LA-MONTRE (une
-spéciale) et MULTIJOUEUR ; les deux premiers passent par le garage (onze voitures de rallye,
-`donnees/rallye-voitures.json`) puis le choix des rallyes et des spéciales (`scripts/ui/choix_speciale.gd`,
+spéciale) et MULTIJOUEUR ; les deux premiers passent par le garage (onze voitures de rallye en quatre
+catégories, `donnees/rallye-voitures.json`) puis le choix des rallyes et des spéciales (`scripts/ui/choix_speciale.gd`,
 plus bas) : les 17 vrais rallyes et les trois premières spéciales — la forêt du croquis de Bruno,
 Monte-Carlo, la neige (`Rallye.SPECIALES`). Pas de paddock (« Paddock » et « Quitter » ramènent au choix
 des spéciales), des records à part pour chaque spéciale, chaque voiture, le jour et la nuit
@@ -819,6 +819,29 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   vignette, empattement) et imprime « DESSINS OK » ; `tests/voitures_rallye_photo.tscn` photographie les
   onze voitures telles que le jeu les dessine, avec le cadre de collision et les essieux
   (`GRIP_RATIO=image` pour comparer). `tests/rallye_photo.tscn` prend `GRIP_VOITURE=<id>`.
+- **Les catégories des voitures** (Bruno : « tu peux me faire des catégories pour les voitures ? et me dire
+  s'il manque des modèles ? ») : chaque voiture de rallye a sa `categorie` et son `annee`
+  (`donnees/rallye-voitures.json`). Il y a quatre catégories (`Catalogue.CATEGORIES_RALLYE`) :
+  - les historiques (groupes 2 et 4, 1960–1981) : Mini Cooper S, Alpine A110, Lancia Stratos ;
+  - le groupe B (1982–1986) : Sport quattro, Delta S4, 205 Turbo 16 ;
+  - le groupe A et les World Rally Cars (1987–2016) : M3, Impreza ;
+  - les hors-série (raid, prototypes, inédites) : M1 Procar, 959 Dakar, F40 Rallye.
+
+  `Catalogue.voituresDe("rally")` les range par catégorie, puis par année. La Subaru reste la voiture par
+  défaut (la première du fichier). Le garage met un bandeau par catégorie, avec son nom en rouge et sa
+  période, et rappelle la catégorie au-dessus du nom de la voiture choisie. Le salon en ligne la montre en
+  haut de la carte « TA VOITURE ». Les noms sont dans `Textes`, `rallyCat_<id>` et `rallyCat_<id>_sous`, en
+  français et en anglais.
+
+  Les modèles qui manquent sont dans `docs/voitures-rallye-manquantes.md`, avec les priorités. Les écarts
+  les plus nets :
+  - deux voitures pour 1987–2016 ;
+  - rien après 2016, alors que les rallyes suivent le calendrier d'aujourd'hui ;
+  - pas de Lancia 037 ;
+  - pas de Delta Integrale ;
+  - aucune gagnante du Safari pour le Kenya.
+
+  Chaque ajout demande une vue de dessus, une vignette et ses données.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
   au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
   spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les
@@ -1097,8 +1120,9 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     SLOTLESS RALLY (`scripts/ui/garage_rallye.gd`) dessinés comme le choix des rallyes. Le garage : la voiture
     choisie en grand (son dessin, son nom, sa transmission — propulsion, traction, ou 4 roues motrices et la
     part à l'avant —, son empattement, quatre barres qui la placent parmi les voitures de rallye : vitesse,
-    accélération, freinage, adhérence), puis toutes les voitures en cartes ; toucher une carte la choisit, la
-    retoucher ou le bouton rouge mène aux rallyes. Le classement d'un rallye complet : après quelle spéciale
+    accélération, freinage, adhérence), puis toutes les voitures en cartes, rangées par catégorie (plus haut) ;
+    toucher une carte la choisit, la retoucher ou le bouton rouge mène aux rallyes. Au clavier, haut et bas
+    vont à la carte la plus proche de la rangée voisine, d'une catégorie à l'autre. Le classement d'un rallye complet : après quelle spéciale
     (et de nuit), le tableau — la place, la voiture, le pilote (toi en rouge), le temps de la spéciale, le
     total, l'écart —, à l'arrivée le vainqueur et sa voiture, puis SPÉCIALE SUIVANTE (et son nom) ou MENU
     PRINCIPAL. Au téléphone, une colonne qui défile, le bouton en bas. `tests/menus_rallye_photo.tscn`

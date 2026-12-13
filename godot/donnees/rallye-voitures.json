@@ -2,6 +2,8 @@
   {
     "id": "subaru-impreza-wrc-2001",
     "nom": "Subaru Impreza WRC 2001",
+    "categorie": "groupeA",
+    "annee": 2001,
     "frontDrive": 0.5,
     "vmax": 56.9444,
     "accel": 10.8,
@@ -25,6 +27,8 @@
   {
     "id": "lancia-stratos",
     "nom": "Lancia Stratos HF",
+    "categorie": "historique",
+    "annee": 1974,
     "frontDrive": 0,
     "vmax": 59.1667,
     "accel": 9.3,
@@ -48,6 +52,8 @@
   {
     "id": "mini-cooper-s",
     "nom": "Mini Cooper S",
+    "categorie": "historique",
+    "annee": 1964,
     "frontDrive": 1,
     "vmax": 43.3333,
     "accel": 5.6,
@@ -71,6 +77,8 @@
   {
     "id": "alpine-a110-1969",
     "nom": "Alpine A110 1969",
+    "categorie": "historique",
+    "annee": 1969,
     "frontDrive": 0,
     "vmax": 52.7778,
     "accel": 7.1,
@@ -94,6 +102,8 @@
   {
     "id": "audi-sport-quattro-1984",
     "nom": "Audi Sport quattro 1984",
+    "categorie": "groupeB",
+    "annee": 1984,
     "frontDrive": 0.5,
     "vmax": 60.2778,
     "accel": 12.1,
@@ -117,6 +127,8 @@
   {
     "id": "lancia-delta-s4-1986",
     "nom": "Lancia Delta S4 1986",
+    "categorie": "groupeB",
+    "annee": 1986,
     "frontDrive": 0.3,
     "vmax": 61.6667,
     "accel": 13.8,
@@ -140,6 +152,8 @@
   {
     "id": "peugeot-205-turbo-16-1986",
     "nom": "Peugeot 205 Turbo 16 1986",
+    "categorie": "groupeB",
+    "annee": 1986,
     "frontDrive": 0.35,
     "vmax": 59.7222,
     "accel": 13.1,
@@ -163,6 +177,8 @@
   {
     "id": "bmw-m3-1987",
     "nom": "BMW M3 1987",
+    "categorie": "groupeA",
+    "annee": 1987,
     "frontDrive": 0,
     "vmax": 58.8889,
     "accel": 8.4,
@@ -186,6 +202,8 @@
   {
     "id": "bmw-m1-procar-rallye",
     "nom": "BMW M1 Procar Rallye",
+    "categorie": "horsSerie",
+    "annee": 1979,
     "frontDrive": 0,
     "vmax": 65.2778,
     "accel": 10.5,
@@ -209,6 +227,8 @@
   {
     "id": "ferrari-f40-rallye",
     "nom": "Ferrari F40 Rallye",
+    "categorie": "horsSerie",
+    "annee": 1987,
     "frontDrive": 0,
     "vmax": 70.8333,
     "accel": 13.6,
@@ -232,6 +252,8 @@
   {
     "id": "porsche-959-dakar",
     "nom": "Porsche 959 Dakar",
+    "categorie": "horsSerie",
+    "annee": 1986,
     "frontDrive": 0.4,
     "vmax": 59.7222,
     "accel": 10.2,

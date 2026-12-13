@@ -517,6 +517,8 @@ func _carteVoiture(x: float, y: float, w: float) -> float:
 	var id := Catalogue.rallyeChoisi(App.reglages)
 	var mine = net.mine.get("car")
 	if bloque and mine is Dictionary: id = String(mine.get("modelId", id))
+	# (sa catégorie, en haut à droite ; ‹ › passent d'une voiture à l'autre dans l'ordre du garage)
+	if not bloque: Style.texte(self, Textes.t("rallyCat_" + String(Catalogue.voiture(id).get("categorie", "horsSerie"))), Vector2(x + 14, y + 22), 11 if tel else 13, Paddock.PC_ROUGE, HORIZONTAL_ALIGNMENT_RIGHT, w - 28)
 	_dessin(id, Rect2(x + 56, y + 30, w - 112, h - 66))
 	var nom := String(Catalogue.voiture(id).get("nom", id))
 	var fN := _ajuste(nom, 16 if tel else 19, w - 112)
