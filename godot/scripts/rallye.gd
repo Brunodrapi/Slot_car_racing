@@ -102,14 +102,17 @@ const FONDU_SOL := 24.0
 
 # LES PNEUS (Bruno : « ce serait cool de pouvoir choisir le type de pneu (impact l'adhérence et la rapidité
 # accélération) ») : chacun tient plus ou moins sur chaque surface (sur l'adhérence du sol, ADHERENCES ; le frein
-# aussi), et pèse sur l'accélération. Les pneus terre sont ceux de toujours (rien ne change) ; les pneus asphalte,
-# plus légers et sans crampons, tiennent mieux sur l'asphalte et accélèrent plus fort, mais glissent sur la terre
-# et la neige ; les pneus à clous mordent la glace et la neige, mais tiennent moins sur l'asphalte et freinent
-# l'accélération. Le choix du garage (App.reglages.pneusRallye), pour toutes les voitures.
+# aussi), et pèse sur l'accélération là où il roule (`accel`, surface par surface : Bruno, « 2 », l'accélération
+# liée à la surface). Les pneus terre sont ceux de toujours (rien ne change) ; les pneus asphalte, plus légers et
+# sans crampons, tiennent mieux sur l'asphalte et y accélèrent plus fort, mais glissent sur la terre et la neige ;
+# les pneus à clous mordent la glace et la neige, mais tiennent moins sur l'asphalte, et les clous freinent
+# l'accélération sur le dur (l'asphalte, la terre). Ailleurs, l'accélération ne change que par l'adhérence : un
+# pneu qui glisse patine (Voiture._pointe). Le choix du garage (App.reglages.pneusRallye), pour toutes les
+# voitures ; dans un rallye complet, il se refait à l'assistance avant chaque spéciale (GarageRallye._pneus).
 const PNEUS := {
-	"terre": { adh = { TERRE: 1.0, ASPHALTE: 1.0, NEIGE: 1.0, GLACE: 1.0 }, accel = 1.0 },
-	"asphalte": { adh = { TERRE: 0.88, ASPHALTE: 1.10, NEIGE: 0.75, GLACE: 0.70 }, accel = 1.06 },
-	"neige": { adh = { TERRE: 0.95, ASPHALTE: 0.90, NEIGE: 1.15, GLACE: 1.55 }, accel = 0.94 },
+	"terre": { adh = { TERRE: 1.0, ASPHALTE: 1.0, NEIGE: 1.0, GLACE: 1.0 }, accel = { TERRE: 1.0, ASPHALTE: 1.0, NEIGE: 1.0, GLACE: 1.0 } },
+	"asphalte": { adh = { TERRE: 0.88, ASPHALTE: 1.10, NEIGE: 0.75, GLACE: 0.70 }, accel = { TERRE: 1.0, ASPHALTE: 1.06, NEIGE: 1.0, GLACE: 1.0 } },
+	"neige": { adh = { TERRE: 0.95, ASPHALTE: 0.90, NEIGE: 1.15, GLACE: 1.55 }, accel = { TERRE: 0.94, ASPHALTE: 0.94, NEIGE: 1.0, GLACE: 1.0 } },
 }
 const PNEUS_ORDRE := ["terre", "asphalte", "neige"]
 # LE FREINAGE (Bruno : « il faut que je puisse choisir mon niveau de freinage aussi en rally ») : ce que freine la
@@ -124,6 +127,34 @@ const FREIN_DEFAUT := 2
 static func pneusChoisis(R: Dictionary) -> String:
 	var p := String(R.get("pneusRallye", "terre"))
 	return p if PNEUS.has(p) else "terre"
+
+
+## Ce que ces pneus font à l'accélération, là où ils la changent : [le facteur, les surfaces] ([1.0, []] : rien).
+static func accelPneus(p: String) -> Array:
+	var d: Dictionary = PNEUS.get(p, PNEUS.terre).accel
+	var f := 1.0
+	for code in SOLS:
+		if absf(float(d[code]) - 1.0) > absf(f - 1.0): f = float(d[code])
+	return [f, SOLS.filter(func(code): return f != 1.0 and is_equal_approx(float(d[code]), f))]
+
+
+## La part de chaque surface sur une spéciale (son aperçu `sols`, donnees/rallyes.json) : surface → part.
+static func partSols(S: Dictionary) -> Dictionary:
+	var sols := String(S.get("sols", ""))
+	if sols.is_empty(): return { TERRE: 1.0 }
+	var n := {}
+	for j in sols.length(): n[int(sols[j])] = int(n.get(int(sols[j]), 0)) + 1
+	var parts := {}
+	for code in n: parts[code] = float(n[code]) / sols.length()
+	return parts
+
+
+## L'adhérence moyenne de ces pneus sur une spéciale (ses parts de surfaces), sur celle des pneus terre.
+static func adherenceSur(p: String, parts: Dictionary) -> float:
+	var d: Dictionary = PNEUS.get(p, PNEUS.terre).adh
+	var t := 0.0
+	for code in parts: t += float(parts[code]) * float(d.get(code, 1.0))
+	return t
 
 
 ## Le rang du freinage choisi au garage (FREINS), et le facteur qu'il donne.

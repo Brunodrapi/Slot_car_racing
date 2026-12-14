@@ -1,7 +1,8 @@
 ## Les menus de SLOTLESS RALLY en photos : le titre (titre.png), l'accueil (accueil.png), le garage
 ## (garage.png), les rallyes (rallyes.png), les spéciales d'un rallye (speciales.png), et le classement d'un
 ## rallye complet après deux spéciales, l'assistance d'une voiture cabossée à 35 % (classement.png), puis à
-## l'arrivée (classement-fin.png).
+## l'arrivée (classement-fin.png). Entre les deux, les pneus de la spéciale suivante touchés au doigt : les pneus
+## asphalte (classement-pneus.png).
 ## GRIP_ECRANS="speciales-nuit,rallyes-nuit,…" : d'autres écrans (de nuit), ou moins, dans cet ordre.
 ## GRIP_PNEUS=neige, GRIP_FREIN=3 : les pneus et le freinage choisis au garage (Rallye.PNEUS, Rallye.FREINS).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/menus_rallye_photo.tscn -- <dossier>
@@ -59,6 +60,12 @@ func _ready() -> void:
 				App.aller("classementRallye")
 				await get_tree().create_timer(1.0).timeout
 				await _photo("classement")
+				# les pneus de la spéciale suivante, touchés au doigt : les pneus asphalte (classement-pneus.png)
+				var o: Array = App.ecran.pneusOpts
+				if o.size() == Rallye.PNEUS_ORDRE.size():
+					App.ecran._touche(o[1][0].get_center())
+					print("pneus touchés à l'assistance : %s" % Rallye.pneusChoisis(App.reglages))
+					await _photo("classement-pneus")
 				e.etape = r.speciales.size()
 				e.termine = true
 				App.aller("classementRallye")

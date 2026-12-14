@@ -907,24 +907,41 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     réglage du freinage des circuits (`ReglageFrein`), en solo comme en ligne.
   - *Les pneus* (« ce serait cool de pouvoir choisir le type de pneu (impact l'adhérence et la rapidité
     accélération) ») : au garage, le bouton PNEUS passe de TERRE à ASPHALTE à CLOUS (`Rallye.PNEUS`,
-    `App.reglages.pneusRallye`, touche P). Chacun multiplie l'adhérence de chaque surface et l'accélération
-    (`Piste.adherencePneus`, `Voiture.pneus`) :
+    `App.reglages.pneusRallye`, touche P). Chacun multiplie l'adhérence de chaque surface
+    (`Piste.adherencePneus`, `Voiture.pneus`) et, sur certaines surfaces seulement, l'accélération
+    (`Piste.facteurSol`, `Voiture.pneusAccel` ; Bruno, « 2 » : l'accélération liée à la surface) :
     - terre : partout pareils ;
-    - asphalte : +10 % sur l'asphalte, −12 % sur la terre, −25 % sur la neige, −30 % sur la glace,
-      +6 % d'accélération ;
-    - clous : +55 % sur la glace, +15 % sur la neige, −5 % sur la terre, −10 % sur l'asphalte, −6 %
-      d'accélération.
+    - asphalte : +10 % sur l'asphalte, −12 % sur la terre, −25 % sur la neige, −30 % sur la glace ;
+      +6 % d'accélération sur l'asphalte ;
+    - clous : +55 % sur la glace, +15 % sur la neige, −5 % sur la terre, −10 % sur l'asphalte ; −6 %
+      d'accélération sur l'asphalte et la terre (les clous sur le dur).
+
+    Ailleurs, l'accélération ne change que par l'adhérence : un pneu qui glisse patine (`Voiture._pointe`).
+    Le garage le dit (« ACCÉLÉRATION −6 % SUR TERRE / ASPHALTE ») et sa barre ACCÉLÉRATION suit le facteur
+    là où il joue (`Rallye.accelPneus`).
 
     Sous les boutons, une ligne dit ce que fait le dernier réglage touché (`tests/menus_rallye_photo.tscn`
     prend `GRIP_PNEUS` et `GRIP_FREIN`). Le pilote d'essai lit l'adhérence avec les pneus, comme un pilote
     qui sait ce qu'il a monté. Mesuré (`GRIP_PNEUS`,
     `GRIP_FREIN` dans `tests/pointe.gd`, la Subaru, vise 1,4) :
-    - en Corse 1 : 92,7 s en asphalte, 94,2 en terre, 96,0 en clous ;
-    - à Monte-Carlo 1 (le verglas du col) : 150,7 s en clous, 170,8 en terre, 196,8 en asphalte ;
+    - en Corse 1 : 90,9 s en asphalte, 94,2 en terre, 98,0 en clous ;
+    - à Monte-Carlo 1 (le verglas du col) : 149,5 s en clous, 170,0 en terre, 195,8 en asphalte (avant
+      l'accélération liée à la surface : 150,7, 170,8, 196,8 — les clous ne perdent plus rien sur la glace) ;
     - en Corse 1, le frein : 97,3 s à 60 %, 94,2 à 100 %, 93,6 à 140 %, mais 20 % du temps en virage à
       moins de 0,5 m du bord.
 
     Les IA d'un rallye complet ne changent pas.
+  - *Les pneus à l'assistance* (Bruno, « 1 » : choisir les pneus avant chaque spéciale, en voyant la part
+    de neige et de glace de la suivante) : dans un rallye complet, entre deux spéciales, le classement montre
+    un cadre PNEUS POUR L'ES n (sous le tableau à l'ordinateur, entre le tableau et l'assistance au
+    téléphone) : la part de chaque surface de la suivante (« ASPHALTE 45 % · GLACE 40 % · NEIGE 14 % »,
+    `Rallye.partSols`, d'après l'aperçu `sols` de l'index), sa bande des surfaces dans l'ordre de la route,
+    et les trois pneus côte à côte, chacun avec son adhérence moyenne sur cette spéciale, sur les pneus terre
+    (`Rallye.adherenceSur` : à Monte-Carlo ES 3, clous +20 %, asphalte −11 %). Toucher un pneu (ou P au
+    clavier) le choisit : c'est le réglage du garage, que prend la spéciale suivante, en ligne aussi (la
+    table ne garde que l'id de la spéciale : son aperçu vient de `Rallye.infoSpeciale`). La première
+    spéciale garde le choix du garage. `tests/menus_rallye_photo.tscn` touche les pneus asphalte
+    (classement-pneus.png).
   - Les 90 spéciales sont refaites (la corde, les sauts, les zones) : leurs anciens records ne se comparent
     plus tout à fait.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte

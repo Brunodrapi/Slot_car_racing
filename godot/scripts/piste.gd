@@ -357,6 +357,16 @@ func adherencePneus(s: float, pneus: Dictionary) -> float:
 	return t
 
 
+## Un facteur par surface (les pneus : Rallye.PNEUS[…].accel), mêlé comme le sol au point s (poids).
+func facteurSol(s: float, f: Dictionary) -> float:
+	if f.is_empty(): return 1.0
+	if adherence.is_empty(): return float(f.get(Rallye.TERRE, 1.0))
+	var i := idx(s)
+	var t := 0.0
+	for code in poids: t += poids[code][i] * float(f.get(code, 1.0))
+	return t
+
+
 ## La surface qui domine en s (Rallye.TERRE sans surfaces).
 func solAt(s: float) -> int:
 	if sol.is_empty(): return Rallye.TERRE

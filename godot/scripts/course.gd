@@ -203,11 +203,11 @@ func _buildGrid(opts: Dictionary) -> void:
 	player.cls = player.cls.copie()
 	freinBase = player.cls.brake
 	poseFrein(float(opts.get("frein", 1.0)))
-	# le rallye : les pneus du joueur (Rallye.PNEUS) — leur adhérence sur chaque surface, leur accélération
+	# le rallye : les pneus du joueur (Rallye.PNEUS) — leur adhérence et leur accélération sur chaque surface
 	var pn: Dictionary = Rallye.PNEUS.get(String(opts.get("pneus", "")), {})
 	if rallye and not pn.is_empty():
 		player.pneus = pn.adh
-		player.cls.accel *= float(pn.accel)
+		player.pneusAccel = pn.accel
 	if solo and T.ouverte:
 		# la spéciale : la voiture attend juste derrière la ligne de départ
 		player.place(T.depart - c.length * 0.6, 0, 0)

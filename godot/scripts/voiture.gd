@@ -183,6 +183,7 @@ var gripBoost := 1.0
 var terre := false            # le rallye (Rallye) : la route est de terre
 var freinRatio := 1.0
 var pneus := {}              # GRIP RALLYE : les pneus du joueur (Rallye.PNEUS, surface → facteur d'adhérence) ; vide : rien ne change
+var pneusAccel := {}         # … et leur accélération, surface par surface (Rallye.PNEUS[…].accel) ; vide : rien ne change
 
 var s := 0.0
 var lat := 0.0
@@ -1098,7 +1099,8 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var dmg := damageFactor()
 	var vmax := c.vmax * dmg
 	var up := maxf(0, u)
-	var accDem := gaz * c.accel * c.driveFactor(up) * dmg * maxf(0, 1 - pow(up / vmax, 2.5)) if gaz != 0.0 else 0.0
+	# (les pneus : plus ou moins d'accélération selon la surface où ils roulent)
+	var accDem := gaz * c.accel * c.driveFactor(up) * dmg * maxf(0, 1 - pow(up / vmax, 2.5)) * T.facteurSol(s, pneusAccel) if gaz != 0.0 else 0.0
 	var gF := gTot * 0.5 * (1 + Rallye.TRANSFERT * brakeFrac)
 	var gR := gTot * 0.5 * (1 - Rallye.TRANSFERT * brakeFrac)
 	var frein := (1.5 + c.brake * Rallye.GRIP * adhSol * brakeFrac) if gaz == 0.0 else 0.0

@@ -46,6 +46,7 @@ var _bornes := {}                # pour chaque mesure : [le plus petit, le plus 
 # le classement
 var boutons: Array = []          # [Rect2, Callable]
 var options: Array = []          # l'assistance : [Rect2, niveau]
+var pneusOpts: Array = []        # les pneus de la spéciale suivante : [Rect2, pneus]
 
 
 func _ready() -> void:
@@ -297,8 +298,8 @@ func _fiche(v: Dictionary, r: Rect2) -> void:
 	# les barres : où elle se place parmi les voitures de rallye (un quart de barre pour la dernière) ; le freinage
 	# et les pneus choisis (plus bas) y comptent : le frein, l'accélération
 	var R := App.reglages
-	var pneu: Dictionary = Rallye.PNEUS[Rallye.pneusChoisis(R)]
-	var facteurs := { brake = Rallye.frein(R), accel = float(pneu.accel) }
+	# (l'accélération des pneus : là où ils la changent, Rallye.accelPneus)
+	var facteurs := { brake = Rallye.frein(R), accel = float(Rallye.accelPneus(Rallye.pneusChoisis(R))[0]) }
 	var mesures := [["statSpeed", "vmax"], ["statAccel", "accel"], ["statBrake", "brake"], ["statGrip", "grip"]]
 	var fB := 13 if tel else 16
 	var hB := 8.0 if tel else 10.0
@@ -366,7 +367,11 @@ static func _aidePneus(p: String) -> String:
 	ordre.sort_custom(func(a, b): return float(d.adh[a]) > float(d.adh[b]))
 	for code in ordre:
 		morceaux.append("%s %s" % [Textes.t(noms[code]), _pourcent(float(d.adh[code]))])
-	morceaux.append("%s %s" % [Textes.t("rallyTyreAccel"), _pourcent(float(d.accel))])
+	# l'accélération, et les surfaces où elle change : « ACCÉLÉRATION +6 % SUR ASPHALTE »
+	var ac := Rallye.accelPneus(p)
+	if float(ac[0]) != 1.0:
+		var ou: Array = ac[1].map(func(code): return Textes.t(noms[code]))
+		morceaux.append("%s %s %s" % [Textes.t("rallyTyreAccel"), _pourcent(float(ac[0])), Textes.t("rallyTyreOn", " / ".join(ou))])
 	return " · ".join(morceaux)
 
 
@@ -479,6 +484,17 @@ func _classement() -> void:
 			_assistancePc(rs)
 			x0 = rs.end.x + 18
 			place = W - marge - x0
+	# entre deux spéciales : les pneus de la suivante (au-dessus de l'assistance au téléphone, sous le tableau à
+	# l'ordinateur)
+	pneusOpts.clear()
+	if _entre():
+		var hP := 118.0 if tel else 140.0
+		var rp := Rect2(x0, basTableau - hP, place, hP)
+		# (en ligne, la table ne garde que l'id de la spéciale : son aperçu vient de l'index, Rallye.infoSpeciale)
+		var S: Dictionary = sp[e.etape]
+		if not S.has("sols"): S = Rallye.infoSpeciale(String(S.get("id", "")))
+		_pneus(rp, S)
+		basTableau = rp.position.y - (12.0 if tel else 14.0)
 	# à l'arrivée : le vainqueur, sa voiture
 	if e.termine and not e.classe.is_empty() and not e.classe[0].abandon:
 		var g: Dictionary = e.classe[0]
@@ -580,6 +596,72 @@ func _tableau(r: Rect2) -> void:
 		Style.texte(self, Style.temps(float(p.total)), Vector2(cTotal - wTemps, cy + fT * 0.36), fT, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
 		if not tel and i > 0:
 			Style.texte(self, "+" + Style.temps(float(p.total) - tete), Vector2(cEcart - wTemps, cy + fT * 0.36), fT, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_RIGHT, wTemps)
+
+
+## LES PNEUS DE LA SPÉCIALE SUIVANTE (Bruno : choisir les pneus avant chaque spéciale « en voyant la part de
+## neige et de glace de la spéciale suivante ») : sa bande des surfaces dans l'ordre de la route, leur part, et
+## les trois pneus, chacun avec son adhérence moyenne sur elle (sur les pneus terre, à la longueur :
+## Rallye.adherenceSur). Le choix va au réglage du garage (App.reglages.pneusRallye), que prend la spéciale —
+## en ligne aussi (CourseEnLigne).
+func _pneus(r: Rect2, S: Dictionary) -> void:
+	var e = App.epreuveRallye
+	_carte(r)
+	var x := r.position.x + (12.0 if tel else 16.0)
+	var w := r.size.x - (24.0 if tel else 32.0)
+	var y := r.position.y + (22.0 if tel else 26.0)
+	var fT := 16 if tel else 19
+	Style.texte(self, Textes.t("rallyTyresFor", e.etape + 1), Vector2(x, y), fT, Paddock.PC_ENCRE)
+	# la part de chaque surface, de la plus longue à la plus courte
+	var parts := Rallye.partSols(S)
+	var codes := parts.keys()
+	codes.sort_custom(func(a, b): return float(parts[a]) > float(parts[b]))
+	var txt := " · ".join(codes.map(func(c): return "%s %d %%" % [Textes.t(ChoixSpeciale.SOL_NOM[c]), roundi(float(parts[c]) * 100)]))
+	var fS := 12 if tel else 15
+	if tel: y += 20
+	Style.texte(self, txt, Vector2(x, y), fS, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT if tel else HORIZONTAL_ALIGNMENT_RIGHT, w)
+	# la bande : les surfaces dans l'ordre où la route les rencontre
+	y += 8.0 if tel else 12.0
+	var hBande := 6.0 if tel else 8.0
+	var sols := String(S.get("sols", ""))
+	var n := maxi(1, sols.length())
+	for j in sols.length():
+		draw_rect(Rect2(x + w * j / n, y, w / n + 0.6, hBande), ChoixSpeciale.SOL_COULEUR.get(int(sols[j]), ChoixSpeciale.SOL_COULEUR[Rallye.TERRE]))
+	draw_rect(Rect2(x, y, w, hBande), Paddock.PC_BORD, false, 1.0)
+	y += hBande + (6.0 if tel else 10.0)
+	# les trois pneus, côte à côte
+	var choisis := Rallye.pneusChoisis(App.reglages)
+	var nP: int = Rallye.PNEUS_ORDRE.size()
+	var wo := (w - 8.0 * (nP - 1)) / nP
+	var ho := 46.0 if tel else 52.0
+	for i in nP:
+		var p: String = Rallye.PNEUS_ORDRE[i]
+		var ro := Rect2(x + i * (wo + 8), y, wo, ho)
+		var choisi := p == choisis
+		draw_rect(ro, Paddock.PC_CREME if choisi else Color(0, 0, 0, 0.035))
+		draw_rect(ro, Paddock.PC_ROUGE if choisi else Paddock.PC_BORD, false, 3 if choisi else 1.5)
+		var fN := 14 if tel else 18
+		Style.texte(self, Textes.t("rallyTyre_" + p), Vector2(ro.position.x, ro.position.y + (20 if tel else 23)), fN, Paddock.PC_ROUGE if choisi else Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, ro.size.x)
+		var grip := Textes.t("rallyTyreGrip", _pourcent(Rallye.adherenceSur(p, parts)))
+		Style.texte(self, grip, Vector2(ro.position.x, ro.position.y + (38 if tel else 44)), 12 if tel else 14, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_CENTER, ro.size.x)
+		pneusOpts.append([ro, p])
+	if not tel:
+		Style.texte(self, Textes.t("rallyTyreKey"), Vector2(x, y + ho + 18), 13, Paddock.PC_MUET, HORIZONTAL_ALIGNMENT_LEFT, w)
+
+
+## Choisir les pneus de la spéciale suivante (Rallye.PNEUS_ORDRE ; « » : les suivants).
+func _choisitPneus(p := "") -> void:
+	if not _entre(): return
+	var R := App.reglages
+	if p == "": p = Rallye.PNEUS_ORDRE[(Rallye.PNEUS_ORDRE.find(Rallye.pneusChoisis(R)) + 1) % Rallye.PNEUS_ORDRE.size()]
+	R.pneusRallye = p
+	App.sauve()
+	queue_redraw()
+
+
+## Entre deux spéciales d'un rallye pas fini (les pneus de la suivante se choisissent).
+func _entre() -> bool:
+	var e = App.epreuveRallye
+	return e != null and not e.termine and e.etape > 0 and e.etape < e.rallye.speciales.size()
 
 
 ## L'assistance a-t-elle lieu : entre deux spéciales d'un rallye pas fini, les dégâts en marche.
@@ -752,6 +834,10 @@ func _touche(p: Vector2) -> void:
 			if o[0].has_point(p):
 				_repare(o[1])
 				return
+		for o in pneusOpts:
+			if o[0].has_point(p):
+				_choisitPneus(o[1])
+				return
 		for b in boutons:
 			if b[0].has_point(p):
 				b[1].call()
@@ -845,6 +931,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 			boutons[-1][1].call()          # MENU PRINCIPAL, ou QUITTER LA TABLE en ligne
+		elif _entre() and e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_P:
+			get_viewport().set_input_as_handled()
+			_choisitPneus()
 		elif _service() and (e.is_action_pressed("ui_left") or e.is_action_pressed("ui_up")):
 			get_viewport().set_input_as_handled()
 			_repare(App.epreuveRallye.reparation - 1)
