@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1797256416|7895747';
+const CACHE_VERSION = '1797276611|17413126';
 /** @type {string} */
 const CACHE_PREFIX = 'GRIP-essai-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
