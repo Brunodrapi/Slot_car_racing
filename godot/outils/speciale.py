@@ -101,8 +101,11 @@ ECART_VOL = 1.5      # … ni là où les lignes s'écartent de plus que cela de
 SAUT_ELAN = 25       # la route file droit tant de mètres avant la lèvre (m)…
 SAUT_POSE = 8        # … et tant après l'atterrissage
 SAUT_VIRAGE = 1 / 40.0      # un vrai virage (courbure de la route, 1/m)…
-SAUT_APRES = (15, 70)       # … de tant à tant de mètres après l'atterrissage (de préférence)…
-SAUT_AVANT = (25, 75)       # … ou de tant à tant de mètres avant la lèvre
+SAUT_JUSTE = (5, 30)        # … de tant à tant de mètres après l'atterrissage (de préférence : juste avant)…
+SAUT_APRES = (30, 60)       # … sinon de tant à tant
+VOL_SAGE = 0.7              # l'atterrissage, là où l'on retombe en levant le pied pour le virage qui suit : tant
+                            # de fois le vol à fond (les vols mesurés au pilote automatique : 15 à 33 m, 0,75 fois
+                            # le calcul) ; à fond, on vole plus loin et l'on retombe dans le virage
 V_MAX = 76.0         # la vitesse estimée le long de la ligne (m/s) : au plus celle-là (275 km/h)…
 V_TRAVERS = 22.0     # … ce qu'un virage permet (m/s² en travers), en accélérant de 6 m/s², en freinant de 12
                      # (calé sur le pilote automatique : à 10 % près de ses vitesses aux tremplins)
@@ -733,27 +736,27 @@ def vol(alt, i, v):
 
 def sauts(N, k, alt, i0, i1, nombre, graine, voies, kLigne):
     """Où poser `nombre` tremplins : au bout d'une ligne droite (pas de virage SAUT_ELAN m avant la lèvre, ni
-    pendant le vol et SAUT_POSE m après), d'où l'on ne vole pas plus de VOL_MAX m à la vitesse qu'on peut y avoir
+    pendant le vol pied levé, VOL_SAGE, et SAUT_POSE m après), d'où l'on ne vole pas plus de VOL_MAX m à la vitesse qu'on peut y avoir
     (`vitesses`, le long de la ligne de courbure `kLigne` ; `vol` : sur une crête suivie d'une descente, à 270
     km/h, on volerait 130 m), et où les voies (`voies` : les lignes de la piste, x et y) filent droit pendant tout
     le vol (à moins de ECART_VOL m de leur direction au tremplin : en l'air la voiture file tout droit, et
     retomber à côté de sa ligne, c'est décrocher — même sur une route droite, une ligne qui passe d'un bord à
     l'autre). De préférence (Bruno : « les sauts sont à placer plus proche de virage pour qu'il y ait une
-    gestion du saut à faire ») juste avant un vrai virage (plus serré que SAUT_VIRAGE, dans les SAUT_APRES m qui
-    suivent l'atterrissage : trop vite en l'air, on retombe dedans ; il faut lever le pied avant la bosse), ou
-    à la sortie d'un (dans les SAUT_AVANT m avant la lèvre : on y remet les gaz, on décolle en accélérant) ;
-    puis sur une crête, à 350 m au moins l'un de l'autre."""
+    gestion du saut à faire », puis « saut plutôt juste avant un virage ») juste avant un vrai virage (plus
+    serré que SAUT_VIRAGE, dans les SAUT_JUSTE m qui suivent l'atterrissage : trop vite en l'air, on retombe
+    dedans ; il faut lever le pied avant la bosse), sinon un peu plus loin (SAUT_APRES), jamais à la sortie
+    d'un virage plutôt qu'avant ; puis sur une crête, à 350 m au moins l'un de l'autre."""
     if nombre <= 0: return []
     ak = np.abs(k)
     v = vitesses(kLigne)
     ecart = np.full(N, 99.0)
+    juste = np.zeros(N)
     apres = np.zeros(N)
-    avant = np.zeros(N)
-    for i in range(max(SAUT_AVANT[1], i0), min(i1, N - VOL_MAX - SAUT_APRES[1] - 12)):
+    for i in range(max(SAUT_ELAN, i0), min(i1, N - VOL_MAX - SAUT_APRES[1] - 12)):
         if ak[i - SAUT_ELAN:i + 30].max() >= 1 / 90.0: continue
         L = vol(alt, i, v[i])
         if L > VOL_MAX: continue
-        L = int(L) + 10
+        L = int(VOL_SAGE * L) + 5
         if ak[i:i + L + SAUT_POSE].max() >= 1 / 90.0: continue
         e = 0.0
         for px, py in voies:
@@ -761,11 +764,11 @@ def sauts(N, k, alt, i0, i1, nombre, graine, voies, kLigne):
             n = math.hypot(tx, ty)
             e = max(e, float(np.abs((px[i + 1:i + 1 + L] - px[i]) * ty - (py[i + 1:i + 1 + L] - py[i]) * tx).max()) / n)
         ecart[i] = e
+        juste[i] = float(ak[i + L + SAUT_JUSTE[0]:i + L + SAUT_JUSTE[1]].max() >= SAUT_VIRAGE)
         apres[i] = float(ak[i + L + SAUT_APRES[0]:i + L + SAUT_APRES[1]].max() >= SAUT_VIRAGE)
-        avant[i] = float(ak[i - SAUT_AVANT[1]:i - SAUT_AVANT[0]].max() >= SAUT_VIRAGE)
     crete = -np.gradient(np.gradient(gauss(alt, 25.0)))
     h = np.random.default_rng(graine)
-    note = np.where(ecart < ECART_VOL, 1.0, -1e9) + 2.0 * apres + 1.0 * avant + crete * 4000 + h.uniform(0, 0.4, N)
+    note = np.where(ecart < ECART_VOL, 1.0, -1e9) + 6.0 * juste + 3.0 * apres + crete * 4000 + h.uniform(0, 0.4, N)
     note[:i0 + 200] = -1e9; note[i1 - 150:] = -1e9
     pris = []
     for i in np.argsort(-note):

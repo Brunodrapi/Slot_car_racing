@@ -883,17 +883,23 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
       RAVIN · +10 s ou À L'EAU · +10 s, avec un bruit sourd ou un « fouf » et une secousse.
     - Les rallyes : champs en Pologne (et lacs), Europe centrale, Lettonie, Croatie, Portugal, Chili,
       Sumatra (le thé) ; lacs en Finlande et en Norvège ; ravins en Grèce, Corse, Monte-Carlo, Sardaigne,
-      Mexique, au Japon, au Kenya, au Portugal et au Chili. Sur les 87 vraies spéciales, de 10 à 49 % de la route
-      pour chaque sorte : 49 % de champs et 18 % de lacs en Pologne, 29 % de lacs en Finlande, 20 % de
+      Mexique, au Japon, au Kenya, au Portugal et au Chili. Sur les 87 vraies spéciales, de 10 à 53 % de la route
+      pour chaque sorte : 53 % de champs et 18 % de lacs en Pologne, 26 % de lacs en Finlande, 20 % de
       ravins en Grèce. La Suède reste sous la neige et les sapins. Dans les six spéciales mesurées (plus
       haut), les deux pilotes ne tombent jamais ; `tests/pointe.gd` compte les zones et les chutes.
-  - *Les sauts près des virages* (« les sauts sont à placer plus proche de virage pour qu'il est une gestion
-    du saut à faire ») : un tremplin a toujours sa ligne droite (25 m d'élan, le vol, 8 m pour se poser).
-    Mais `sauts` préfère maintenant un vrai virage (courbure de la route au-delà de 1/40) de 15 à 70 m après
-    l'atterrissage (deux points), ou de 25 à 75 m avant la lèvre (un point). Le vol reste droit.
-    Sur les 38 sauts des spéciales : le vrai virage le plus proche est à 44 m de la lèvre en médiane
-    (82 m avant), et 26 sauts en ont un à moins de 50 m (aucun avant). Le pilote automatique les passe sans
-    décrocher (Finlande 1, prudent et attaquant).
+  - *Les sauts juste avant un virage* (« les sauts sont à placer plus proche de virage pour qu'il est une
+    gestion du saut à faire », puis « saut plutôt juste avant un virage ») : un tremplin a toujours sa ligne
+    droite (25 m d'élan, le vol, 8 m pour se poser). `sauts` veut maintenant un vrai virage (courbure de la
+    route au-delà de 1/40) de 5 à 30 m après l'atterrissage (six points), sinon de 30 à 60 m (trois points),
+    et plus jamais à la sortie d'un virage plutôt qu'avant. L'atterrissage compté est celui du vol pied levé
+    (`VOL_SAGE`, 0,7 fois le vol à fond : le pilote automatique vole de 15 à 33 m quand le calcul à fond en
+    donne 30 à 60) ; qui saute à fond vole plus loin et retombe dans le virage : c'est la gestion du saut.
+    Sur les 39 sauts des spéciales, l'entrée du virage qui suit est à 48 m de la lèvre en médiane (66 m
+    avant), 35 en ont une à moins de 60 m (14 avant), aucun à plus de 80 m (12 avant) ; un seul saut est
+    encore à la sortie d'un virage (6 avant). Le pilote automatique, prudent et attaquant, passe les 34
+    spéciales à sauts sans décrocher en vol ni toucher (le seul décrochage, Chili 1, est l'épingle de
+    1 857 m, déjà là avant, sans saut) ; il lève le pied avant la bosse, et certains vols ne font plus que
+    8 à 10 m.
   - *Le freinage* (« il faut que je puisse choisir mon niveau de freinage aussi en rally ») : au garage, le
     bouton FREINAGE passe de TRÈS DOUX à TRÈS FORT, soit 60, 80, 100, 120 ou 140 % du frein, pied levé
     (`Rallye.FREINS`, `App.reglages.freinRallye`, touche F). Plus fort, on s'arrête plus court, mais la
