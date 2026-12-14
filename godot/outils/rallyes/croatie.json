@@ -42,5 +42,8 @@
  "pays_en": "Croatia",
  "demi": 3.4,
  "lieu": "Au nord de Zagreb : l'asphalte étroit, les bois, les villages",
- "lieu_en": "North of Zagreb: narrow tarmac, woods, villages"
+ "lieu_en": "North of Zagreb: narrow tarmac, woods, villages",
+ "zones": {
+  "champ": 0.25
+ }
 }

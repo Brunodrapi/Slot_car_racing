@@ -99,6 +99,40 @@ enum { TERRE, ASPHALTE, NEIGE, GLACE }
 const SOLS := [TERRE, ASPHALTE, NEIGE, GLACE]
 const ADHERENCES := { TERRE: 1.0, ASPHALTE: 1.43, NEIGE: 0.62, GLACE: 0.42 }
 const FONDU_SOL := 24.0
+
+# LES PNEUS (Bruno : « ce serait cool de pouvoir choisir le type de pneu (impact l'adhérence et la rapidité
+# accélération) ») : chacun tient plus ou moins sur chaque surface (sur l'adhérence du sol, ADHERENCES ; le frein
+# aussi), et pèse sur l'accélération. Les pneus terre sont ceux de toujours (rien ne change) ; les pneus asphalte,
+# plus légers et sans crampons, tiennent mieux sur l'asphalte et accélèrent plus fort, mais glissent sur la terre
+# et la neige ; les pneus à clous mordent la glace et la neige, mais tiennent moins sur l'asphalte et freinent
+# l'accélération. Le choix du garage (App.reglages.pneusRallye), pour toutes les voitures.
+const PNEUS := {
+	"terre": { adh = { TERRE: 1.0, ASPHALTE: 1.0, NEIGE: 1.0, GLACE: 1.0 }, accel = 1.0 },
+	"asphalte": { adh = { TERRE: 0.88, ASPHALTE: 1.10, NEIGE: 0.75, GLACE: 0.70 }, accel = 1.06 },
+	"neige": { adh = { TERRE: 0.95, ASPHALTE: 0.90, NEIGE: 1.15, GLACE: 1.55 }, accel = 0.94 },
+}
+const PNEUS_ORDRE := ["terre", "asphalte", "neige"]
+# LE FREINAGE (Bruno : « il faut que je puisse choisir mon niveau de freinage aussi en rally ») : ce que freine la
+# voiture pied levé, en part de son frein (Course.poseFrein, comme le réglage de frein des circuits). Plus fort,
+# on s'arrête plus court, mais le guide tient moins la pointe et l'arrière s'allège : la voiture élargit et part en
+# travers. Le choix du garage (App.reglages.freinRallye : le rang dans FREINS), pour toutes les voitures.
+const FREINS := [0.6, 0.8, 1.0, 1.2, 1.4]
+const FREIN_DEFAUT := 2
+
+
+## Les pneus choisis au garage (« terre » par défaut).
+static func pneusChoisis(R: Dictionary) -> String:
+	var p := String(R.get("pneusRallye", "terre"))
+	return p if PNEUS.has(p) else "terre"
+
+
+## Le rang du freinage choisi au garage (FREINS), et le facteur qu'il donne.
+static func freinChoisi(R: Dictionary) -> int:
+	return clampi(int(R.get("freinRallye", FREIN_DEFAUT)), 0, FREINS.size() - 1)
+
+
+static func frein(R: Dictionary) -> float:
+	return float(FREINS[freinChoisi(R)])
 # L'ARRIVÉE LANCÉE ET LE STOP : on passe l'arrivée à fond, puis on s'arrête au STOP, tant de mètres plus loin
 # (les panneaux : TerreVue.Panneaux)
 const STOP_APRES := 150.0

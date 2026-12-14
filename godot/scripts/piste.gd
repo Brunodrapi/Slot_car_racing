@@ -92,6 +92,16 @@ var adherence := PackedFloat64Array()
 var alt := PackedFloat64Array()
 var pente := PackedFloat64Array()
 var tremplins := PackedFloat64Array()
+# LES PAYSAGES PAR ZONES (outils/speciale.py, zones ; Bruno : « il ne faut pas que toutes les spéciales soient en
+# forêts. Certaines (Pologne) doivent avoir des zones avec des champs (de fleurs notamment). D'autre des ravins
+# (Grèce) etc ») : [début, fin (m), côté (1 : la gauche, +lat ; -1 : la droite), sorte (« champ », « ravin »,
+# « lac »), d0, d1, graine] — d0 : où elle commence, du centre de la route (zoneBord : plus loin aux deux bouts
+# d'un ravin ou d'un lac, qui s'ouvrent sur ZONE_BOUT mètres) ; d1 : où elle finit. ForetVue les dessine ; un
+# ravin, un lac, on y tombe (chute)
+var zones: Array = []
+const ZONE_BOUT := 30.0
+const ZONE_EVASE := 40.0
+const CHUTE := 1.0        # on tombe quand le centre de la voiture passe la lèvre (la rive) de tant de mètres
 
 
 static func charge(chemin: String) -> Piste:
@@ -148,6 +158,7 @@ static func charge(chemin: String) -> Piste:
 		if (meta.index as Dictionary).has("alt"):
 			p.alt = lit.call("alt"); p.pente = lit.call("pente")
 		p.tremplins = PackedFloat64Array(meta.get("tremplins", []))
+		p.zones = meta.get("zones", [])
 	return p
 
 
@@ -241,7 +252,28 @@ func _chargeCompact(meta: Dictionary, chemin: String) -> Piste:
 		var b := mini(n - 1, i + 1)
 		pente[i] = (alt[b] - alt[a]) / (b - a)
 	tremplins = PackedFloat64Array(meta.get("tremplins", []))
+	zones = meta.get("zones", [])
 	return self
+
+
+## Où commence une zone, du centre de la route, en s (outils/speciale.py, zone_bord) : d0, plus loin aux deux
+## bouts d'un ravin ou d'un lac ; INF hors de la zone.
+static func zoneBord(z: Array, s_: float) -> float:
+	var u := minf(s_ - float(z[0]), float(z[1]) - s_)
+	if u < 0: return INF
+	if z[3] == "champ": return float(z[4])
+	var f := minf(1.0, u / ZONE_BOUT)
+	return float(z[4]) + (1 - f) * (1 - f) * ZONE_EVASE
+
+
+## La voiture (en s, à lat du centre de la route) est-elle tombée dans un ravin, ou à l'eau ? Rend la sorte de la
+## zone (« ravin », « lac »), ou "".
+func chute(s_: float, lat_: float) -> String:
+	for z in zones:
+		if z[3] == "champ" or s_ < float(z[0]) or s_ > float(z[1]): continue
+		if signf(lat_) != float(z[2]): continue
+		if absf(lat_) > zoneBord(z, s_) + CHUTE: return z[3]
+	return ""
 
 
 ## Une moyenne glissante sur ±w (outils/speciale.py, lisse_ouvert) : la fenêtre se resserre aux bouts.
@@ -312,6 +344,17 @@ func prepareSols() -> void:
 func adherenceAt(s: float) -> float:
 	if adherence.is_empty(): return 1.0
 	return adherence[idx(s)]
+
+
+## L'adhérence de la route en s avec ces pneus (Rallye.PNEUS : surface → facteur) : chaque surface pèse ce qu'elle
+## pèse dans le fondu (poids) ; sans surfaces, la terre.
+func adherencePneus(s: float, pneus: Dictionary) -> float:
+	if pneus.is_empty(): return adherenceAt(s)
+	if adherence.is_empty(): return float(pneus.get(Rallye.TERRE, 1.0))
+	var i := idx(s)
+	var t := 0.0
+	for code in poids: t += poids[code][i] * float(Rallye.ADHERENCES[code]) * float(pneus.get(code, 1.0))
+	return t
 
 
 ## La surface qui domine en s (Rallye.TERRE sans surfaces).

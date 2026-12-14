@@ -102,6 +102,35 @@ const DECORS := {
 		pierre = ["#8a8780", "#b1ada3", "#d2cec4"] },
 }
 const NEIGE_SOL := Color("#eef2f5")
+# LES ZONES (Piste.zones ; Bruno : « il ne faut pas que toutes les spéciales soient en forêts. Certaines (Pologne)
+# doivent avoir des zones avec des champs (de fleurs notamment). D'autre des ravins (Grèce) etc ») :
+#   - un champ, en parcelles (PARCELLE mètres, un chemin d'herbe entre elles), chacune sa culture (celles du
+#     décor, CHAMPS), en rangs parallèles à la route ; la forêt reste au fond ;
+#   - un ravin : la lèvre de pierre, la pente dans l'ombre, puis la vallée tout en bas (les cimes, petites,
+#     dans la brume) ;
+#   - un lac : la rive, l'eau (plus claire au bord), la rive d'en face sous la forêt.
+const CHAMP_TUILE := 8.0         # mètres couverts par la texture d'une culture
+const CULTURE_PX := 128
+const PARCELLE := [55.0, 150.0]  # la longueur d'une parcelle (m)…
+const CHEMIN := 1.6              # … et le chemin d'herbe entre deux
+const CHAMPS := {
+	"plaine": ["colza", "ble", "coquelicots", "bleuets", "tournesol", "labour", "prairie"],
+	"centrale": ["colza", "ble", "prairie", "labour", "coquelicots"],
+	"pinede": ["ble", "prairie", "labour", "bleuets"],
+	"finlande": ["lupins", "ble", "prairie"],
+	"croatie": ["vigne", "prairie", "lavande", "ble"],
+	"eucalyptus": ["vigne", "prairie", "ble"],
+	"chili": ["vigne", "ble", "labour"],
+	"jungle": ["the"],
+}
+const LEVRE := 1.4               # la lèvre de pierre d'un ravin (m)…
+const PENTE := 8.0               # … la pente dans l'ombre…
+const VALLEE_TUILE := 15.0       # … et la vallée : les cimes, plus petites qu'à côté de la route (CANOPEE_TUILE)
+const VALLEE := Color(0.66, 0.74, 0.84)  # … teintées de brume
+const RIVE := 2.4                # la rive d'un lac (m)
+const EAU_TUILE := 14.0
+const EAU := Color("#3b6a86")
+const SABLE := Color("#cbb98a")
 
 
 ## Le décor d'une spéciale (DECORS), « foret » s'il n'est pas connu.
@@ -135,6 +164,7 @@ func _init(piste: Piste) -> void:
 		_touffes(img, d.touffes, d.sol[0])
 	_ajoute(sol.commit(), ImageTexture.create_from_image(img))
 	if piste.foret.is_empty(): return
+	if not piste.zones.is_empty(): _zones(piste, d)
 	var sousBois: Color = d.sousBois
 	# la forêt, côté par côté : le sous-bois (fondu depuis la lisière), puis la canopée
 	var bois := SurfaceTool.new()
@@ -269,3 +299,189 @@ static func _disque(img: Image, c: Vector2, r: float, col: Color) -> void:
 		else:
 			img.fill_rect(Rect2i(x0, y, T - x0, 1), col)
 			img.fill_rect(Rect2i(0, y, l - (T - x0), 1), col)
+
+
+## Les zones de la spéciale (Piste.zones) : les champs, les ravins, les lacs — chaque couche dans sa maille,
+## dessinées dans l'ordre (la vallée, puis la pente, la lèvre ; l'eau, puis le haut-fond et les rives ; les champs).
+func _zones(piste: Piste, d: Dictionary) -> void:
+	var couches := {}             # nom → [SurfaceTool, sommets, texture]
+	var ordre := ["vallee", "pente", "levre", "eau", "hautFond", "rive"]
+	var pierre := Color((d.get("pierre", ["#6e6a62", "#8e8a80", "#b8b2a6"]) as Array)[1])
+	var cultures: Array = CHAMPS.get(piste.decor, ["prairie", "ble"])
+	for z in piste.zones:
+		var a := int(z[0])
+		var b := mini(int(z[1]), piste.n - 1)
+		var cote := float(z[2])
+		var d1 := float(z[5])
+		var bord := func(i: int) -> float: return Piste.zoneBord(z, float(i))
+		match String(z[3]):
+			"ravin":
+				var levre := Color(pierre.lightened(0.08))
+				var ombre := Color("#1c201a")
+				_bande(couches, "levre", piste, a, b, cote, bord, func(i): return bord.call(i) + LEVRE, levre, levre.darkened(0.25), 0.0)
+				_bande(couches, "pente", piste, a, b, cote, func(i): return bord.call(i) + LEVRE, func(i): return minf(d1, bord.call(i) + LEVRE + PENTE),
+					pierre.darkened(0.45), ombre, 0.0)
+				_bande(couches, "vallee", piste, a, b, cote, func(i): return bord.call(i) + LEVRE + PENTE - 0.5, func(i): return maxf(d1, bord.call(i) + LEVRE + PENTE),
+					VALLEE.darkened(0.4), VALLEE, -VALLEE_TUILE)
+			"lac":
+				var eau := func(i): return minf(d1, bord.call(i) + RIVE)
+				_bande(couches, "rive", piste, a, b, cote, bord, eau, SABLE.darkened(0.08), SABLE, 0.0)
+				_bande(couches, "eau", piste, a, b, cote, eau, func(i): return maxf(d1, eau.call(i)), Color.WHITE, Color.WHITE, -EAU_TUILE)
+				_bande(couches, "hautFond", piste, a, b, cote, eau, func(i): return minf(maxf(d1, eau.call(i)), eau.call(i) + 6.0),
+					Color("#8fbfb0", 0.55), Color("#8fbfb0", 0.0), 0.0)
+				_bande(couches, "rive", piste, a, b, cote, func(i): return maxf(d1, eau.call(i)), func(i): return maxf(d1, eau.call(i)) + 3.0, SABLE, SABLE.darkened(0.2), 0.0)
+			_:
+				# les parcelles : chacune sa culture, tirée de la graine de la zone
+				var h := RandomNumberGenerator.new()
+				h.seed = int(z[6])
+				var i0 := a
+				var avant := ""
+				while i0 < b - 10:
+					var i1 := mini(b, i0 + int(PARCELLE[0] + h.randf() * (PARCELLE[1] - PARCELLE[0])))
+					if b - i1 < PARCELLE[0] * 0.5: i1 = b
+					var c: String = cultures[h.randi() % cultures.size()]
+					if c == avant and cultures.size() > 1: c = cultures[(cultures.find(c) + 1) % cultures.size()]
+					avant = c
+					var fond := func(i: int) -> float: return minf(d1, piste.foret["G_" + ("L" if cote > 0 else "R")][i] - 0.5)
+					_bande(couches, "champ:" + c, piste, i0, i1, cote, bord, fond, Color.WHITE, Color.WHITE, CHAMP_TUILE)
+					i0 = i1 + int(CHEMIN + 0.5)
+	for nom in couches.keys():
+		if not nom in ordre: ordre.append(nom)
+	for nom in ordre:
+		if not couches.has(nom): continue
+		var tex: Texture2D = null
+		if nom == "vallee": tex = ImageTexture.create_from_image(_canopee(d))
+		elif nom == "eau": tex = ImageTexture.create_from_image(_eau())
+		elif nom.begins_with("champ:"): tex = ImageTexture.create_from_image(_culture(nom.substr(6)))
+		_ajoute((couches[nom][0] as SurfaceTool).commit(), tex)
+
+
+## Une bande le long de la route, de ce côté (1 : la gauche), de i0 à i1 : de a(i) à b(i) mètres du centre, de la
+## couleur ca (près) à cb (loin) ; texturée en tuiles de `tuile` mètres (u le long de la route, v en travers : des
+## rangs parallèles à la route), calée sur le monde (-tuile : rien d'étiré à l'extérieur d'une épingle), ou pas (0).
+func _bande(couches: Dictionary, nom: String, piste: Piste, i0: int, i1: int, cote: float, a: Callable, b: Callable, ca: Color, cb: Color, tuile: float) -> void:
+	if not couches.has(nom):
+		var st0 := SurfaceTool.new()
+		st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+		couches[nom] = [st0, 0]
+	var st: SurfaceTool = couches[nom][0]
+	var nb: int = couches[nom][1]
+	var pas := 2
+	var i := i0
+	var prec := -1
+	while true:
+		var da: float = a.call(i)
+		var db: float = b.call(i)
+		var P := Vector2(piste.xs[i], piste.ys[i])
+		var N := Vector2(piste.nx[i], piste.ny[i]) * cote
+		for k in 2:
+			var dd := da if k == 0 else db
+			var q := P + N * dd
+			st.set_color(ca if k == 0 else cb)
+			st.set_uv(Vector2(i, dd) / tuile if tuile > 0 else (q / -tuile if tuile < 0 else Vector2.ZERO))
+			st.add_vertex(Vector3(q.x, q.y, 0))
+		if prec >= 0 and db > da + 0.05:
+			for k in [0, 1, 2, 1, 3, 2]: st.add_index(nb - 2 + k)
+		prec = i
+		nb += 2
+		if i >= i1: break
+		i = mini(i1, i + pas)
+	couches[nom][1] = nb
+
+
+## L'eau d'un lac vue d'en haut : le bleu, des rides claires parallèles à la rive, quelques reflets.
+static func _eau() -> Image:
+	var T := CULTURE_PX
+	var img := Image.create(T, T, false, Image.FORMAT_RGBA8)
+	img.fill(EAU)
+	var h := RandomNumberGenerator.new()
+	h.seed = 53
+	for k in 140:
+		var x := h.randi() % T
+		var y := h.randi() % T
+		var l := 6 + h.randi() % 18
+		var c := EAU.lightened(0.1 + 0.12 * h.randf())
+		for j in l: img.set_pixel((x + j) % T, y, c)
+	for k in 30: img.set_pixel(h.randi() % T, h.randi() % T, Color("#d6ebf2"))
+	img.generate_mipmaps()
+	return img
+
+
+## Une culture vue d'en haut, en rangs le long de la route (x : le long ; y : en travers), sur une texture qui se
+## raccorde à elle-même : le colza, le blé, les coquelicots, les bleuets, la lavande, les tournesols, la terre
+## labourée, la prairie fleurie, la vigne, le thé, les lupins.
+static func _culture(nom: String) -> Image:
+	var T := CULTURE_PX
+	var px := T / CHAMP_TUILE            # pixels par mètre
+	var img := Image.create(T, T, false, Image.FORMAT_RGBA8)
+	var h := RandomNumberGenerator.new()
+	h.seed = hash(nom)
+	var fond := func(c0: String, c1: String, part: float) -> void:
+		var a := Color(c0)
+		var b := Color(c1)
+		for y in T:
+			for x in T: img.set_pixel(x, y, a.lerp(b, h.randf() * part))
+	var rangs := func(pasM: float, epaisM: float, col: String) -> void:
+		var e := maxi(1, int(epaisM * px))
+		var p := pasM * px
+		var y := 0.0
+		while y < T:
+			for dy in e: img.fill_rect(Rect2i(0, (int(y) + dy) % T, T, 1), Color(col))
+			y += p
+	var points := func(nb: int, cols: Array, r0: float, r1: float) -> void:
+		for k in nb: _disque(img, Vector2(h.randf() * T, h.randf() * T), r0 + (r1 - r0) * h.randf(), Color(cols[h.randi() % cols.size()]))
+	# des touffes alignées sur des rangs (la lavande, la vigne, le thé, les tournesols)
+	var touffes := func(pasM: float, r: float, ecartM: float, base: String, clair: String) -> void:
+		var y := pasM * px * 0.5
+		while y < T:
+			var x := h.randf() * ecartM * px
+			while x < T + ecartM * px:
+				var c := Vector2(x, y + (h.randf() - 0.5) * 1.2)
+				_disque(img, c + Vector2(0.3, 0.6) * r, r, Color(base).darkened(0.35))
+				_disque(img, c, r, Color(base))
+				_disque(img, c - Vector2(0.3, 0.35) * r, r * 0.5, Color(clair))
+				x += ecartM * px * (0.8 + 0.4 * h.randf())
+			y += pasM * px
+	match nom:
+		"colza":
+			fond.call("#d9b521", "#f2d84a", 1.0)
+			rangs.call(0.9, 0.12, "#c4a21c")
+			points.call(60, ["#9aa83a", "#f7e468"], 0.8, 1.6)
+		"ble":
+			fond.call("#cfa752", "#e3c278", 1.0)
+			rangs.call(0.45, 0.1, "#b48d42")
+			points.call(40, ["#e8d08a"], 0.6, 1.2)
+		"coquelicots":
+			fond.call("#8f9e46", "#b3b25a", 1.0)
+			points.call(380, ["#d8261c", "#e43a26", "#c81e18"], 0.8, 1.7)
+			points.call(60, ["#2a2018"], 0.4, 0.6)
+		"bleuets":
+			fond.call("#c3aa5c", "#d8c27a", 1.0)
+			rangs.call(0.45, 0.08, "#ad9448")
+			points.call(260, ["#3d6ad8", "#5a84e8", "#2f55b8"], 0.7, 1.4)
+		"lavande":
+			fond.call("#857055", "#9a8466", 1.0)
+			touffes.call(1.2, 0.42 * px, 0.55, "#7f5fba", "#a98ad8")
+		"tournesol":
+			fond.call("#4f6e2a", "#6a8a38", 1.0)
+			touffes.call(0.9, 0.3 * px, 0.6, "#f0c018", "#f8dc5a")
+		"labour":
+			fond.call("#6a4c32", "#7c5a3c", 1.0)
+			rangs.call(0.35, 0.12, "#4f3624")
+			rangs.call(0.35, 0.05, "#8a6646")
+		"prairie":
+			fond.call("#5f8f40", "#7aa852", 1.0)
+			points.call(420, ["#f4f2ea", "#f2d23a", "#e87aa8", "#9a6ad0", "#d8402c", "#f4f2ea"], 0.6, 1.3)
+		"vigne":
+			fond.call("#9a7a52", "#ae8e62", 1.0)
+			touffes.call(1.6, 0.4 * px, 0.45, "#4f7a2c", "#76a444")
+		"the":
+			fond.call("#2b4420", "#33502a", 1.0)
+			touffes.call(1.0, 0.45 * px, 0.4, "#4f9a3a", "#76c058")
+		"lupins":
+			fond.call("#4f7a3a", "#689448", 1.0)
+			points.call(320, ["#8a5ac8", "#a46ad8", "#d87ab8", "#f0eef4", "#6a48b0"], 0.7, 1.5)
+		_:
+			fond.call("#5f8f40", "#7aa852", 1.0)
+	img.generate_mipmaps()
+	return img

@@ -50,5 +50,8 @@
  "sauts_km": 0.15,
  "foret": false,
  "lieu": "Le Guanajuato : la terre ocre, les cactus, la montagne sèche",
- "lieu_en": "Guanajuato: ochre gravel, cacti, dry mountains"
+ "lieu_en": "Guanajuato: ochre gravel, cacti, dry mountains",
+ "zones": {
+  "ravin": 0.2
+ }
 }

@@ -842,6 +842,85 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   - aucune gagnante du Safari pour le Kenya.
 
   Chaque ajout demande une vue de dessus, une vignette et ses données.
+- **La corde, les paysages, les sauts, le freinage, les pneus** (Bruno, en cinq points) :
+  - *La corde* (« les virages doivent être pris plus à la corde pour être moins éjectés vers l'extérieur ») :
+    la trajectoire idéale (`outils/speciale.py`, courbure minimale) n'est plus tenue à 1,7 m des deux bords.
+    Dans un virage, elle va jusqu'à 0,9 m du bord intérieur (`MARGE_CORDE`) et reste à 3,4 m de l'extérieur
+    (`MARGE_EXT`), là où la caisse part en travers. C'est plein pour une courbure de la route, lissée sur 12 m,
+    plus serrée que 1/60, et à proportion en deçà. Les lignes jaune et bleue ne changent pas.
+    `tests/pointe.gd` mesure le bord extérieur en virage : la marge de la caisse au bord, au plus près, et le
+    temps passé à moins de 0,5 m. Mesuré avec la Subaru, le pilote prudent (1,2) puis l'attaquant (1,7) :
+    - en Corse 1, la caisse passait 29 % du temps en virage à moins de 0,5 m du bord extérieur (57 % en
+      attaque), et jusqu'à 0,75 m au-delà (1,17 m en attaque) ; maintenant 2 % (17 %), et au plus près
+      0,24 m en deçà (0,17 m au-delà en attaque) ;
+    - en Finlande 1, Grèce 1, Monte-Carlo 1, Kenya 1 et Pologne 1, elle ne passe plus le bord ; au plus
+      près, elle en reste de 0,4 à 2,6 m ;
+    - les temps bougent de moins de 1,2 s ;
+    - un décrochage en Grèce 1, au pilote prudent, dans une épingle, sans choc.
+  - *Les paysages par zones* (« il ne faut pas que toutes les spéciales soient en forêts. Certaines (Pologne)
+    doivent avoir des zones avec des champs (de fleurs notamment). D'autre des ravins (Grèce) etc ») : la
+    fiche d'un rallye donne la part de la spéciale qui, d'un côté, s'ouvre sur des champs, tombe dans un
+    ravin ou longe un lac (`zones`, par exemple `{"champ": 0.5, "lac": 0.12}` pour la Pologne).
+    `speciale.py` les tire d'une graine (`zones`, `ZONES`) : de 110 à 420 m chacune, à 90 m au moins du
+    départ et de l'arrivée, jamais deux du même côté à moins de 40 m, ni de ravin ou de lac à moins de 60 m
+    d'un tremplin. Il leur faut de la place jusqu'au terrain d'un autre bout de la route : 32 m pour un
+    champ, 55 pour un ravin, 50 pour un lac. Pas de raccourci par un champ, pas de ravin entre deux lacets.
+    Chaque zone est écrite dans la fiche de la spéciale : `[début, fin, côté, sorte, d0, d1, graine]`.
+    `Piste.zones` les lit, `Piste.zoneBord` donne où elles commencent (un ravin, un lac s'ouvrent sur 30 m
+    à chaque bout).
+    - Les champs : des parcelles de 55 à 150 m, un chemin d'herbe entre elles, chacune sa culture vue d'en
+      haut, en rangs le long de la route (`ForetVue._culture`). Il y a le colza, le blé, les coquelicots,
+      les bleuets, la lavande, les tournesols, la terre labourée, la prairie fleurie, la vigne, le thé et les
+      lupins, selon le pays (`ForetVue.CHAMPS`). La forêt reste au fond du champ.
+    - Les ravins : la lèvre de pierre, la pente dans l'ombre, puis la vallée tout en bas, des cimes plus
+      petites dans la brume. Le long de la lèvre, des rochers et (Grèce, Corse, Sardaigne, Croatie, Mexique,
+      montagne) des bouts de muret, avec des trouées.
+    - Les lacs : la rive de sable, l'eau (plus claire au bord), la forêt sur la rive d'en face.
+    - Les objets du bord restent entre la route et la zone.
+    - On tombe dans un ravin ou un lac quand le centre de la voiture passe la lèvre de 1 m (`Piste.chute`).
+      La voiture est remise sur la route, là où elle en est, à l'arrêt, et le chrono prend 10 s
+      (`Course.PENALITE_CHUTE`, moins que les 30 s d'un retour demandé). Le tableau de bord annonce DANS LE
+      RAVIN · +10 s ou À L'EAU · +10 s, avec un bruit sourd ou un « fouf » et une secousse.
+    - Les rallyes : champs en Pologne (et lacs), Europe centrale, Lettonie, Croatie, Portugal, Chili,
+      Sumatra (le thé) ; lacs en Finlande et en Norvège ; ravins en Grèce, Corse, Monte-Carlo, Sardaigne,
+      Mexique, au Japon, au Kenya, au Portugal et au Chili. Sur les 87 vraies spéciales, de 10 à 49 % de la route
+      pour chaque sorte : 49 % de champs et 18 % de lacs en Pologne, 29 % de lacs en Finlande, 20 % de
+      ravins en Grèce. La Suède reste sous la neige et les sapins. Dans les six spéciales mesurées (plus
+      haut), les deux pilotes ne tombent jamais ; `tests/pointe.gd` compte les zones et les chutes.
+  - *Les sauts près des virages* (« les sauts sont à placer plus proche de virage pour qu'il est une gestion
+    du saut à faire ») : un tremplin a toujours sa ligne droite (25 m d'élan, le vol, 8 m pour se poser).
+    Mais `sauts` préfère maintenant un vrai virage (courbure de la route au-delà de 1/40) de 15 à 70 m après
+    l'atterrissage (deux points), ou de 25 à 75 m avant la lèvre (un point). Le vol reste droit.
+    Sur les 38 sauts des spéciales : le vrai virage le plus proche est à 44 m de la lèvre en médiane
+    (82 m avant), et 26 sauts en ont un à moins de 50 m (aucun avant). Le pilote automatique les passe sans
+    décrocher (Finlande 1, prudent et attaquant).
+  - *Le freinage* (« il faut que je puisse choisir mon niveau de freinage aussi en rally ») : au garage, le
+    bouton FREINAGE passe de TRÈS DOUX à TRÈS FORT, soit 60, 80, 100, 120 ou 140 % du frein, pied levé
+    (`Rallye.FREINS`, `App.reglages.freinRallye`, touche F). Plus fort, on s'arrête plus court, mais la
+    voiture élargit et part en travers. La barre FREINAGE de la fiche suit. Il remplace, en rallye, le
+    réglage du freinage des circuits (`ReglageFrein`), en solo comme en ligne.
+  - *Les pneus* (« ce serait cool de pouvoir choisir le type de pneu (impact l'adhérence et la rapidité
+    accélération) ») : au garage, le bouton PNEUS passe de TERRE à ASPHALTE à CLOUS (`Rallye.PNEUS`,
+    `App.reglages.pneusRallye`, touche P). Chacun multiplie l'adhérence de chaque surface et l'accélération
+    (`Piste.adherencePneus`, `Voiture.pneus`) :
+    - terre : partout pareils ;
+    - asphalte : +10 % sur l'asphalte, −12 % sur la terre, −25 % sur la neige, −30 % sur la glace,
+      +6 % d'accélération ;
+    - clous : +55 % sur la glace, +15 % sur la neige, −5 % sur la terre, −10 % sur l'asphalte, −6 %
+      d'accélération.
+
+    Sous les boutons, une ligne dit ce que fait le dernier réglage touché (`tests/menus_rallye_photo.tscn`
+    prend `GRIP_PNEUS` et `GRIP_FREIN`). Le pilote d'essai lit l'adhérence avec les pneus, comme un pilote
+    qui sait ce qu'il a monté. Mesuré (`GRIP_PNEUS`,
+    `GRIP_FREIN` dans `tests/pointe.gd`, la Subaru, vise 1,4) :
+    - en Corse 1 : 92,7 s en asphalte, 94,2 en terre, 96,0 en clous ;
+    - à Monte-Carlo 1 (le verglas du col) : 150,7 s en clous, 170,8 en terre, 196,8 en asphalte ;
+    - en Corse 1, le frein : 97,3 s à 60 %, 94,2 à 100 %, 93,6 à 140 %, mais 20 % du temps en virage à
+      moins de 0,5 m du bord.
+
+    Les IA d'un rallye complet ne changent pas.
+  - Les 90 spéciales sont refaites (la corde, les sauts, les zones) : leurs anciens records ne se comparent
+    plus tout à fait.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
   au bout de droite, dans le crochet, une rouge à gauche, trois petits traits gris en chemin) : une vraie
   spéciale, point à point — départ à la croix verte, arrivée à la croix rouge, les traits gris sont les

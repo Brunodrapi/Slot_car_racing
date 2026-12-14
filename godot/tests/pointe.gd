@@ -12,6 +12,10 @@
 ##   GRIP_ROUE=0:0.6 : la roue 0 (avant gauche ; 1 avant droite, 2 arrière gauche, 3 arrière droite) touchée
 ##     à 60 % tout du long (Voiture.roue) ; avec GRIP_ABIME=0.0001, sans la vitesse que coûtent les dégâts
 ##   GRIP_VOITURE : une autre voiture ; GRIP_TRACE=1 : chaque décrochage, =2 : une ligne tous les GRIP_PAS pas
+##   GRIP_PNEUS=asphalte|neige|terre, GRIP_FREIN=0.6…1.4 : les pneus et le freinage du garage (Rallye.PNEUS, FREINS)
+## Et la marge au bord extérieur dans les virages (Bruno : « les virages doivent être pris plus à la corde pour être
+## moins éjectés vers l'extérieur ») : la caisse, sa plus petite distance au bord du côté extérieur, et le temps
+## passé à moins de 0,5 m de lui.
 extends SceneTree
 
 
@@ -28,7 +32,8 @@ func _init() -> void:
 	var cat: String = Catalogue.voiture(mid).cat
 	var course := Course.new(piste, { modele = Catalogue.modele(mid), difficulte = Catalogue.difficulte("medium"), mode = "timetrial", laps = tours,
 		difficultes = Catalogue.donnees.difficultes, nCars = 1, roster = Catalogue.roster(2, 0, cat, h), rallye = true, pointe = true, degats = OS.get_environment("GRIP_DEGATS") != "0",
-		modeleDe = func(id, i): return Catalogue.modele(id) }, h)
+		modeleDe = func(id, i): return Catalogue.modele(id), pneus = OS.get_environment("GRIP_PNEUS"),
+		frein = float(OS.get_environment("GRIP_FREIN")) if OS.get_environment("GRIP_FREIN") != "" else 1.0 }, h)
 	var p := course.player
 	var c := p.cls
 	var virages := Rallye.virages(piste)
@@ -68,6 +73,9 @@ func _init() -> void:
 	var volH := 0.0
 	var volD := 0
 	var enLairAvant := false
+	var bordMin := INF
+	var auBord := 0.0
+	var enVirage := 0.0
 	# GRIP_ABIME=0.55 : la voiture roule avec ces dégâts (0 : neuve, 1 : épave), du départ à l'arrivée
 	var abime := float(OS.get_environment("GRIP_ABIME")) if OS.get_environment("GRIP_ABIME") != "" else -1.0
 	var roueT: PackedStringArray = OS.get_environment("GRIP_ROUE").split(":") if OS.get_environment("GRIP_ROUE") != "" else PackedStringArray()
@@ -82,6 +90,15 @@ func _init() -> void:
 		if course.state == "finished": break
 		# (après l'arrivée aussi, en allant au STOP : « après l'arrivée »)
 		var apres := " après l'arrivée" if course.state != "racing" else ""
+		# la marge au bord extérieur, dans les virages (un virage à droite fait croître le cap : la gauche, +lat, dehors)
+		var kL := piste.lineCurv(p.s, 0)
+		if absf(kL) > 0.02 and course.state == "racing" and p.s > piste.depart and not p.enLair:
+			var rel := Voiture.wrapAngle(p.th - piste.headingAt(p.s))
+			var ext := absf(sin(rel)) * c.length * 0.5 + absf(cos(rel)) * c.width * 0.5
+			var marge := (piste.hwLeftAt(p.s) - (p.lat + ext)) if kL > 0 else (piste.hwRightAt(p.s) - (-p.lat + ext))
+			bordMin = minf(bordMin, marge)
+			enVirage += course.dt
+			if marge < 0.5: auBord += course.dt
 		if p.decroches > dAvant and trace:
 			print("  DÉCROCHE à s %.0f%s — avant : %s" % [p.s, apres, etat])
 		dAvant = p.decroches
@@ -145,12 +162,13 @@ func _init() -> void:
 	if O != null:
 		var nb := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 		for so in O.sorte: nb[so] += 1
-		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d, murets %d, bornes %d, congères %d, buissons %d, cactus %d, palmiers %d) · percutés %d · dégâts %.0f %% · abandon %s" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], nb[5], nb[6], nb[7], nb[8], nb[9], nb[10], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non"])
+		print("objets %d (arbres %d, sapins %d, rochers %d, troncs %d, souches %d, murets %d, bornes %d, congères %d, buissons %d, cactus %d, palmiers %d) · percutés %d · dégâts %.0f %% · abandon %s · zones %d · chutes %d" % [O.x.size(), nb[0], nb[1], nb[2], nb[3], nb[4], nb[5], nb[6], nb[7], nb[8], nb[9], nb[10], p.objetsTouches, p.damage * 100, "oui" if p.abandon else "non", piste.zones.size(), p.chutes])
 	var tps := ", ".join(p.lapTimes.map(func(t): return "%.2f" % t))
 	var e := 0.0
 	for x in entree: e += x
 	var m := 0.0
 	for x in auPlus.values(): m += x
+	print("bord extérieur en virage : %.2f m au plus près · à moins de 0,5 m %4.1f s sur %4.1f s (%.0f %%)" % [bordMin, auBord, enVirage, 100 * auBord / maxf(1e-3, enVirage)])
 	print("pointe %s · vise %.2f · tours %s s · dérive en virage %4.1f° (max %4.1f°) · >25° %5.1f s, >45° %4.1f s · épingles (%d) : %+4.1f° à l'entrée, %+4.1f° au plus fort · élargi %4.1f s (%.1f m au plus) · décrochages %d · chocs %d · herbe %4.1f s · position perdue %4.1f s · repris par le commissaire %d · pied levé %4.1f s · frein à main %d fois, %4.1f s · virages lents (1er tour) %s" % [
 		[Rallye.AIMANT, Rallye.TRACTION, Rallye.MOTEUR, Rallye.TRANSFERT, Rallye.FREIN_ARR, Rallye.TENUE, Rallye.NEZ, Rallye.RATTRAPE, Rallye.ANTICIP_P, Rallye.ANGLE, Rallye.ANGLE_G, Rallye.FM_PART, Rallye.FM_DUREE, Rallye.ANGLE_AVANCE, Rallye.ANGLE_MARGE], vise, tps,
 		derive / maxf(1e-3, virage), maxi, t25, t45, lents.size(), e / maxf(1, entree.size()), m / maxf(1, auPlus.size()), p.large, ecartMax, p.decroches, p.barrierHits, herbe, faux, p.rejoined, leve, fmN, fm, " ".join(tVir.keys().map(func(i): return "%.0f:%.2f" % [lents[i].debut, tVir[i]]))])
@@ -161,8 +179,8 @@ func _init() -> void:
 static func pilote(p: Voiture, vise: float) -> bool:
 	var piste := p.track
 	var vp := Piste.hypot(maxf(0, p.v), p.vl)       # la vitesse sur la trajectoire, la voiture en travers ou pas
-	# le sol (Piste.adherence) : il tient moins sur la neige, la glace ; le frein aussi
-	var a0 := piste.adherenceAt(p.s)
+	# le sol (Piste.adherence) et les pneus (Voiture.pneus) : il tient moins sur la neige, la glace ; le frein aussi
+	var a0 := piste.adherencePneus(p.s, p.pneus)
 	var frein := p.cls.brake * Rallye.GRIP * 0.85 * a0
 	var permis := INF
 	# un tremplin devant : en l'air on ne freine pas (jusqu'à une seconde de vol), il faut donc avoir levé
@@ -174,7 +192,7 @@ static func pilote(p: Voiture, vise: float) -> bool:
 	var d := 0.0
 	while d < vp * vp / (2 * frein) + vol + 30:
 		var kk := absf(piste.lineCurv(p.s + d, 0))
-		var ad := piste.adherenceAt(p.s + d)
+		var ad := piste.adherencePneus(p.s + d, p.pneus)
 		if kk > 1e-4:
 			var vc := sqrt(vise * p.gripAt(vp) * ad / kk)
 			var dFrein := d - clampf(p.s + d - tremplin, 0.0, vol)

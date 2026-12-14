@@ -43,5 +43,8 @@
  "demi": 3.2,
  "foret": false,
  "lieu": "La Haute-Corse : l'asphalte, les virages sans fin, le maquis",
- "lieu_en": "Upper Corsica: tarmac, endless corners, scrubland"
+ "lieu_en": "Upper Corsica: tarmac, endless corners, scrubland",
+ "zones": {
+  "ravin": 0.25
+ }
 }

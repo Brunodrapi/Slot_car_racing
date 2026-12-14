@@ -38,5 +38,8 @@
  "sauts_km": 0.1,
  "foret": false,
  "lieu": "La vallée du Rift : la terre rouge, la savane, les acacias",
- "lieu_en": "The Rift Valley: red dirt, savannah, acacias"
+ "lieu_en": "The Rift Valley: red dirt, savannah, acacias",
+ "zones": {
+  "ravin": 0.08
+ }
 }

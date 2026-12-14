@@ -236,7 +236,9 @@ func _depart() -> void:
 		entrainement = R.mode == "training" and not regler, difficultes = Catalogue.donnees.difficultes,
 		degats = bool(R.get("degats", true)), rallye = rallye(), pointe = pointe(),
 		# le frein du couple circuit + voiture (la pastille FREINAGE), et le mode RÉGLER
-		frein = ReglageFrein.frein(circuitId, voitureId), reglage = reglageDemande,
+		# (le rallye : le freinage et les pneus choisis au garage, Rallye.FREINS et Rallye.PNEUS)
+		frein = Rallye.frein(App.reglages) if rallye() else ReglageFrein.frein(circuitId, voitureId), reglage = reglageDemande,
+		pneus = Rallye.pneusChoisis(App.reglages) if rallye() else "",
 		nCars = n, roster = Catalogue.roster(maxi(n, 2), 0, cat, HasardGraine.new(int(programme.graine)) if not programme.is_empty() else h), livree = 0 if pointe() else int(R.livree), nomJoueur = R.nom,
 		modeleDe = func(id, i): return Catalogue.modele(id) if id != "" else Catalogue.modele(Catalogue.voituresDe(cat)[i % Catalogue.voituresDe(cat).size()].id),
 	}, h)
@@ -638,6 +640,12 @@ func _sons(evts: Array) -> void:
 		elif e.type == "remise" and e.car == course.player:
 			son.joue("clac-")
 			hud.annonce(Textes.t("trackBackDone", int(e.penalite)), Color("#ffb4a2"))
+		elif e.type == "chute" and e.car == course.player:
+			# le ravin : la caisse tape en bas ; le lac : le « fouf » de l'eau
+			son.joue("thud" if e.sorte == "ravin" else "neige")
+			son.joue("clac-")
+			secousse = maxf(secousse, 0.8)
+			hud.annonce(Textes.t("rallyFall_" + String(e.sorte), int(e.penalite)), Color("#ffb4a2"))
 
 
 ## La clé des records du rallye : le circuit (ou la spéciale), la voiture, la conduite, et la nuit (ses

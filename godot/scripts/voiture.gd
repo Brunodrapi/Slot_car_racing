@@ -182,6 +182,7 @@ var cls: Modele
 var gripBoost := 1.0
 var terre := false            # le rallye (Rallye) : la route est de terre
 var freinRatio := 1.0
+var pneus := {}              # GRIP RALLYE : les pneus du joueur (Rallye.PNEUS, surface → facteur d'adhérence) ; vide : rien ne change
 
 var s := 0.0
 var lat := 0.0
@@ -317,6 +318,7 @@ var manoeuvre := false       # décrochée en travers ou à l'envers : le pilote
 var manoeuvreSens := 0.0     # … en marche arrière (-1) ou avant (1) ; il change de sens s'il touche un mur
 var bloqueT := 0.0           # coincée, gaz ouverts, depuis tant de secondes
 var objetsTouches := 0       # les arbres, rochers, troncs percutés (ObjetsRallye)
+var chutes := 0              # les ravins, les lacs où elle est tombée (Course._chute)
 var bornesFauchees := 0      # les bornes renversées (ObjetsRallye.BORNE : un petit bruit, pas un choc)
 var congeres := 0            # les congères qu'elle a traversées (ObjetsRallye.CONGERE, défaites)
 var neiges := 0              # la neige qui vole d'une congère, traversée ou écornée (Effets)…
@@ -821,7 +823,7 @@ func update(dt: float, throttleIn: float, raceTime: float) -> void:
 		return
 	var surface := 0.42 if loose else (KERB_ADHERENCE if surKerb else 1.0)
 	# sur la terre, la route entière (vibreurs recouverts) ; hors de la route, l'adhérence d'un circuit
-	if terre: surface = Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else T.adherenceAt(s)
+	if terre: surface = Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else T.adherencePneus(s, pneus)
 	var L := c.length * 0.6
 	var a := L / 2
 	var b := L / 2
@@ -1005,7 +1007,7 @@ func _pointe(dt: float, thr: float, raceTime: float, loose: bool) -> void:
 	var kk := pow(0.28 * c.length, 2) * (5 / c.laneK)
 	# hors de la route, dans l'herbe ; sur la route, son sol (Piste.adherence : la terre, l'asphalte, la neige,
 	# la glace), qui tient aussi le frein
-	var adhSol := 1.0 if loose else T.adherenceAt(s)
+	var adhSol := 1.0 if loose else T.adherencePneus(s, pneus)
 	var surface := Rallye.HORS_ROUTE / maxf(1e-3, Rallye.GRIP) if loose else adhSol
 	var gTot := gripAt(Piste.hypot(v, vl)) * surface    # l'appui vient de la vitesse, en travers ou pas
 	if decroche > 0: decroche += dt

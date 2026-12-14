@@ -49,5 +49,9 @@
  "demi": 3.6,
  "sauts_km": 0.2,
  "lieu": "Fafe et le Minho : la terre, les eucalyptus, les pins",
- "lieu_en": "Fafe and Minho: gravel, eucalyptus and pines"
+ "lieu_en": "Fafe and Minho: gravel, eucalyptus and pines",
+ "zones": {
+  "champ": 0.15,
+  "ravin": 0.08
+ }
 }

@@ -37,5 +37,8 @@
  "demi": 3.8,
  "sauts_km": 0.3,
  "lieu": "La Courlande : le sable, les pins, les bosses",
- "lieu_en": "Courland: sand, pines, crests"
+ "lieu_en": "Courland: sand, pines, crests",
+ "zones": {
+  "champ": 0.22
+ }
 }

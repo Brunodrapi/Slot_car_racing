@@ -76,6 +76,9 @@ const RALLYE_GRACE := 120.0
 var _arriveeT := -1.0
 # GRIP RALLYE : revenir sur la piste coûte tant de secondes au chrono
 const PENALITE_PISTE := 30.0
+# un ravin, un lac (Piste.zones, Piste.chute) : la voiture y tombe ; on la remet sur la route, le chrono prend
+# tant de secondes (moins qu'un retour demandé : on n'y a pas choisi de rester coincé)
+const PENALITE_CHUTE := 10.0
 
 
 ## `opts` : modele (Modele), difficulte (Dictionary du catalogue), mode, laps, nCars, roster
@@ -200,6 +203,11 @@ func _buildGrid(opts: Dictionary) -> void:
 	player.cls = player.cls.copie()
 	freinBase = player.cls.brake
 	poseFrein(float(opts.get("frein", 1.0)))
+	# le rallye : les pneus du joueur (Rallye.PNEUS) — leur adhérence sur chaque surface, leur accélération
+	var pn: Dictionary = Rallye.PNEUS.get(String(opts.get("pneus", "")), {})
+	if rallye and not pn.is_empty():
+		player.pneus = pn.adh
+		player.cls.accel *= float(pn.accel)
 	if solo and T.ouverte:
 		# la spéciale : la voiture attend juste derrière la ligne de départ
 		player.place(T.depart - c.length * 0.6, 0, 0)
@@ -371,6 +379,18 @@ func remetSurPiste(car: Voiture) -> bool:
 	return true
 
 
+## La voiture tombée dans un ravin, ou à l'eau (Piste.chute) : reposée sur la trajectoire, là où elle en est de
+## la route, à l'arrêt ; le chrono prend PENALITE_CHUTE secondes.
+func _chute(car: Voiture, sorte: String) -> void:
+	_remiseT = time
+	car.place(car.s, track.targetLat(car.s, 0), 0)
+	if car.pointe: car.posePointe()
+	car.herbe = false; car.grassT = 0
+	car.lapStart -= PENALITE_CHUTE
+	car.chutes += 1
+	evenements.append({ type = "chute", car = car, sorte = sorte, penalite = PENALITE_CHUTE })
+
+
 ## Un événement venu du réseau (un tour, un choc, le départ) : il sort au prochain pas.
 func ajouteEvenement(e: Dictionary) -> void:
 	_evenementsEnAttente.append(e)
@@ -438,6 +458,10 @@ func _simulate(gaz: float) -> void:
 			# (Bruno : « Pas besoin d'avoir le tac quand on sort de la piste juste le changement de bruit de pneu »)
 			var touche := car.barrierHits > hitsBefore
 			evenements.append({ type = "crash", car = car, doux = (touche and car.lastImpact < 1.0) or (rallye and not touche) })
+		# un ravin, un lac : elle y tombe (Piste.chute), on la remet sur la route
+		if rallye and car == player and not T.zones.is_empty() and not car.enLair and peutRemettre(car):
+			var q := T.chute(car.s, car.lat)
+			if q != "": _chute(car, q)
 		_comptePenalite(car)
 		_flagsInspect(car, ic)
 		if car.lap != lapBefore:

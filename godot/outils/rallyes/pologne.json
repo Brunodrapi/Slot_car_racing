@@ -38,5 +38,9 @@
  "sauts_km": 0.3,
  "clairieres": 0.6,
  "lieu": "La Mazurie : les lacs, les champs, les bosses",
- "lieu_en": "Masuria: lakes, fields, crests"
+ "lieu_en": "Masuria: lakes, fields, crests",
+ "zones": {
+  "champ": 0.5,
+  "lac": 0.12
+ }
 }

@@ -50,5 +50,8 @@
  "nom_en": "Monte-Carlo",
  "pays_en": "France",
  "lieu": "Les Alpes du Sud : l'asphalte, les lacets, le verglas en haut des cols",
- "lieu_en": "Southern Alps: tarmac, hairpins, black ice near the passes"
+ "lieu_en": "Southern Alps: tarmac, hairpins, black ice near the passes",
+ "zones": {
+  "ravin": 0.2
+ }
 }

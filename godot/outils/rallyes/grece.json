@@ -50,5 +50,8 @@
  "sauts_km": 0.1,
  "foret": false,
  "lieu": "Le Parnasse : la pierre, la poussière, les oliviers",
- "lieu_en": "Mount Parnassus: rocks, dust, olive trees"
+ "lieu_en": "Mount Parnassus: rocks, dust, olive trees",
+ "zones": {
+  "ravin": 0.35
+ }
 }

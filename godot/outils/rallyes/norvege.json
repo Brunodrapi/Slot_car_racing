@@ -43,5 +43,8 @@
  "demi": 3.4,
  "sauts_km": 0.2,
  "lieu": "Le Telemark : la terre, les lacs, les sapins",
- "lieu_en": "Telemark: gravel, lakes, fir trees"
+ "lieu_en": "Telemark: gravel, lakes, fir trees",
+ "zones": {
+  "lac": 0.2
+ }
 }

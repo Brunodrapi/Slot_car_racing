@@ -80,7 +80,15 @@ K_POINTE = 1 / 3.5   # ce qui reste plus serré que cela après les lissages : d
 DEMI_TOUR = 6.5      # … d'une courbe de ce rayon (m)
 DEMI = 4.1           # la demi-largeur moyenne de la route (m) : une route forestière de 8 m
 DEMI_VAR = 0.35      # … qui varie d'autant
-MARGE = 1.7          # la trajectoire idéale reste à tant du bord (comme js/track.js)
+MARGE = 1.7          # la trajectoire idéale reste à tant du bord (comme js/track.js)…
+# … mais dans un virage, elle serre la corde (Bruno : « les virages doivent être pris plus à la corde pour être
+# moins éjectés vers l'extérieur ») : la pointe va jusqu'à MARGE_CORDE du bord intérieur et reste à MARGE_EXT de
+# l'extérieur, où la caisse part en travers. Pleinement dans un virage plus serré que CORDE_K (la courbure de la
+# route, lissée sur CORDE_LISSE m : l'entrée et la sortie en font partie), à proportion en deçà.
+MARGE_CORDE = 0.9
+MARGE_EXT = 3.4
+CORDE_K = 1 / 60.0
+CORDE_LISSE = 12.0
 APRES = 160.0        # la route continue après l'arrivée : de quoi s'arrêter
 LISIERE = (7.0, 15.0)  # la forêt commence entre tant et tant de mètres du bord de la route
 CLAIRIERE = 26.0     # … plus loin dans les clairières
@@ -90,6 +98,11 @@ ALT_LISSE = 15.0     # le profil, lissé sur tant de mètres (écart type) : pas
 TREMPLIN = (1.2, 16.0, 14.0)  # un tremplin par défaut : sa hauteur, sa montée, sa descente (m)
 VOL_MAX = 100        # un tremplin d'où l'on volerait plus loin que cela (m) n'est pas posé…
 ECART_VOL = 1.5      # … ni là où les lignes s'écartent de plus que cela de leur direction pendant le vol (m)
+SAUT_ELAN = 25       # la route file droit tant de mètres avant la lèvre (m)…
+SAUT_POSE = 8        # … et tant après l'atterrissage
+SAUT_VIRAGE = 1 / 40.0      # un vrai virage (courbure de la route, 1/m)…
+SAUT_APRES = (15, 70)       # … de tant à tant de mètres après l'atterrissage (de préférence)…
+SAUT_AVANT = (25, 75)       # … ou de tant à tant de mètres avant la lèvre
 V_MAX = 76.0         # la vitesse estimée le long de la ligne (m/s) : au plus celle-là (275 km/h)…
 V_TRAVERS = 22.0     # … ce qu'un virage permet (m/s² en travers), en accélérant de 6 m/s², en freinant de 12
                      # (calé sur le pilote automatique : à 10 % près de ses vitesses aux tremplins)
@@ -123,6 +136,25 @@ LOIN_ROUTE = 250     # de tant de mètres le long de la route), si elle n'en ét
 EXTRAIT = (2500, 3500)
 EXTRAIT_GLACE = 600  # … qui, à Monte-Carlo, a tant de mètres de plaques de verglas au moins (s'il y en a)
 PAS_COMPACT = 4      # le format compact : un point tous les tant de mètres
+# LES PAYSAGES PAR ZONES (Bruno : « il ne faut pas que toutes les spéciales soient en forêts. Certaines (Pologne)
+# doivent avoir des zones avec des champs (de fleurs notamment). D'autre des ravins (Grèce) etc ») : la fiche du
+# rallye (zones : {"champ": 0.4, "ravin": 0.3, "lac": 0.15}) donne la part de la spéciale qui, d'un côté, s'ouvre
+# sur des champs, tombe dans un ravin, longe un lac. Chaque zone (zones, dans la fiche de la spéciale) :
+# [début, fin (m), côté (1 : la gauche, +lat ; -1 : la droite), sorte, d0, d1, graine] — d0 : où elle commence,
+# du centre de la route (le bord du champ, la lèvre du ravin, la rive) ; d1 : où elle finit (le fond du champ,
+# la forêt d'en face, la vallée). Ses longueurs, d0 (au-delà du bord de la route), sa profondeur, et la place
+# qu'il lui faut (de d0 au terrain d'un autre bout de la route : pas de raccourci par un champ, pas de ravin
+# entre deux lacets)
+ZONES = {
+    'champ': {'long': (140, 420), 'bord': (2.5, 6.0), 'profond': (30, 80), 'place': 32.0},
+    'ravin': {'long': (110, 280), 'bord': (1.6, 3.0), 'profond': (0, 0), 'place': 55.0},
+    'lac': {'long': (150, 380), 'bord': (4.0, 9.0), 'profond': (40, 90), 'place': 50.0},
+}
+ZONE_ECART = 40      # deux zones du même côté : au moins tant de mètres entre elles
+ZONE_BOUT = 30.0     # un ravin, un lac s'ouvrent sur tant de mètres à chaque bout (zone_bord, Piste.zoneBord)…
+ZONE_EVASE = 40.0    # … depuis tant de mètres plus loin de la route
+ZONE_DEPART = 90     # aucune zone à moins de tant de mètres du départ ou de l'arrivée (les panneaux, les tentes)
+ZONE_SAUT = 60       # aucun ravin, aucun lac à moins de tant de mètres d'un tremplin
 REEL = os.path.join(ICI, 'rallyes')
 
 
@@ -377,6 +409,71 @@ def lisiere_vite(xs, ys, nx, ny):
             tt = np.where(ok, d2 / (2 * np.where(ok, nd, 1.0)), np.inf)
             G[nom][ii] = np.minimum(FORET_MAX, tt.min(1) + COUTURE)
     return G
+
+
+def zone_bord(z, i):
+    """Où commence une zone (Piste.zoneBord), du centre de la route, au point i : d0, plus loin aux deux bouts
+    d'un ravin ou d'un lac (ils s'ouvrent sur ZONE_BOUT mètres) ; l'infini hors de la zone."""
+    a, b, cote, sorte, d0 = z[:5]
+    u = min(i - a, b - i)
+    if u < 0: return math.inf
+    if sorte == 'champ': return d0
+    f = min(1.0, u / ZONE_BOUT)
+    return d0 + (1 - f) ** 2 * ZONE_EVASE
+
+
+def zones(d, iDep, iArr, hwL, hwR, G, tremplins, graine):
+    """Les zones de la spéciale (ZONES), tirées d'une graine : la part de chaque sorte (la fiche, zones), là où
+    il y a la place, jamais l'une sur l'autre d'un même côté, ni un ravin en face d'un lac."""
+    parts = d.get('zones') or {}
+    h = np.random.default_rng(graine + 7)
+    res = []
+    L = iArr - iDep
+    for sorte in ('ravin', 'lac', 'champ'):
+        if not parts.get(sorte): continue
+        Z = ZONES[sorte]
+        but = float(parts[sorte]) * L
+        fait = 0.0
+        for _ in range(800):
+            if fait >= but: break
+            n = int(h.uniform(*Z['long']))
+            if L - 2 * ZONE_DEPART <= n: continue
+            a = int(h.uniform(iDep + ZONE_DEPART, iArr - ZONE_DEPART - n))
+            b = a + n
+            cote = 1 if h.random() < 0.5 else -1
+            c = 'L' if cote > 0 else 'R'
+            if any(z[2] == cote and a < z[1] + ZONE_ECART and z[0] < b + ZONE_ECART for z in res): continue
+            if sorte != 'champ' and any(z[2] != cote and z[3] != 'champ' and a < z[1] and z[0] < b for z in res): continue
+            if sorte != 'champ' and any(a - ZONE_SAUT < t < b + ZONE_SAUT for t in tremplins): continue
+            hwc = hwL if cote > 0 else hwR
+            d0 = float(hwc[a:b + 1].max() + h.uniform(*Z['bord']))
+            g = float(G[c][a:b + 1].min())
+            if g < d0 + Z['place']: continue
+            d1 = g if sorte == 'ravin' else min(d0 + float(h.uniform(*Z['profond'])), g - 6.0)
+            res.append([a, b, cote, sorte, round(d0, 2), round(d1, 2), int(h.integers(0, 1000000))])
+            fait += n
+    res.sort()
+    return res
+
+
+def foret_zones(foret, zs):
+    """La forêt autour des zones : pas devant un champ (elle reste au fond, d1), ni dans un ravin, ni sur un lac
+    (elle est sur la rive d'en face) ; aux deux bouts d'un ravin ou d'un lac, elle va jusqu'à son bord."""
+    for z in zs:
+        a, b, cote, sorte, d0, d1 = z[:6]
+        c = 'L' if cote > 0 else 'R'
+        E, G = foret['E_' + c], foret['G_' + c]
+        for i in range(a, b + 1):
+            bord = zone_bord(z, i)
+            if sorte == 'champ':
+                # (un décor sans forêt, la Grèce : rien au fond du champ non plus)
+                E[i] = d1 + 0.5 if G[i] > d1 + 4 and E[i] < FORET_MAX else FORET_MAX + 10.0
+            elif bord - 1.0 > E[i] + 4:
+                G[i] = bord - 1.0                      # (la forêt d'avant, jusqu'à la lèvre qui s'évase)
+            elif sorte == 'lac' and G[i] > d1 + 6:
+                E[i] = d1 + 2.0                        # la rive d'en face
+            else:
+                E[i] = FORET_MAX + 10.0
 
 
 def profil(brut, pente_max):
@@ -635,32 +732,40 @@ def vol(alt, i, v):
 
 
 def sauts(N, k, alt, i0, i1, nombre, graine, voies, kLigne):
-    """Où poser `nombre` tremplins : sur une ligne droite (pas de virage à 60 m de part et d'autre), d'où
-    l'on ne vole pas plus de VOL_MAX m à la vitesse qu'on peut y avoir (`vitesses`, le long de la ligne de
-    courbure `kLigne` ; `vol` : sur une crête suivie d'une descente, à 270 km/h, on volerait 130 m), et où
-    les voies (`voies` : les lignes de la piste, x et y) filent droit pendant tout le vol (à moins de
-    ECART_VOL m de leur direction au tremplin : en l'air la voiture file tout droit, et retomber à côté de
-    sa ligne, c'est décrocher — même sur une route droite, une ligne qui passe d'un bord à l'autre) ; de
-    préférence sur une crête, à 350 m au moins l'un de l'autre."""
+    """Où poser `nombre` tremplins : au bout d'une ligne droite (pas de virage SAUT_ELAN m avant la lèvre, ni
+    pendant le vol et SAUT_POSE m après), d'où l'on ne vole pas plus de VOL_MAX m à la vitesse qu'on peut y avoir
+    (`vitesses`, le long de la ligne de courbure `kLigne` ; `vol` : sur une crête suivie d'une descente, à 270
+    km/h, on volerait 130 m), et où les voies (`voies` : les lignes de la piste, x et y) filent droit pendant tout
+    le vol (à moins de ECART_VOL m de leur direction au tremplin : en l'air la voiture file tout droit, et
+    retomber à côté de sa ligne, c'est décrocher — même sur une route droite, une ligne qui passe d'un bord à
+    l'autre). De préférence (Bruno : « les sauts sont à placer plus proche de virage pour qu'il y ait une
+    gestion du saut à faire ») juste avant un vrai virage (plus serré que SAUT_VIRAGE, dans les SAUT_APRES m qui
+    suivent l'atterrissage : trop vite en l'air, on retombe dedans ; il faut lever le pied avant la bosse), ou
+    à la sortie d'un (dans les SAUT_AVANT m avant la lèvre : on y remet les gaz, on décolle en accélérant) ;
+    puis sur une crête, à 350 m au moins l'un de l'autre."""
     if nombre <= 0: return []
     ak = np.abs(k)
-    droit = np.array([ak[max(0, i - 60):i + 60].max() for i in range(N)])
     v = vitesses(kLigne)
     ecart = np.full(N, 99.0)
-    for i in range(max(1, i0), min(i1, N - VOL_MAX - 12)):
-        if droit[i] >= 1 / 90.0: continue
+    apres = np.zeros(N)
+    avant = np.zeros(N)
+    for i in range(max(SAUT_AVANT[1], i0), min(i1, N - VOL_MAX - SAUT_APRES[1] - 12)):
+        if ak[i - SAUT_ELAN:i + 30].max() >= 1 / 90.0: continue
         L = vol(alt, i, v[i])
         if L > VOL_MAX: continue
         L = int(L) + 10
+        if ak[i:i + L + SAUT_POSE].max() >= 1 / 90.0: continue
         e = 0.0
         for px, py in voies:
             tx, ty = px[i + 1] - px[i - 1], py[i + 1] - py[i - 1]
             n = math.hypot(tx, ty)
             e = max(e, float(np.abs((px[i + 1:i + 1 + L] - px[i]) * ty - (py[i + 1:i + 1 + L] - py[i]) * tx).max()) / n)
         ecart[i] = e
+        apres[i] = float(ak[i + L + SAUT_APRES[0]:i + L + SAUT_APRES[1]].max() >= SAUT_VIRAGE)
+        avant[i] = float(ak[i - SAUT_AVANT[1]:i - SAUT_AVANT[0]].max() >= SAUT_VIRAGE)
     crete = -np.gradient(np.gradient(gauss(alt, 25.0)))
     h = np.random.default_rng(graine)
-    note = np.where((droit < 1 / 90.0) & (ecart < ECART_VOL), 1.0, -1e9) + crete * 4000 + h.uniform(0, 0.4, N)
+    note = np.where(ecart < ECART_VOL, 1.0, -1e9) + 2.0 * apres + 1.0 * avant + crete * 4000 + h.uniform(0, 0.4, N)
     note[:i0 + 200] = -1e9; note[i1 - 150:] = -1e9
     pris = []
     for i in np.argsort(-note):
@@ -730,7 +835,7 @@ def compacte(d, N, xs, ys, hwL, hwR, lignes, foret, sol, alt, hw, iDep, iArr, in
         'bornes': {'minX': float(xs.min()), 'minY': float(ys.min()), 'maxX': float(xs.max()), 'maxY': float(ys.max())},
         'ouverte': True, 'depart': float(iDep), 'arrivee': float(iArr), 'intermediaires': [float(i) for i in inters],
         'decor': d.get('decor', 'foret'), 'lieu': d.get('lieu', ''), 'tremplins': sorted(tremplins),
-        'rallye': d.get('rallye', ''), 'source': d.get('source', ''),
+        'rallye': d.get('rallye', ''), 'source': d.get('source', ''), 'zones': d.get('_zones', []),
     }
     os.makedirs(SORTIE, exist_ok=True)
     open(os.path.join(SORTIE, ID + '.binz'), 'wb').write(zlib.compress(blob, 9))
@@ -845,7 +950,16 @@ def main():
     # les lignes (avant les sauts : un tremplin va où elles filent droit)
     lo = -np.maximum(0.2, hwR - MARGE)
     hi = np.maximum(0.2, hwL - MARGE)
-    racing = bride(min_courbure(xs, ys, nx, ny, lo, hi), 0.3)
+    # (la corde : k > 0, le cap croît, la gauche, +lat, est à l'extérieur ; l'intérieur est du côté de lo)
+    ks = gauss(k, CORDE_LISSE)
+    w = np.clip(np.abs(ks) / CORDE_K, 0, 1)
+    m_in = MARGE + (MARGE_CORDE - MARGE) * w
+    m_out = MARGE + (MARGE_EXT - MARGE) * w
+    lo_c = np.where(ks > 0, -(hwR - m_in), -(hwR - m_out))
+    hi_c = np.where(ks > 0, hwL - m_out, hwL - m_in)
+    serre = hi_c - lo_c < 0.4
+    lo_c[serre], hi_c[serre] = lo[serre], hi[serre]
+    racing = bride(min_courbure(xs, ys, nx, ny, lo_c, hi_c), 0.3)
     jaune = bride(racing + 0.5 * (hi - racing), 0.3)
     bleu = bride(racing - 0.5 * (racing - lo), 0.3)
     lignes = {'racing': racing, 'jaune': jaune, 'bleu': bleu}
@@ -875,12 +989,15 @@ def main():
         if d.get('foret') is False: E = np.full(N, FORET_MAX + 10.0)
         foret['E_' + c] = E
         foret['G_' + c] = G[c]
+    zs = zones(d, iDep, iArr, hwL, hwR, G, tremplins, graine)
+    foret_zones(foret, zs)
+    d['_zones'] = zs
     if reel:
         compacte(d, N, xs, ys, hwL, hwR, lignes, foret, sol, alt, hw, iDep, iArr, inters, tremplins)
         ak = np.abs(k)
         print(f'{ID} : {d["nom"]}, spéciale de {(iArr - iDep) / 1000:.2f} km, rayon mini {1 / ak.max():.1f} m, {np.sum(ak > 0.05)} m sous 20 m de rayon ; '
               f'altitude {alt[iDep]:.0f} → {alt[iArr]:.0f} m (de {alt[iDep:iArr].min():.0f} à {alt[iDep:iArr].max():.0f}) ; '
-              f'sauts {[int(q) for q in tremplins]} ; surfaces ' + ', '.join(f'{nom} {np.sum(sol[iDep:iArr] == c):.0f} m' for nom, c in SOLS.items() if np.any(sol[iDep:iArr] == c)))
+              f'sauts {[int(q) for q in tremplins]} ; zones ' + (', '.join(f'{z[3]} {z[1] - z[0]} m ({"g" if z[2] > 0 else "d"})' for z in zs) or 'aucune') + ' ; surfaces ' + ', '.join(f'{nom} {np.sum(sol[iDep:iArr] == c):.0f} m' for nom, c in SOLS.items() if np.any(sol[iDep:iArr] == c)))
         return
     # les données, dans le format de tools/godot-exporte.js
     morceaux, index, pos = [], {}, 0
@@ -911,6 +1028,7 @@ def main():
         'index': index, 'projecteurs': [], 'tunnels': [],
         'ouverte': True, 'depart': float(iDep), 'arrivee': float(iArr), 'intermediaires': [float(i) for i in inters],
         'decor': d.get('decor', 'foret'), 'lieu': d.get('lieu', ''), 'tremplins': sorted(tremplins),
+        'zones': d.get('_zones', []),
     }
     os.makedirs(SORTIE, exist_ok=True)
     open(os.path.join(SORTIE, ID + '.bin'), 'wb').write(b''.join(morceaux))

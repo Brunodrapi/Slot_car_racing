@@ -43,5 +43,8 @@
  "demi": 3.3,
  "clairieres": 0.8,
  "lieu": "La Moravie : l'asphalte, les forêts, les champs",
- "lieu_en": "Moravia: tarmac, forests, fields"
+ "lieu_en": "Moravia: tarmac, forests, fields",
+ "zones": {
+  "champ": 0.35
+ }
 }

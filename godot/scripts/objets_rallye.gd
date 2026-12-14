@@ -134,6 +134,8 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 			for cote in [1.0, -1.0]:
 				var Q := T.pos2(bout, cote * (large / 2 + 1.2))
 				o._ajoute(T, {}, ROCHER, Q, 1.1, 1.3, 0.0, h.random() * TAU, bout, h, 0.0)
+	# les ravins : des rochers, des bouts de muret le long de la lèvre
+	if not T.zones.is_empty(): o._levres(T, route, h)
 	var fin := T.length - (BOUT + 2 if T.ouverte else 2.0)
 	# la neige : les congères le long des deux bords, molles (on s'y appuie), avec des trouées ; la montagne :
 	# ses bornes blanches
@@ -172,6 +174,12 @@ static func pose(T: Piste, g: int = 11) -> ObjetsRallye:
 			var gap := BORD_MIN + travers + pow(h.random(), 1.6) * profond
 			# un muret borde la route, il n'est pas dans le pré
 			if so == MURET: gap = BORD_MIN + travers + 0.2
+			# une zone (Piste.zones) : rien dans le champ, le ravin, le lac ; au bord seulement
+			var libre := o._zoneBord(T, sc, cote) - 0.3 - edge - travers
+			if libre < BORD_MIN + travers:
+				sc += PAS_MIN + h.random() * (PAS_MAX - PAS_MIN)
+				continue
+			gap = minf(gap, libre)
 			var P := T.pos2(sc, cote * (edge + gap))
 			var pas := PAS_MIN + h.random() * (PAS_MAX - PAS_MIN)
 			o._ajoute(T, route, so, P, rr, vu, demi, an, sc, h, ECART, travers)
@@ -218,6 +226,35 @@ func _bornes(T: Piste, route: Dictionary, h: Hasard, fin: float) -> void:
 			var edge: float = (T.hwL[i] if cote > 0 else T.hwR[i]) + T.kerb[i]
 			_ajoute(T, route, BORNE, T.pos2(sc, cote * (edge + 1.2)), 0.16, 0.16, 0.0, 0.0, sc, h, 0.0, 0.0)
 			sc += BORNE_PAS
+
+
+const MURETS_LEVRE := ["grece", "corse", "maquis", "croatie", "montagne", "mexique"]
+
+
+## Les ravins (Piste.zones) : le long de la lèvre, des rochers et (là où le pays en a, MURETS_LEVRE) des bouts de
+## muret, à cheval sur le bord, avec des trouées — là, on tombe.
+func _levres(T: Piste, route: Dictionary, h: Hasard) -> void:
+	for z in T.zones:
+		if z[3] != "ravin": continue
+		var cote := float(z[2])
+		var sc := float(z[0]) + h.random() * 6.0
+		while sc < float(z[1]):
+			var zb := Piste.zoneBord(z, sc)
+			if h.random() < 0.6:
+				if T.decor in MURETS_LEVRE and h.random() < 0.4:
+					_ajoute(T, route, MURET, T.pos2(sc, cote * (zb - 0.1)), 0.32, 0.32, 1.2 + 1.4 * h.random(), T.headingAt(sc) + (h.random() - 0.5) * 0.1, sc, h, ECART)
+				else:
+					var vu := 0.6 + 0.5 * h.random()
+					_ajoute(T, route, ROCHER, T.pos2(sc, cote * (zb - 0.2)), vu * 0.85, vu, 0.0, h.random() * TAU, sc, h, ECART)
+			sc += 5.0 + 9.0 * h.random()
+
+
+## Où commence une zone (Piste.zones) de ce côté, en sc, du centre de la route ; INF s'il n'y en a pas.
+func _zoneBord(T: Piste, sc: float, cote: float) -> float:
+	var res := INF
+	for z in T.zones:
+		if float(z[2]) == cote: res = minf(res, Piste.zoneBord(z, sc))
+	return res
 
 
 ## Où commence la forêt d'une spéciale (Piste.foret), du centre de la route, à ce point et de ce côté ;

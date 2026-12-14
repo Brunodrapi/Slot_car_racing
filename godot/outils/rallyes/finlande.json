@@ -43,5 +43,9 @@
  "demi": 3.7,
  "sauts_km": 0.6,
  "lieu": "La Finlande des lacs : la terre rapide, les sauts, la forêt",
- "lieu_en": "Finnish lakeland: fast gravel, jumps, forest"
+ "lieu_en": "Finnish lakeland: fast gravel, jumps, forest",
+ "zones": {
+  "lac": 0.25,
+  "champ": 0.1
+ }
 }

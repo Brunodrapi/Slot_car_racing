@@ -47,5 +47,8 @@
   8.0
  ],
  "lieu": "Kerinci : la terre rouge, la jungle, les théiers",
- "lieu_en": "Kerinci: red dirt, jungle, tea gardens"
+ "lieu_en": "Kerinci: red dirt, jungle, tea gardens",
+ "zones": {
+  "champ": 0.2
+ }
 }

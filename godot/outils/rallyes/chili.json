@@ -49,5 +49,9 @@
  "demi": 3.8,
  "sauts_km": 0.2,
  "lieu": "Le Biobío : la terre, les pins, les eucalyptus",
- "lieu_en": "Biobío: gravel, pines and eucalyptus"
+ "lieu_en": "Biobío: gravel, pines and eucalyptus",
+ "zones": {
+  "champ": 0.15,
+  "ravin": 0.08
+ }
 }

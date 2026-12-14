@@ -38,6 +38,8 @@ var voitures: Array = []
 var choix := 0
 var cartes: Array[Rect2] = []
 var entetes: Array = []           # les bandeaux des catégories : [catégorie, Rect2]
+var reglages: Array = []          # les réglages de la fiche (à l'écran) : [Rect2, « frein » ou « pneus »]
+var _aide := "pneus"              # le réglage expliqué sous les deux boutons : le dernier changé
 var bouton := Rect2()            # CHOISIR LE RALLYE / LA SPÉCIALE
 var _voirChoix := false          # au clavier : la page défile jusqu'à la carte choisie
 var _bornes := {}                # pour chaque mesure : [le plus petit, le plus grand] des voitures de rallye
@@ -134,12 +136,13 @@ func _garage() -> void:
 	var groupes := _groupes()
 	cartes.clear()
 	entetes.clear()
+	reglages.clear()
 	cartes.resize(voitures.size())
 	if tel:
 		# debout : la voiture choisie, puis chaque catégorie (son bandeau, ses voitures sur deux colonnes ; la
 		# page défile) ; le bouton reste en bas
 		var hBas := 84.0
-		var fiche := Rect2(marge, hb + marge, W - 2 * marge, 400)
+		var fiche := Rect2(marge, hb + marge, W - 2 * marge, 462)
 		var cols := 2
 		var ecart := 10.0
 		var wc := (W - 2 * marge - ecart) / cols
@@ -254,7 +257,7 @@ func _montreChoix(hBas: float) -> void:
 func _fiche(v: Dictionary, r: Rect2) -> void:
 	_carte(r)
 	var m := 14.0 if tel else 20.0
-	var hImg := clampf(r.size.y * 0.44, 130.0, 300.0) if not tel else 150.0
+	var hImg := clampf(r.size.y * 0.36, 130.0, 300.0) if not tel else 150.0
 	# le sol du studio : une bande plus claire sous la voiture
 	var studio := Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, hImg)
 	draw_rect(studio, Color("#f3e2bd"))
@@ -291,17 +294,23 @@ func _fiche(v: Dictionary, r: Rect2) -> void:
 		Style.texte(self, t[0], Vector2(xp + 8, y + hp * 0.5 + fP * 0.36), fP, t[2])
 		xp += wp + 6
 	y += hp + (12 if tel else 18)
-	# les barres : où elle se place parmi les voitures de rallye (un quart de barre pour la dernière)
+	# les barres : où elle se place parmi les voitures de rallye (un quart de barre pour la dernière) ; le freinage
+	# et les pneus choisis (plus bas) y comptent : le frein, l'accélération
+	var R := App.reglages
+	var pneu: Dictionary = Rallye.PNEUS[Rallye.pneusChoisis(R)]
+	var facteurs := { brake = Rallye.frein(R), accel = float(pneu.accel) }
 	var mesures := [["statSpeed", "vmax"], ["statAccel", "accel"], ["statBrake", "brake"], ["statGrip", "grip"]]
 	var fB := 13 if tel else 16
 	var hB := 8.0 if tel else 10.0
-	var pas := minf((r.end.y - m - y) / mesures.size(), 34.0 if tel else 46.0)
+	var fD := 11 if tel else 13
+	var hR := (26.0 if tel else 30.0) + 8 + 2 * (fD + 4)
+	var pas := minf((r.end.y - m - hR - y) / mesures.size(), 34.0 if tel else 46.0)
 	var lLab := 0.0
 	for me in mesures: lLab = maxf(lLab, Style.largeur(Textes.t(me[0]), fB))
 	for me in mesures:
 		var b: Array = _bornes[me[1]]
-		var val := float(v.get(me[1], 0.0))
-		var f := 0.25 + 0.75 * (val - float(b[0])) / maxf(1e-6, float(b[1]) - float(b[0]))
+		var val := float(v.get(me[1], 0.0)) * float(facteurs.get(me[1], 1.0))
+		var f := clampf(0.25 + 0.75 * (val - float(b[0])) / maxf(1e-6, float(b[1]) - float(b[0])), 0.05, 1.0)
 		Style.texte(self, Textes.t(me[0]), Vector2(x, y + pas * 0.5 + fB * 0.36), fB, Paddock.PC_MUET)
 		var bx := x + lLab + 14
 		var barre := Rect2(bx, y + pas * 0.5 - hB / 2, x + place - bx, hB)
@@ -310,6 +319,69 @@ func _fiche(v: Dictionary, r: Rect2) -> void:
 		# les crans, comme une jauge
 		for c in range(1, 10): draw_line(Vector2(bx + barre.size.x * c / 10.0, barre.position.y), Vector2(bx + barre.size.x * c / 10.0, barre.end.y), Paddock.PC_CREME, 1.5)
 		y += pas
+	_reglages(Rect2(x, r.end.y - m - hR, place, hR), fD)
+
+
+## LE FREINAGE ET LES PNEUS (Rallye.FREINS, Rallye.PNEUS ; Bruno : « il faut que je puisse choisir mon niveau de
+## freinage aussi en rally », « ce serait cool de pouvoir choisir le type de pneu ») : deux boutons qui passent
+## au choix suivant (au clavier, F et P), pour toutes les voitures ; dessous, ce que fait le dernier changé.
+func _reglages(r: Rect2, fD: int) -> void:
+	var R := App.reglages
+	var hp := 26.0 if tel else 30.0
+	var fP := 12 if tel else 15
+	var boutons_ := [["frein", Textes.t("rallyBrake"), Textes.t("rallyBrake_%d" % Rallye.freinChoisi(R))],
+		["pneus", Textes.t("rallyTyres"), Textes.t("rallyTyre_" + Rallye.pneusChoisis(R))]]
+	var xb := r.position.x
+	var wb := (r.size.x - 8) / 2
+	for b in boutons_:
+		var rb := Rect2(xb, r.position.y, wb, hp)
+		reglages.append([rb, b[0]])
+		Style.biseau(self, rb, Paddock.PC_ENCRE if _aide != b[0] else Paddock.PC_ROUGE)
+		var lab := String(b[1]) + " · "
+		var fp := fP
+		while fp > 9 and Style.largeur(lab + String(b[2]), fp) + 34 > wb: fp -= 1
+		Style.texte(self, lab, Vector2(rb.position.x + 10, rb.get_center().y + fp * 0.36), fp, Color(Paddock.PC_CREME, 0.7))
+		Style.texte(self, String(b[2]), Vector2(rb.position.x + 10 + Style.largeur(lab, fp), rb.get_center().y + fp * 0.36), fp, Paddock.PC_CREME)
+		# la petite flèche : on passe au suivant
+		var cx := rb.end.x - 14
+		var cy := rb.get_center().y
+		draw_colored_polygon(PackedVector2Array([Vector2(cx - 3, cy - 5), Vector2(cx + 3, cy), Vector2(cx - 3, cy + 5)]), Paddock.PC_CREME)
+		xb += wb + 8
+	var aide := ""
+	if _aide == "frein": aide = Textes.t("rallyBrake_sous", roundi(Rallye.frein(R) * 100))
+	else: aide = _aidePneus(Rallye.pneusChoisis(R))
+	var y := r.position.y + hp + 8 + fD
+	for l in _lignes(aide, fD, r.size.x).slice(0, 2):
+		Style.texte(self, l, Vector2(r.position.x, y), fD, Paddock.PC_MUET)
+		y += fD + 4
+
+
+## Ce que font ces pneus, surface par surface (sur les pneus terre), et sur l'accélération.
+static func _aidePneus(p: String) -> String:
+	if p == "terre": return Textes.t("rallyTyre_terre_sous")
+	var d: Dictionary = Rallye.PNEUS[p]
+	var noms := { Rallye.TERRE: "solTerre", Rallye.ASPHALTE: "solAsphalte", Rallye.NEIGE: "solNeige", Rallye.GLACE: "solGlace" }
+	var morceaux := []
+	var ordre := Rallye.SOLS.duplicate()
+	ordre.sort_custom(func(a, b): return float(d.adh[a]) > float(d.adh[b]))
+	for code in ordre:
+		morceaux.append("%s %s" % [Textes.t(noms[code]), _pourcent(float(d.adh[code]))])
+	morceaux.append("%s %s" % [Textes.t("rallyTyreAccel"), _pourcent(float(d.accel))])
+	return " · ".join(morceaux)
+
+
+static func _pourcent(f: float) -> String:
+	var p := roundi((f - 1.0) * 100)
+	return ("+%d %%" % p) if p >= 0 else ("−%d %%" % -p)
+
+
+func _changeReglage(quoi: String) -> void:
+	var R := App.reglages
+	if quoi == "frein": R.freinRallye = (Rallye.freinChoisi(R) + 1) % Rallye.FREINS.size()
+	else: R.pneusRallye = Rallye.PNEUS_ORDRE[(Rallye.PNEUS_ORDRE.find(Rallye.pneusChoisis(R)) + 1) % Rallye.PNEUS_ORDRE.size()]
+	_aide = quoi
+	App.sauve()
+	queue_redraw()
 
 
 func _carteVoiture(i: int, r: Rect2) -> void:
@@ -689,6 +761,10 @@ func _touche(p: Vector2) -> void:
 		_continue()
 		return
 	if p.y < hb: return
+	for b in reglages:
+		if b[0].has_point(p):
+			_changeReglage(b[1])
+			return
 	var q := p + Vector2(0, defile if tel else 0.0)
 	for i in cartes.size():
 		if cartes[i].has_point(q):
@@ -781,6 +857,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		_continue()
+		return
+	elif e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_F or e.keycode == KEY_P):
+		_changeReglage("frein" if e.keycode == KEY_F else "pneus")
+		get_viewport().set_input_as_handled()
 		return
 	elif e.is_action_pressed("ui_down"):
 		choix = _voisine(1)

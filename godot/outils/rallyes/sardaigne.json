@@ -44,5 +44,8 @@
  "sauts_km": 0.15,
  "foret": false,
  "lieu": "La côte est : la terre claire, le granite, le maquis",
- "lieu_en": "The east coast: pale gravel, granite, scrubland"
+ "lieu_en": "The east coast: pale gravel, granite, scrubland",
+ "zones": {
+  "ravin": 0.15
+ }
 }

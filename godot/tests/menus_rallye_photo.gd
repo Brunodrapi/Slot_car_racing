@@ -3,6 +3,7 @@
 ## rallye complet après deux spéciales, l'assistance d'une voiture cabossée à 35 % (classement.png), puis à
 ## l'arrivée (classement-fin.png).
 ## GRIP_ECRANS="speciales-nuit,rallyes-nuit,…" : d'autres écrans (de nuit), ou moins, dans cet ordre.
+## GRIP_PNEUS=neige, GRIP_FREIN=3 : les pneus et le freinage choisis au garage (Rallye.PNEUS, Rallye.FREINS).
 ##   xvfb-run -a godot --path godot --resolution 1280x720 tests/menus_rallye_photo.tscn -- <dossier>
 ##   GRIP_TACTILE=1 GRIP_CSS=390 xvfb-run -a godot --path godot --resolution 1170x2532 tests/menus_rallye_photo.tscn -- <dossier>
 extends Node
@@ -17,6 +18,8 @@ func _ready() -> void:
 	if OS.get_environment("GRIP_LANGUE") != "": R.langue = OS.get_environment("GRIP_LANGUE")
 	R.speciale = "montecarlo-1"
 	R.voitureRallye = "lancia-delta-s4-1986"
+	if OS.get_environment("GRIP_PNEUS") != "": R.pneusRallye = OS.get_environment("GRIP_PNEUS")
+	if OS.get_environment("GRIP_FREIN") != "": R.freinRallye = int(OS.get_environment("GRIP_FREIN"))
 	if not R.has("recordsRallye"): R.recordsRallye = {}
 	R.recordsRallye["montecarlo-1/lancia-delta-s4-1986/pointe"] = 514.44
 	get_tree().create_timer(90.0, true, false, true).timeout.connect(func(): print("trop long"); get_tree().quit(1))

@@ -40,5 +40,8 @@
   9.0
  ],
  "lieu": "Aichi et Gifu : l'asphalte étroit sous les cèdres",
- "lieu_en": "Aichi and Gifu: narrow tarmac under the cedars"
+ "lieu_en": "Aichi and Gifu: narrow tarmac under the cedars",
+ "zones": {
+  "ravin": 0.12
+ }
 }
