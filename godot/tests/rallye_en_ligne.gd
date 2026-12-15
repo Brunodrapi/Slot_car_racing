@@ -141,10 +141,14 @@ func _ready() -> void:
 	SalonRallye.regle({ format = "choix", speciales = ["suede-2", "pologne-3"], nuit = OS.get_environment("GRIP_NUIT") == "1", degats = true, assistance = true })
 	await get_tree().create_timer(0.3).timeout
 	_verifie(Reseau.net.canStart(), "la table est prête")
+	# les pneus choisis à la table (la carte de la prochaine spéciale : la Suède, la neige) : la spéciale les prend
+	rg.pneusRallye = "terre"
+	e._choisitPneus("neige")
 	e._depart()
 	# ES 1
 	var c := await _spéciale("es1", true)
 	var p := c.player
+	_verifie(p.pneus == Rallye.PNEUS.neige.adh and p.pneusAccel == Rallye.PNEUS.neige.accel, "ES 1 sur les clous choisis à la table")
 	var tole := p.enfoncement.duplicate()
 	var etat := 0.0
 	for z in tole: etat = maxf(etat, z / Voiture.ENFONCE_max)

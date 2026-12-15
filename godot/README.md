@@ -942,6 +942,17 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     table ne garde que l'id de la spéciale : son aperçu vient de `Rallye.infoSpeciale`). La première
     spéciale garde le choix du garage. `tests/menus_rallye_photo.tscn` touche les pneus asphalte
     (classement-pneus.png).
+  - *Le frein et les pneus à la table en ligne* (Bruno : « Le salon en ligne doit offrir les mêmes
+    options ») : la carte TA VOITURE de la table a, sous la voiture, les deux boutons du garage, FREINAGE et
+    PNEUS (F et P au clavier), et la ligne qui dit ce que fait le dernier changé ; dessous, la carte PNEUS POUR
+    L'ES n de l'assistance, pour la spéciale que la table courra ensuite — la première de l'épreuve, ou
+    pendant un rallye la suivante, déjà avant que l'hôte passe à la suite (`SalonRallye._prochaine` : ses
+    propres résultats, de la même graine). Pendant un rallye, la voiture reste « gardée jusqu'à l'arrivée »
+    mais la carte demeure, pour le frein et les pneus ; qui REGARDE n'a pas de pneus à choisir. Chacun règle
+    pour lui seul : rien ne passe sur le fil, la spéciale prend ses réglages (`CourseEnLigne`). Le garage,
+    l'assistance et la table dessinent ces réglages avec le même code (`scripts/ui/reglages_rallye.gd`,
+    `ReglagesRallye`). À l'ordinateur, la carte de la voiture est un peu moins haute (132 au lieu de 160) :
+    à deux pilotes, tout tient au-dessus de la barre du bas ; à trois et plus, la page défile.
   - Les 90 spéciales sont refaites (la corde, les sauts, les zones) : leurs anciens records ne se comparent
     plus tout à fait.
 - **La spéciale du croquis** (Bruno : « Exemple d'un tracé voir PJ », un trait à main levée, une croix verte
@@ -1253,7 +1264,8 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
   jour, de nuit, etc. ») : MULTIJOUEUR mène à la table d'un rallye (`scripts/ui/salon_rallye.gd`, qui
   remplace le salon des circuits au téléphone comme à l'ordinateur ; `scripts/reseau/rallye_table.gd`).
   - *L'entrée* : OUVRIR UNE TABLE (un code de quatre lettres) ou REJOINDRE avec le code d'un ami.
-  - *La table* : les pilotes (leur voiture, hôte, toi, prêt ou non) ; TA VOITURE, une voiture de rallye, ‹ › ;
+  - *La table* : les pilotes (leur voiture, hôte, toi, prêt ou non) ; TA VOITURE, une voiture de rallye, ‹ ›,
+    son FREINAGE et ses PNEUS (comme au garage), et PNEUS POUR L'ES n (comme à l'assistance) ;
     l'ÉPREUVE — RALLYE COMPLET (un rallye, ‹ › ou toucher sa carte pour le prendre dans la liste des rallyes ;
     ses spéciales et leurs kilomètres) ou SPÉCIALES AU CHOIX (« + AJOUTER UNE SPÉCIALE » ouvre la liste des
     rallyes, on y touche une spéciale de n'importe quel rallye, ✕ la retire ; jusqu'à 12, dans l'ordre où on les
@@ -1299,8 +1311,10 @@ rallye (Stand de frites, `Rallye.CIRCUIT`) n'a plus de carte à l'accueil.
     GRIP_CSS=390` au téléphone) : le calcul (les spéciales d'un rallye, le forfait, le classement, la suite,
     la fin), l'entrée, la table de l'hôte, le rallye suivant, les spéciales au choix ajoutées par la liste des
     rallyes, la nuit sans dégâts, la table gardée, un rallye en cours (rien ne change, ARRÊTER), la table d'un
-    invité, PRÊT, REGARDER / PILOTER, la spéciale en cours sans lui. `tests/rallye_en_ligne.tscn`, de bout en
-    bout (et `GRIP_NUIT=1` : de nuit) : deux spéciales courues en ligne (le pilote automatique ; Léa roule,
+    invité, PRÊT, REGARDER / PILOTER, la spéciale en cours sans lui ; FREINAGE, PNEUS et un pneu touchés à la
+    table, la prochaine spéciale (la première, l'ES 3 en cours, l'ES 4 avant que l'hôte passe à la suite), et
+    la page descendue (51c, 55b). `tests/rallye_en_ligne.tscn`, de bout en
+    bout (et `GRIP_NUIT=1` : de nuit) : les clous choisis à la table et pris par l'ES 1, deux spéciales courues en ligne (le pilote automatique ; Léa roule,
     menée par le test), la voiture de Léa jamais dessinée, la voiture cabossée, arrivé : le direct sur Léa,
     L'AVANCÉE, › vers sa propre voiture, AUTO, le panneau du spectateur (QUITTER) ; Léa au forfait,
     l'assistance partielle, la tôle et le temps d'assistance retrouvés à la spéciale suivante, le classement

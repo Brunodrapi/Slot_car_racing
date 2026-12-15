@@ -6,7 +6,9 @@
 ## debout ou d'un écran de 720 de haut. App.aller("salon") y mène, au téléphone comme à l'ordinateur.
 ##
 ## L'ENTRÉE : ouvrir une table (son code de quatre lettres), ou rejoindre celle d'un ami avec le sien.
-## LA TABLE : les pilotes (leur voiture, prêts ou non) ; ta voiture de rallye (‹ ›) ; l'épreuve — RALLYE
+## LA TABLE : les pilotes (leur voiture, prêts ou non) ; ta voiture de rallye (‹ ›), ton frein et tes pneus
+## (Bruno : « le salon en ligne doit offrir les mêmes options » : les boutons du garage, et les pneus de la
+## spéciale qu'on va courir, comme à l'assistance — ReglagesRallye) ; l'épreuve — RALLYE
 ## COMPLET (un rallye : ‹ ›, ou toucher sa carte pour le choisir dans la liste des rallyes) ou SPÉCIALES AU
 ## CHOIX (prises dans n'importe quels rallyes, dans l'ordre où on les ajoute) — ; JOUR / NUIT, DÉGÂTS,
 ## ASSISTANCE. L'hôte règle, les autres voient. Un rallye en cours (Net.table.championnat) : où on en est et
@@ -35,6 +37,7 @@ var _elan := 0.0
 var zones: Array = []            # ce qu'on touche dans la page (qui défile) : [Rect2, Callable]
 var fixes: Array = []            # ce qu'on touche hors de la page (la barre du bas) : [Rect2, Callable]
 var _rectCode := Rect2()
+var _aide := "pneus"             # le réglage expliqué sous FREIN et PNEUS : le dernier changé
 
 
 func _ready() -> void:
@@ -155,6 +158,21 @@ func _programme() -> Dictionary:
 	return p if p is Dictionary else {}
 
 
+## La spéciale que la table courra ensuite : [son numéro (1…), son id], ou [] (pas de spéciale). Pendant un
+## rallye, la suivante de la sienne — même avant que l'hôte passe à la suite (ses propres résultats,
+## App.championnatResultats, du même programme : sa graine) ; sinon, la première de l'épreuve.
+func _prochaine() -> Array:
+	var p := _programme()
+	if enCours(p):
+		var m: Array = p.get("manches", [])
+		var i := int(p.get("index", 0))
+		var fait: Dictionary = App.championnatResultats
+		if RallyeTable.du(fait) and int(fait.get("graine", -1)) == int(p.get("graine", -2)): i = maxi(i, int(fait.get("faites", 0)))
+		return [i + 1, String(m[i].get("circuit", ""))] if i < m.size() else []
+	var l := RallyeTable.speciales(_rallye())
+	return [1, String(l[0])] if l.size() else []
+
+
 func _libre() -> bool:
 	return net.state == "lobby" and net.creator and not enCours(_programme())
 
@@ -195,6 +213,23 @@ func _voiture(d: int) -> void:
 	App.reglages.voitureRallye = String(voitures[(i + d + voitures.size()) % voitures.size()].id)
 	App.sauve()
 	if net.state == "lobby": _voitureNet()
+	queue_redraw()
+
+
+## FREIN ou PNEUS (les boutons, F et P) : le suivant, gardé dans les réglages — la spéciale le prend
+## (CourseEnLigne), comme seul.
+func _changeReglage(quoi: String) -> void:
+	if net.state != "lobby": return
+	ReglagesRallye.change(quoi)
+	_aide = quoi
+	queue_redraw()
+
+
+## Les pneus touchés dans la carte de la prochaine spéciale.
+func _choisitPneus(p: String) -> void:
+	if net.state != "lobby": return
+	ReglagesRallye.choisit(p)
+	_aide = "pneus"
 	queue_redraw()
 
 
@@ -430,8 +465,10 @@ func _table() -> float:
 	var y0 := hb + (12.0 if tel else 20.0)
 	var p := _programme()
 	var avecClassement := enCours(p) or not (p.get("temps", {}) as Dictionary).is_empty()
-	# (pendant un rallye, sa voiture ne change plus : la liste des pilotes la montre, le classement prend sa place)
-	var voiture := not enCours(p)
+	# (pendant un rallye, sa voiture ne change plus, mais son frein et ses pneus si : sa carte reste, sauf à
+	# qui regarde ; les pneus de la prochaine spéciale dessous)
+	var voiture := not enCours(p) or not _regarde()
+	var pneus := not _regarde() and not _prochaine().is_empty()
 	if tel:
 		var w := W - 2 * marge
 		var y := _carteEpreuve(marge, y0, w) + 12
@@ -439,12 +476,14 @@ func _table() -> float:
 		if avecClassement: y = _carteClassement(marge, y, w) + 12
 		y = _cartePilotes(marge, y, w) + 12
 		if voiture: y = _carteVoiture(marge, y, w) + 12
+		if pneus: y = _cartePneus(marge, y, w) + 12
 		return y
 	var wg := clampf((W - 3 * marge) * 0.4, 320.0, 480.0)
 	var xd := 2 * marge + wg
 	var wd := W - marge - xd
 	var yg := _cartePilotes(marge, y0, wg) + 16
 	if voiture: yg = _carteVoiture(marge, yg, wg) + 16
+	if pneus: yg = _cartePneus(marge, yg, wg) + 16
 	var yd := _carteEpreuve(xd, y0, wd) + 16
 	yd = _carteOptions(xd, yd, wd) + 16
 	if avecClassement:
@@ -505,11 +544,16 @@ func _cartePilotes(x: float, y: float, w: float) -> float:
 	return r.end.y
 
 
-## Ta voiture : son dessin, son nom, ‹ › pour en changer (pas pendant un rallye).
+## Ta voiture : son dessin, son nom, ‹ › pour en changer (pas pendant un rallye) ; dessous, FREIN et PNEUS,
+## comme au garage (ReglagesRallye.boutons), et ce que fait le dernier changé.
 func _carteVoiture(x: float, y: float, w: float) -> float:
 	var bloque := enCours(_programme())
-	var h := 132.0 if tel else 160.0
-	var r := Rect2(x, y, w, h)
+	# (à l'ordinateur, moins haute qu'avant les réglages : à deux pilotes, la carte des pneus tient encore
+	# au-dessus de la barre du bas)
+	var h := 132.0
+	var fD := 11 if tel else 13
+	var hR := ReglagesRallye.hauteur(fD, tel)
+	var r := Rect2(x, y, w, h + hR + 10)
 	_carte(r)
 	var fE := 12 if tel else 14
 	Style.texte(self, Textes.t("rallyYourCar"), Vector2(x + 14, y + 22), fE, Paddock.PC_MUET)
@@ -519,15 +563,28 @@ func _carteVoiture(x: float, y: float, w: float) -> float:
 	if bloque and mine is Dictionary: id = String(mine.get("modelId", id))
 	# (sa catégorie, en haut à droite ; ‹ › passent d'une voiture à l'autre dans l'ordre du garage)
 	if not bloque: Style.texte(self, Textes.t("rallyCat_" + String(Catalogue.voiture(id).get("categorie", "horsSerie"))), Vector2(x + 14, y + 22), 11 if tel else 13, Paddock.PC_ROUGE, HORIZONTAL_ALIGNMENT_RIGHT, w - 28)
-	_dessin(id, Rect2(x + 56, y + 30, w - 112, h - 66))
+	_dessin(id, Rect2(x + 56, y + 28, w - 112, h - 62))
 	var nom := String(Catalogue.voiture(id).get("nom", id))
 	var fN := _ajuste(nom, 16 if tel else 19, w - 112)
-	Style.texte(self, nom, Vector2(x, r.end.y - 14), fN, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, w)
+	Style.texte(self, nom, Vector2(x, y + h - 14), fN, Paddock.PC_ENCRE, HORIZONTAL_ALIGNMENT_CENTER, w)
 	if not bloque and net.state == "lobby":
 		for d in [-1, 1]:
 			var zr := Rect2(x if d < 0 else x + w - 52, y + 28, 52, h - 36)
 			_chevron(zr.get_center(), d, 13.0, Paddock.PC_ROUGE)
 			zones.append([zr, _voiture.bind(d)])
+	for b in ReglagesRallye.boutons(self, Rect2(x + 14, y + h, w - 28, hR), fD, tel, _aide):
+		if net.state == "lobby": zones.append([b[0], _changeReglage.bind(b[1])])
+	return r.end.y
+
+
+## LES PNEUS DE LA PROCHAINE SPÉCIALE, comme à l'assistance (ReglagesRallye.carte) : la part de chaque
+## surface, sa bande, les trois pneus et leur adhérence sur elle ; toucher un pneu le choisit (P : le suivant).
+func _cartePneus(x: float, y: float, w: float) -> float:
+	var pr := _prochaine()
+	var S := Rallye.infoSpeciale(String(pr[1]))
+	var r := Rect2(x, y, w, ReglagesRallye.hauteurCarte(S, int(pr[0]), w, tel))
+	for o in ReglagesRallye.carte(self, r, S, int(pr[0]), tel):
+		if net.state == "lobby": zones.append([o[0], _choisitPneus.bind(o[1])])
 	return r.end.y
 
 
@@ -859,7 +916,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_ouvre(true)
 		return
-	if e.is_action_pressed("ui_accept"):
+	if e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_F or e.keycode == KEY_P):
+		_changeReglage("frein" if e.keycode == KEY_F else "pneus")
+	elif e.is_action_pressed("ui_accept"):
 		if net.creator: _depart()
 		else: _pret()
 	elif e.is_action_pressed("ui_left") or e.is_action_pressed("ui_right"):

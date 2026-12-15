@@ -1,7 +1,8 @@
 ## La table du rallye en ligne (scripts/ui/salon_rallye.gd, RallyeTable), sur une salle factice sans réseau
 ## où deux amis simulés sont assis : l'entrée, la table de l'hôte (rallye complet, puis spéciales au choix
 ## prises par le choix des rallyes, la nuit, sans dégâts), un rallye en cours et son classement, la table
-## d'un invité. Et le calcul : les temps d'une spéciale (le forfait de qui n'arrive pas), le classement,
+## d'un invité ; ton frein et tes pneus à la table (touchés comme au garage, et les pneus de la prochaine
+## spéciale, avant et pendant un rallye). Et le calcul : les temps d'une spéciale (le forfait de qui n'arrive pas), le classement,
 ## la spéciale suivante, la fin du rallye.
 ##
 ##   xvfb-run -a godot --path godot --resolution 1280x720 res://tests/table_rallye_photo.tscn -- <dossier>
@@ -101,6 +102,7 @@ func _ready() -> void:
 	_calcul()
 	var rg: Dictionary = App.reglages
 	rg.langue = "fr"; rg.nom = "Bruno"; rg.voitureRallye = "lancia-delta-s4-1986"; rg.erase("tableRallye")
+	rg.pneusRallye = "terre"; rg.freinRallye = 1
 	await get_tree().create_timer(0.4).timeout
 	App.aller("salon")
 	await get_tree().create_timer(0.6).timeout
@@ -118,6 +120,27 @@ func _ready() -> void:
 	_verifie(bool(Reseau.net.mine.ready) and Reseau.net.mine.car.modelId == "lancia-delta-s4-1986", "l'hôte : prêt d'office, sa Delta S4 sur le fil")
 	_verifie(not Reseau.net.canStart(), "Marco pas prêt : pas de départ")
 	await _photo("51-table-hote")
+	# ton frein et tes pneus, comme au garage ; les pneus de la première spéciale, comme à l'assistance
+	var l1 := RallyeTable.speciales(Reseau.net.table.rallye)
+	_verifie(e._prochaine() == [1, String(l1[0])], "la prochaine spéciale : la première de l'épreuve (%s)" % str(e._prochaine()))
+	var touche := func(methode: String, arg: String) -> bool:
+		for z in e.zones:
+			if (z[1] as Callable).get_method() == methode and (z[1] as Callable).get_bound_arguments() == [arg]:
+				z[1].call()
+				return true
+		return false
+	var frein0 := Rallye.freinChoisi(App.reglages)
+	_verifie(touche.call("_changeReglage", "frein") and Rallye.freinChoisi(App.reglages) != frein0, "FREIN touché : le freinage suivant (%d → %d)" % [frein0, Rallye.freinChoisi(App.reglages)])
+	_verifie(touche.call("_choisitPneus", "neige") and Rallye.pneusChoisis(App.reglages) == "neige", "un pneu touché dans la carte de la spéciale : les clous")
+	_verifie(touche.call("_changeReglage", "pneus") and Rallye.pneusChoisis(App.reglages) == "terre", "PNEUS touché : les suivants (terre)")
+	touche.call("_choisitPneus", "neige")
+	await _photo("51b-table-reglages")
+	# (au téléphone, ta voiture et les pneus sont en bas de la page : on y descend)
+	e.defile = e.defileMax
+	e.queue_redraw()
+	await _photo("51c-table-reglages-bas")
+	e.defile = 0.0
+	e.queue_redraw()
 	e._rallyeDecale(1)
 	_verifie(Reseau.net.table.rallye.id == "suede", "› : le rallye suivant (la Suède)")
 	salle.autres[1].q.ready = true
@@ -154,7 +177,18 @@ func _ready() -> void:
 	e.regle({ id = "kenya" })
 	e._voiture(1)
 	_verifie(Reseau.net.table.rallye.id == "montecarlo" and Reseau.net.mine.car.modelId == "lancia-delta-s4-1986", "en cours : l'épreuve et la voiture ne changent plus")
+	_verifie(e._prochaine() == [3, String(p.manches[2].circuit)], "en cours : les pneus de l'ES 3 (%s)" % str(e._prochaine()))
+	# ses résultats de l'ES 3 arrivés, l'hôte pas encore passé à la suite : déjà l'ES 4
+	App.championnatResultats = RallyeTable.attribue(p, course([280.0, 281.0, 282.0]))
+	_verifie(e._prochaine() == [4, String(p.manches[3].circuit)], "sa spéciale finie, avant l'hôte : les pneus de l'ES 4")
+	App.championnatResultats = {}
+	e.queue_redraw()
 	await _photo("55-rallye-en-cours")
+	e.defile = e.defileMax
+	e.queue_redraw()
+	await _photo("55b-rallye-en-cours-bas")
+	e.defile = 0.0
+	e.queue_redraw()
 	e._arrete()
 	_verifie((Reseau.net.table.championnat as Dictionary).is_empty(), "ARRÊTER LE RALLYE")
 	Reseau.net.leave()
@@ -183,6 +217,7 @@ func _ready() -> void:
 	_verifie(bool(Reseau.net.mine.get("spectator", false)) and not bool(Reseau.net.mine.ready) and e._pilotes().size() == 2 and e._spectateurs().size() == 1,
 		"REGARDER : spectateur, hors de la grille (2 pilotes, 1 spectateur)")
 	_verifie(e._statut() == Textes.t("rallyWatching"), "REGARDER : « tu regardes »")
+	_verifie(not e.zones.any(func(z): return (z[1] as Callable).get_method() == "_choisitPneus"), "REGARDER : pas de pneus à choisir")
 	await _photo("58-invite-regarde")
 	# une spéciale part sans lui pendant qu'il est pilote : on lui dit qu'il peut la regarder
 	e._basculeRegarde()
