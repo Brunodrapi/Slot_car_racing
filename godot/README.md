@@ -480,6 +480,50 @@ Cela se fait en deux étapes.
 Le résultat est le rendu du jeu web, mais peint par la carte graphique, net à tous les zooms, sans
 rien redessiner image par image.
 
+## La nuit : quinze lumières par carreau
+
+Bruno : « j'ai encore des zones qui coupent les feux en mode nuit ». Les phares du joueur
+s'éteignaient par endroits, net au bord d'un carreau du décor, dès qu'il roulait au milieu des autres
+voitures. C'était le cas sur tous les circuits.
+
+- **La cause.** Godot n'éclaire un objet dessiné qu'avec ses 15 premières lumières. C'est vrai dans
+  les deux moteurs : celui du web et celui des ordinateurs et des téléphones. Ce n'est pas réglable.
+  - Les « premières » sont celles entrées les premières dans la scène.
+  - Une lumière compte pour un carreau de 64 m dès que le cadre droit de la lumière tournée touche
+    celui du carreau. Un faisceau de 36 m en biais compte ainsi sur 34 m × 34 m.
+  - Avant, chaque voiture portait quatre lumières : deux faisceaux et deux feux arrière. Le joueur, posé
+    en dernier sur la grille, passait après toutes les autres.
+  - Avec douze voitures, il y avait jusqu'à 29 lumières sur un carreau. Les phares du joueur étaient
+    ceux que Godot laissait tomber.
+- **Le remède** (`scripts/nuit.gd`).
+  - Les deux faisceaux d'une voiture ne font plus qu'une lumière. Sa texture est faite pour l'écart de
+    ses phares (`Nuit.paire`, 10 ms) : c'est la somme exacte des deux faisceaux d'avant, avec le même
+    dessin. Si un phare est cassé, il reste un faisceau seul.
+  - Les feux arrière ne sont une lumière qu'au freinage. Allumés sans freiner, leur reflet sur la route
+    ne pesait que 0,035 : rien à l'œil, mais il prenait deux places sur 15. Leur lueur rouge, dessinée à
+    part, ne change pas.
+  - L'ordre est fixé (`Nuit.ordonne`). D'abord les phares de la voiture suivie (le joueur, ou celle que
+    regarde le spectateur), puis ceux des autres. Ensuite les projecteurs et la galerie de Monaco.
+    Enfin les feux arrière : s'il faut en perdre, ce sont eux, et leur lueur reste.
+  - Douze voitures et trois projecteurs tiennent dans les 15 places.
+- **La mesure** : `tests/phares_nuit.tscn`. Sur chaque circuit, la voiture du joueur est posée tous les
+  40 m, de nuit. Elle est seule (contre-la-montre) ou au milieu d'un peloton de onze voitures
+  (`GRIP_MODE=race`). À chaque arrêt, le test mesure ce que ses phares ajoutent à la route devant elle.
+  Il compte aussi les lumières de chaque carreau à l'écran, avec la règle de Godot.
+
+  | 14 circuits, de nuit | avant (0.57.14) | après (0.57.15) |
+  |---|---|---|
+  | peloton de 12 voitures | phares du joueur : +0,00 (médiane), éteints sur plus de la moitié du tour ; jusqu'à 25 à 29 lumières sur un carreau | +0,16 sur chaque circuit, 0 coupure en 1 045 arrêts ; 11 lumières au plus sur un carreau |
+  | joueur seul | sans coupure | +0,165, 0 coupure en 519 arrêts ; 6 lumières au plus (la galerie de Monaco) |
+
+  Le moteur des ordinateurs et des téléphones (Vulkan, `--rendering-method mobile`) donne le même
+  résultat (Monza et Spa, en peloton).
+
+  ```
+  xvfb-run -a -s "-screen 0 1280x720x24" godot --path godot --rendering-method gl_compatibility --resolution 640x360 res://tests/phares_nuit.tscn -- <dossier>
+  GRIP_MODE=race (le peloton) · GRIP_CIRCUITS=monza,spa · GRIP_PAS=40 · GRIP_ARRETS=80,160 (photos)
+  ```
+
 ## Le multijoueur
 
 Il y a deux réseaux, selon la version :
@@ -737,6 +781,7 @@ js/analytics.js) ; la page des statistiques ne montre donc plus que ce que le je
 | `tests/visite.tscn` | une visite photographiée des écrans (Xvfb) |
 | `tests/banc_fluidite.tscn` | le banc de fluidité de la course : images/s, physique, dessins par image (voir son en-tête) |
 | `tests/mecanos_photo.tscn` | les mécaniciens de près, planche ou trait par trait, de jour ou de nuit |
+| `tests/phares_nuit.tscn` | les phares la nuit sur tous les circuits, seul ou dans le peloton : coupures et lumières par carreau |
 | `tests/recommence_ombres.tscn` | une course qui recommence ne laisse pas d'ombre sans voiture sur la piste |
 | `donnees/`, `images/`, `sons/` | tout ce que les outils sortent du jeu web |
 | `outils/` | les captures, le maillage, les sons |

@@ -592,6 +592,8 @@ func _process(dt: float) -> void:
 		vues[i].freine(c.braking and not c.herbe and (nuit == null or nuit.force <= 0))
 		poses.append([Vector2(x, y), th])
 		if c == suivie: px = x; py = y
+	# (les lumières de la voiture suivie d'abord : Godot n'en prend que 15 par carreau du décor, Nuit.ordonne)
+	if nuit: nuit.ordonne(suivie)
 	if nuit: nuit.maj(poses)
 	_camera(dt, px, py)
 	guide.visible = course.entrainement or App.reglages.guide

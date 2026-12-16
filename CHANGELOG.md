@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.15
+- Nuit : les phares ne s'éteignent plus par endroits quand on roule au milieu des autres voitures, sur tous les circuits.
+
 ## 0.57.14
 - Chronos du circuit (ordinateur et téléphone) : le record du monde de chaque voiture est en lilas, comme le record du circuit, avec le nom de son pilote dessous, et non plus sous la voiture.
 
