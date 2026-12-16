@@ -269,9 +269,9 @@
     "dcHigh": 1,
     "wheelbase": 2.27,
     "dessin": {
-      "ratio": 1.81,
+      "ratio": 2.12,
       "arriere": 0.22,
-      "avant": 0.76
+      "avant": 0.78
     }
   }
 ]
