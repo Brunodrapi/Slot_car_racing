@@ -727,12 +727,18 @@ jeu le lui demande (`Debout.verrouille`). Les tablettes tournent toujours (`test
 ## La prod
 
 Depuis la 0.57.8 (« Passer la prod sur Godot », Bruno, 30 novembre 2026), grip-game.github.io est la
-version Godot, et le ZIP d'itch.io aussi :
+version Godot, et le ZIP d'itch.io aussi. La prod porte la 0.57.16 (17 décembre 2026 : « tu peux pousser
+ces évolutions de la recette vers la prod (pas le rally par contre) » — l'essai rally vit dans
+`essais/rally`, que la prod n'exporte pas) :
 
 ```
+npm ci        # une fois par machine : terser et esbuild, pour itch.html et analytics.html
 bash godot/outils/publie-prod.sh ../grip-game.github.io --itch /tmp/grip-itch.zip
 git -C ../grip-game.github.io push origin main
 ```
+
+Le ZIP va ensuite sur la branche `itch-io` (avec son empreinte dans `archive-itch.json`), et Bruno le
+charge à la main sur la page d'itch.io.
 
 `outils/publie-prod.sh` exporte le jeu en canal « prod » (`publie-web.sh --prod <dossier>` : `grip/canal`
 passe à « prod » le temps de l'export, puis reprend « recette ») — le tableau mondial s'écrit, les tables
@@ -761,7 +767,7 @@ de connexion d'itch.io — ou des statistiques dès que le jeu est gardé hors l
 **Le ZIP d'itch.io** (`--itch`) : le jeu et ses décors, sans le pont ni les statistiques (ceux de la prod),
 ni le manifeste de l'application et ses icônes (on n'installe pas une page d'itch.io). Il est livré sur la
 branche `itch-io` du dépôt, et GitHub refuse un fichier de plus de 100 Mio : compressé au maximum, il en
-pèse 99,6 (0,43 Mo de marge en 0.57.8) ; l'outil refuse un ZIP trop lourd. L'essai de bout en bout sur ce
+pèse 99,6 (0,43 Mo de marge en 0.57.8 comme en 0.57.16) ; l'outil refuse un ZIP trop lourd. L'essai de bout en bout sur ce
 ZIP : `GRIP_JEU=<ZIP décompressé> NODE_PATH=$(npm root -g) node godot/outils/essai-itch.cjs`.
 
 **Ce qui manque encore en prod** : le jeu Godot n'envoie pas de statistiques de jeu (`analytics_ingest`,
