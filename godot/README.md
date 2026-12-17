@@ -148,6 +148,34 @@ node godot/outils/faux-supabase.js 54321 /tmp/faux.json &        # un faux Supab
 GRIP_MONDIAL_URL=http://127.0.0.1:54321 GRIP_MONDIAL_PUBLIE=1 godot --headless --path godot tests/mondial.tscn
 ```
 
+### Le nom d'office : Pilot1, Pilot2…
+
+Bruno : « change le nom par défaut quand on lance la première fois. Mets pilot avec un nombre
+incrémenté ».
+
+- **Au premier lancement**, l'écran du nom (`scripts/ui/nom.gd`) a déjà un nom dans sa case : Pilot1,
+  Pilot2, Pilot3… On le garde d'un toucher (« C'EST PARTI »), ou on tape le sien. Au clavier, il est
+  sélectionné : la première frappe le remplace. Avant, la case était vide (« Bruno42 » en gris) et le
+  bouton éteint.
+- **Le numéro vient de la base** : un compteur commun à tous les joueurs (`supabase/pilote.sql`, la
+  fonction `pilote_numero`, appelée par `Mondial.numeroPilote`). Chacun a le sien, et deux joueurs
+  neufs n'arrivent pas au tableau des records sous le même nom.
+- **Il est gardé dès qu'il arrive** (`numeroPilote` dans les réglages) : le joueur qui ferme le jeu avant
+  de valider retrouve le même, sans en prendre un autre.
+- **Il n'est demandé qu'à l'ouverture de l'écran du nom** : un joueur qui a déjà son nom n'en prend pas.
+- **Sans réseau**, ou tant que la fonction n'est pas dans la base : « Pilot » et six chiffres au hasard
+  (100 000 à 999 999, loin du compteur). Ce numéro-là n'est pas gardé : le lancement suivant redemande.
+- Le nom suit la règle de toujours : lettres et chiffres, de 2 à 14. Le compteur s'arrête à
+  999 999 999, pour que « Pilot » et ses chiffres tiennent dans 14.
+
+À faire, avec l'accord de Bruno : jouer `supabase/pilote.sql` dans la base (rejouable, il ne remet pas
+le compteur à zéro). `tests/nom_office.tscn` vérifie tout contre le faux Supabase :
+
+```
+node godot/outils/faux-supabase.js 54321 /tmp/faux.json &
+GRIP_MONDIAL_URL=http://127.0.0.1:54321 xvfb-run -a godot --path godot --resolution 1280x720 res://tests/nom_office.tscn -- <dossier> /tmp/faux.json
+```
+
 ## L'essayer
 
 | Où | Comment |
@@ -781,6 +809,7 @@ js/analytics.js) ; la page des statistiques ne montre donc plus que ce que le je
 | `tests/visite.tscn` | une visite photographiée des écrans (Xvfb) |
 | `tests/banc_fluidite.tscn` | le banc de fluidité de la course : images/s, physique, dessins par image (voir son en-tête) |
 | `tests/mecanos_photo.tscn` | les mécaniciens de près, planche ou trait par trait, de jour ou de nuit |
+| `tests/nom_office.tscn` | le nom d'office du premier lancement (Pilot1, Pilot2…), contre le faux Supabase |
 | `tests/phares_nuit.tscn` | les phares la nuit sur tous les circuits, seul ou dans le peloton : coupures et lumières par carreau |
 | `tests/recommence_ombres.tscn` | une course qui recommence ne laisse pas d'ombre sans voiture sur la piste |
 | `donnees/`, `images/`, `sons/` | tout ce que les outils sortent du jeu web |

@@ -601,11 +601,21 @@ static func messageRefus(raison: String) -> String:
 	return Textes.t(cle) if Textes.FR.has(cle) else Textes.t("refus_autre", raison)
 
 
+## LE NUMÉRO DU NOM D'OFFICE (App.nomOffice) : le compteur commun de la base, un de plus à chaque appel
+## (supabase/pilote.sql). 0 sans réseau, ou tant que la base n'a pas la fonction.
+func numeroPilote() -> int:
+	var r := await _http(HTTPClient.METHOD_POST, url() + "/rest/v1/rpc/pilote_numero",
+		["apikey: " + CLE, "Authorization: Bearer " + CLE, "Content-Type: application/json"], "{}", 8.0)
+	var n = r.rep
+	if not r.ok or not (n is float or n is int) or n < 1 or n > 999999999: return 0
+	return int(n)
+
+
 # ------------------------------------------------------------------ outils
 
-func _http(methode: int, adresse: String, entetes: PackedStringArray, corps := "") -> Dictionary:
+func _http(methode: int, adresse: String, entetes: PackedStringArray, corps := "", delai := 20.0) -> Dictionary:
 	var h := HTTPRequest.new()
-	h.timeout = 20
+	h.timeout = delai
 	# Dans un navigateur, fetch() décompresse déjà la réponse mais laisse « Content-Encoding: gzip » :
 	# HTTPRequest la décompresserait une seconde fois, échouerait, et le tableau resterait vide
 	# (comme pour les décors, decor.gd).

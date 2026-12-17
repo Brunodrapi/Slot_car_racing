@@ -4,6 +4,10 @@
 ##
 ## Au clavier, un champ, qui se nettoie à la frappe. Au doigt dans la version web, la case ouvre la fenêtre
 ## de saisie du navigateur (App.demandeTexte) : c'est elle qui fait venir le clavier du téléphone.
+##
+## Au premier lancement, le nom d'office y est déjà : Pilot et son numéro (App.nomOffice), tout sélectionné
+## au clavier pour qu'une frappe le remplace. Il arrive de la base en une fraction de seconde : tant qu'il
+## n'est pas là, la case attend, vide ; il ne remplace jamais ce que le joueur a commencé à taper.
 class_name EcranNom
 extends Control
 
@@ -19,6 +23,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var n := String(App.reglages.nom)
 	saisi = "" if n in ["Pilote", "Driver"] else App.nomPropre(n)
+	if saisi == "": saisi = App.nomOffice
 	var fond := ColorRect.new()
 	fond.color = Tel.PAPIER
 	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -59,13 +64,17 @@ func _ready() -> void:
 		champ = LineEdit.new()
 		champ.max_length = App.NOM_MAX
 		champ.text = saisi
-		champ.placeholder_text = "Bruno42"
+		champ.placeholder_text = "Pilot"
+		champ.select_all_on_focus = true
 		champ.custom_minimum_size.y = 64
 		champ.add_theme_font_override("font", Style.racing())
 		champ.add_theme_font_size_override("font_size", 32)
 		champ.add_theme_color_override("font_color", Tel.ENCRE)
 		champ.add_theme_color_override("caret_color", Tel.ENCRE)
 		champ.add_theme_color_override("font_placeholder_color", Color(Tel.ENCRE, 0.35))
+		# le nom d'office, sélectionné : lisible, dans les couleurs de l'écran
+		champ.add_theme_color_override("selection_color", Color(Tel.ROUGE, 0.22))
+		champ.add_theme_color_override("font_selected_color", Tel.ENCRE)
 		champ.add_theme_stylebox_override("normal", sb)
 		var sf := sb.duplicate() as StyleBoxFlat
 		sf.border_color = Tel.ROUGE
@@ -87,6 +96,10 @@ func _ready() -> void:
 	_allume()
 	resized.connect(_place)
 	_place.call_deferred()
+	# (après l'écran : le numéro déjà gardé arrive tout de suite, et remplit la case)
+	if saisi == "":
+		App.nomOfficeChange.connect(_nomOffice, CONNECT_ONE_SHOT)
+		App.demandeNomOffice()
 
 
 ## Un téléphone debout : 390 points de large ; un écran couché : la hauteur commande.
@@ -102,9 +115,18 @@ func _place() -> void:
 
 func _allume() -> void:
 	if lu:
-		lu.text = saisi.to_upper() if saisi != "" else "BRUNO42"
+		lu.text = saisi.to_upper() if saisi != "" else "PILOT"
 		lu.add_theme_color_override("font_color", Tel.ENCRE if saisi != "" else Color(Tel.ENCRE, 0.3))
 	bouton.eteint(not App.nomValide(saisi))
+
+
+func _nomOffice() -> void:
+	if saisi != "" or not is_inside_tree(): return
+	saisi = App.nomOffice
+	if champ:
+		champ.text = saisi
+		if champ.has_focus(): champ.select_all()
+	_allume()
 
 
 func _demande() -> void:

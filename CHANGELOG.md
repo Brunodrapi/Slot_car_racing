@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.16
+- Premier lancement : le jeu propose un nom de pilote tout prêt, Pilot1, Pilot2… (chaque joueur le sien) ; on le garde d'un toucher ou on tape le sien.
+
 ## 0.57.15
 - Nuit : les phares ne s'éteignent plus par endroits quand on roule au milieu des autres voitures, sur tous les circuits.
 

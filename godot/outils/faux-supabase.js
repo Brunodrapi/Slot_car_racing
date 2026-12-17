@@ -1,6 +1,7 @@
 // Un faux Supabase pour tests/mondial.tscn : la lecture des records, la connexion Google en PKCE
 // (« Google » accepte tout de suite et renvoie au jeu avec un code), l'échange du code, le
 // renouvellement de session et la fonction `record`. Il note ce qu'il reçoit dans <journal>.
+// Pour tests/nom_office.tscn, le compteur du nom d'office (rpc/pilote_numero, supabase/pilote.sql).
 //
 //   node godot/outils/faux-supabase.js <port> <journal.json>
 'use strict';
@@ -56,6 +57,12 @@ http.createServer((q, r) => {
       if (!/^c0ffee/.test(b.ticket || '')) return json(r, 401, { raison: 'ticket' });
       const s = session(); s.user.user_metadata = { full_name: 'Steam', fournisseur: 'steam' };
       return json(r, 200, s);
+    }
+    // le nom d'office : le numéro suivant d'un compteur commun (supabase/pilote.sql)
+    if (q.method === 'POST' && u.pathname === '/rest/v1/rpc/pilote_numero') {
+      if (q.headers.apikey !== 'sb_publishable_O5veQvYKXfUt6e7iKtrDUg_rqPC_CS9') return json(r, 401, { message: 'clé' });
+      journal.numeros = (journal.numeros || 0) + 1; note();
+      return json(r, 200, journal.numeros);
     }
     if (q.method === 'POST' && u.pathname === '/functions/v1/record') {
       const t = (q.headers.authorization || '').replace(/^Bearer /, '');

@@ -215,6 +215,32 @@ static func _copieDossier(de: String, vers: String) -> void:
 		if not sd.begins_with(".") and sd != "shader_cache" and sd != "vulkan": _copieDossier(de.path_join(sd), vers.path_join(sd))
 
 
+## LE NOM D'OFFICE (Bruno : « change le nom par défaut quand on lance la première fois. Mets pilot avec
+## un nombre incrémenté ») : au premier lancement, l'écran du nom (EcranNom) propose Pilot1, Pilot2,
+## Pilot3… — on le garde d'un toucher, ou on en tape un autre. Le numéro vient de la base : un compteur
+## commun à tous les joueurs (Mondial.numeroPilote, supabase/pilote.sql), chacun le sien, et les noms
+## ne se marchent pas dessus au tableau des records. Il est gardé dans les réglages dès qu'il arrive : le
+## joueur qui ferme le jeu avant de valider retrouve le même. Sans réseau, un numéro au hasard, de
+## 100 000 à 999 999, loin du compteur ; il n'est pas gardé, et le lancement suivant redemande.
+## On ne le demande qu'en ouvrant l'écran du nom : un joueur qui a déjà son nom ne prend pas de numéro.
+signal nomOfficeChange
+var nomOffice := ""
+var _nomOfficeDemande := false
+
+
+func demandeNomOffice() -> void:
+	if nomOffice != "" or _nomOfficeDemande: return
+	_nomOfficeDemande = true
+	var n := int(reglages.get("numeroPilote", 0))
+	if n <= 0:
+		n = await Mondial.numeroPilote()
+		if n > 0:
+			reglages.numeroPilote = n
+			sauve()
+	nomOffice = "Pilot%d" % (n if n > 0 else randi_range(100000, 999999))
+	nomOfficeChange.emit()
+
+
 ## LE NOM DU PILOTE (js/ui.js, nomPropre et nomValide) : lettres et chiffres, de 2 à 14 ; il signe les
 ## temps au tableau mondial.
 const NOM_MIN := 2
