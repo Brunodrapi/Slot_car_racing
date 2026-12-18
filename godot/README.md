@@ -168,8 +168,10 @@ incrémenté ».
 - Le nom suit la règle de toujours : lettres et chiffres, de 2 à 14. Le compteur s'arrête à
   999 999 999, pour que « Pilot » et ses chiffres tiennent dans 14.
 
-À faire, avec l'accord de Bruno : jouer `supabase/pilote.sql` dans la base (rejouable, il ne remet pas
-le compteur à zéro). `tests/nom_office.tscn` vérifie tout contre le faux Supabase :
+`supabase/pilote.sql` est dans la base depuis le 18 décembre 2026, avec l'accord de Bruno (rejouable, il ne
+remet pas le compteur à zéro). Le vérifier sans prendre de numéro : un GET sur `rpc/pilote_numero` répond
+405 « cannot execute nextval() in a read-only transaction » (404 si la fonction manquait).
+`tests/nom_office.tscn` vérifie tout contre le faux Supabase :
 
 ```
 node godot/outils/faux-supabase.js 54321 /tmp/faux.json &
