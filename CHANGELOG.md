@@ -8,6 +8,9 @@ Depuis la 0.57.0, la version Godot (`godot/`) est la base de GRIP : chaque évol
 journal du jeu web (`tools/bump.js`, et le message des publications en prod, `tools/publier.sh`), gardé
 pour l'historique.
 
+## 0.57.17
+- En ligne : changer de voiture au salon entre deux courses, sans quitter la table, se voit maintenant chez tout le monde ; la course suivante ne repart plus avec les voitures de la précédente.
+
 ## 0.57.16
 - Premier lancement : le jeu propose un nom de pilote tout prêt, Pilot1, Pilot2… (chaque joueur le sien) ; on le garde d'un toucher ou on tape le sien.
 

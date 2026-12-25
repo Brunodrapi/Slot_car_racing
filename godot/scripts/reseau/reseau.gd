@@ -93,8 +93,10 @@ func _banc() -> void:
 			"natif": App.reglages.natif = bool(o.get("on", true))
 			"nom": App.reglages.nom = String(o.get("nom", "Godot")); App.reglages.langue = String(o.get("langue", App.reglages.langue))
 			"voiture": App.reglages.voiture = String(o.get("id", "porsche991gt3r")); App.reglages.livree = int(o.get("livree", 0))
+			# un bouton de l'écran, par sa clé (meta « cle ») : comme un toucher
+			"clic": _clic(App.ecran, String(o.get("cle", "")))
 	var etat := { ecran = App.ecran.get_class() if App.ecran else "", script = App.ecran.get_script().resource_path.get_file() if App.ecran and App.ecran.get_script() else "",
-		state = net.state, code = net.code, error = net.error, busy = net.busy, creator = net.creator,
+		state = net.state, code = net.code, voiture = App.reglages.voiture, livree = App.reglages.livree, error = net.error, busy = net.busy, creator = net.creator,
 		pid = net.pid, reprise = net.reprise, avis = net.avis, canStart = net.canStart(), completedGo = net.completedGo,
 		# la mémoire du moteur (les bancs d'endurance : ce qui grossit au fil d'une partie)
 		memoire = { statique = Performance.get_monitor(Performance.MEMORY_STATIC), textures = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED),
@@ -128,3 +130,14 @@ func _banc() -> void:
 			f.store_string(JSON.stringify(etat))
 			f.close()
 			DirAccess.rename_absolute(tmp, _dossier.path_join("etat.json"))
+
+
+## Le bouton de clé `cle` sous `n`, pressé comme au doigt ; rien s'il n'y en a pas ou s'il est éteint.
+func _clic(n: Node, cle: String) -> bool:
+	if n == null: return false
+	if n is BaseButton and String(n.get_meta("cle", "")) == cle and not n.disabled and n.is_visible_in_tree():
+		n.pressed.emit()
+		return true
+	for f in n.get_children():
+		if _clic(f, cle): return true
+	return false

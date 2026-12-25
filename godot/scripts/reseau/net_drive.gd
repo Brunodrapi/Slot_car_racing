@@ -566,7 +566,7 @@ func resume() -> Dictionary:
 	var r := race
 	return { state = r.state, time = r.time, host = host, local = local, synchronise = link.synchronized,
 		voitures = r.cars.map(func(c): return { nom = c.nom, s = snappedf(c.s, 0.1), lap = c.lap, finished = c.finished, v = snappedf(c.v, 0.1),
-			human = c.human, remote = c.netRemote, ab = c.abandon, enf = snappedf(Array(c.enfoncement).reduce(func(a, x): return a + x, 0.0), 0.001) }),
+			human = c.human, remote = c.netRemote, modele = c.cls.id, livree = c.livree, ab = c.abandon, enf = snappedf(Array(c.enfoncement).reduce(func(a, x): return a + x, 0.0), 0.001) }),
 		reste = snappedf(r.resteArrivee(), 0.1),
 		results = r.results.map(func(x): return { pos = x.pos, nom = x.car.nom, temps = x.temps, ab = x.get("abandon", false), pts = x.get("points", 0) }) if r.results.size() else [],
 		phase = r.phase, spectateur = r.spectator }

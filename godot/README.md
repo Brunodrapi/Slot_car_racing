@@ -618,6 +618,21 @@ revenu, manche 2 partie avec lui. Au salon de l'ordinateur, comme au téléphone
 coché, quand on l'est (avant, le bouton passait au noir en disant « PAS PRÊT ») ; et l'hôte n'en a plus :
 il est prêt d'office, Départ le vaut (avant, il devait se redire prêt avant chaque course).
 
+**Changer de voiture entre deux courses** (0.57.17, Bruno : « Quand je fais une course avec une voiture en
+multi puis que je lance une autre course sans Kill le lobby et que je change de voiture. Les autres joueurs
+me voient toujours avec mon ancienne voiture ») : ce n'était pas un cache. La présence de l'hôte gardait la
+grille gelée de la course finie : `presence()` fusionne ce qu'on lui donne, et l'hôte revenu au salon
+omettait la grille au lieu de l'effacer. Au départ suivant, l'invité recevait le nouveau départ avec
+l'ancienne grille et la gelait (il prend la première qu'il voit) : il courait la course 2 sur la grille de
+la course 1 — voitures et pilotes d'avant — pendant que l'hôte courait la bonne. L'hôte qui avait changé de
+voiture se voyait dans la nouvelle, et ses invités le voyaient dans l'ancienne ; l'invité qui en avait
+changé, l'inverse. `Net.post` envoie maintenant `gr = null` hors de la course que la grille a gelée.
+`outils/essai-change-voiture.cjs` le vérifie pour de vrai : deux pages, une course, puis l'hôte et l'invité
+prennent une autre voiture au salon, à l'écran (la carte de la voiture), et la course 2 les montre ainsi chez
+les deux (`GRIP_INVITE=iphone` : l'invité au téléphone). Le banc touche un bouton par sa clé (ordre `clic`)
+et lit la voiture de chaque pilote (`modele` dans `NetDrive.resume`). Le jeu web (`js/net.js`) a le même
+défaut ; il n'est plus en prod, il n'est pas corrigé.
+
 **Les points** : seulement en course (`Course._classe`) — ni en essais libres, ni en qualifications, ni en
 séance chronométrée ; le championnat donne les siens (`Championnat.attribue`, la pole en GT, les manches
 du contre-la-montre). L'invité recevait l'état « finie » de l'hôte à chaque paquet et se reclassait en
@@ -688,6 +703,7 @@ Le bilan de course partagé du jeu web (régularité, graphique des positions) n
 | `tests/salle_pont.gd` | l'hôte Steam (salon et table à code), un ami Steam et un joueur hors Steam : chacun voit les deux autres, même classement sur les trois écrans |
 | `outils/essai-croise.js` | la version web de Godot et le jeu web dans Chromium : salon, puis duel et course avec l'IA, Godot hôte puis web hôte ; même classement au millième |
 | `outils/essai-reprise.cjs` | deux pages Godot web et un championnat : l'invité puis l'hôte rechargent, la table et le championnat reviennent |
+| `outils/essai-change-voiture.cjs` | deux pages Godot web : après une course, l'hôte et l'invité changent de voiture au salon ; la course 2 les montre dans les nouvelles chez les deux |
 | `outils/essai-croise.js … natif:godot` | la même chose avec Godot hors navigateur, et l'extension WebRTC officielle |
 | `tests/rtc_boucle.gd` | deux connexions WebRTC natives reliées à la main : le canal de données passe |
 

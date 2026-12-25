@@ -278,7 +278,12 @@ func post(extra: Dictionary = {}) -> void:
 	for k in extra: p[k] = extra[k]
 	if complet:
 		if creator: p.t = table                   # seule la copie de l'hôte compte
-		if creator and grid != null: p.gr = grid
+		# La grille ne part que pendant la course qu'elle a gelée ; sinon `null` l'efface. L'omettre ne
+		# suffisait pas : `presence()` fusionne, et la grille de la course finie restait dans la présence de
+		# l'hôte jusqu'au départ suivant. L'invité, qui prend la première grille qu'il voit avec le nouveau
+		# départ, courait alors la course 2 sur la grille de la course 1 : la voiture d'avant pour qui en
+		# avait changé au salon (Bruno, décembre 2026), et les pilotes d'avant.
+		p.gr = grid if creator and grid != null else null
 	else:
 		# On RETIRE les champs figés : `presence()` fusionne, `null` supprime pour de bon.
 		p.t = null; p.gr = null; p.report = null; p.name = null; p.car = null; p.ready = null
