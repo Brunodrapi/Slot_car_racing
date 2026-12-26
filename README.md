@@ -1,10 +1,13 @@
-# GRIP — édition itch.io 0.57.16 (version Godot)
+# GRIP — édition itch.io 0.57.17 (version Godot)
 
 Cette branche `itch-io` du dépôt de recette contient le ZIP du jeu destiné à itch.io.
 
 **[Télécharger le ZIP HTML5 prêt à charger sur itch.io](https://github.com/Brunodrapi/Slot_car_racing/raw/refs/heads/itch-io/grip-itch.zip)**
 
-**0.57.16**, comme la prod (grip-game.github.io) : au premier lancement, un nom de pilote tout prêt (Pilot1, Pilot2…) ;
+**0.57.17**, comme la prod (grip-game.github.io) : en ligne, la voiture changée au salon entre deux courses se voit
+chez tout le monde à la course suivante.
+
+**0.57.16** : au premier lancement, un nom de pilote tout prêt (Pilot1, Pilot2…) ;
 la nuit, les phares ne se coupent plus au milieu des autres voitures ; le record du monde de chaque voiture
 en lilas avec le nom de son pilote ; au téléphone, le jeu reste en portrait ; les zones de freinage de l'IA
 reprises à Spa, au Mans, à Monza et au Stand de frites.
